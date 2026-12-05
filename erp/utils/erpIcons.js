@@ -163,6 +163,20 @@ const DUOTONE_ICONS = {
     <path d="m9.2 12 2 2 3.8-4" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
   `,
 
+  // Globe / Visit Website
+  'globe': `
+    <circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.85"/>
+    <ellipse cx="12" cy="12" rx="3.6" ry="8.5" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M4 9.5h16M4 14.5h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  `,
+
+  // Account Security
+  'lock': `
+    <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.85"/>
+    <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>
+    <circle cx="12" cy="15.2" r="1.2" fill="currentColor"/>
+  `,
+
   // Logout
   'log-out': `
     <path d="M9.5 4.5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>

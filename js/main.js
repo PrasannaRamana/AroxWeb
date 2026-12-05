@@ -271,14 +271,23 @@
     if (dd) dd.classList.remove('open');
   }
 
-  function clearStoredAuth() {
+  function clearStoredAuth(scopedRole) {
     try {
+      const targetRole = String(scopedRole || localStorage.getItem('arox_role') || '').toLowerCase();
+      if (targetRole === 'admin' || targetRole === 'super_admin') {
+        localStorage.removeItem('arox_token_admin');
+      } else if (['employee', 'trainer', 'staff'].includes(targetRole)) {
+        localStorage.removeItem('arox_token_employee');
+      } else if (targetRole === 'student') {
+        localStorage.removeItem('arox_token_student');
+      } else {
+        localStorage.removeItem('arox_token_admin');
+        localStorage.removeItem('arox_token_employee');
+        localStorage.removeItem('arox_token_student');
+      }
       localStorage.removeItem('arox_user');
       localStorage.removeItem('arox_token');
       localStorage.removeItem('arox_role');
-      localStorage.removeItem('arox_token_admin');
-      localStorage.removeItem('arox_token_employee');
-      localStorage.removeItem('arox_token_student');
     } catch (e) {}
   }
 
@@ -464,11 +473,17 @@
         logoutBtn.dataset.animating = '1';
 
         const performLogout = async () => {
+          const activeRole = (user && user.role) ? String(user.role).toLowerCase() : (localStorage.getItem('arox_role') || '');
           closeProfileDropdown();
-          clearStoredAuth();
+          clearStoredAuth(activeRole);
           renderMobileAuth(null);
           try {
-            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            await fetch('/api/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(activeRole ? { role: activeRole } : {})
+            });
           } catch (err) {}
         };
 

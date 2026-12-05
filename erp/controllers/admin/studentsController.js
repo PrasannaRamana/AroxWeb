@@ -1,8 +1,11 @@
 const logger = require('../../utils/logger');
-const { getDb } = require('../../config/database');
+const { getDb, flushDbToDisk } = require('../../config/database');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const syncService = require('../../services/syncService');
 const { logAudit } = require('../../services/auditService');
+const { normalizeNamePair, formatDisplayName } = require('../../utils/helpers');
+const authController = require('../authController');
 
 exports.index = (req, res) => {
   try {
@@ -11,7 +14,7 @@ exports.index = (req, res) => {
     // Students list with registrations count
     const students = db.prepare(`
       SELECT 
-        s.id, s.student_id, s.college AS college_name, s.degree, s.phone AS whatsapp_no,
+        s.id, s.student_id, s.photo, s.college AS college_name, s.degree, s.phone AS whatsapp_no,
         s.first_name, s.last_name, s.email, s.department, s.year_of_study, s.status, s.created_at,
         (SELECT COUNT(*) FROM registrations r WHERE r.student_id = s.id AND r.deleted_at IS NULL) as course_count
       FROM students s
@@ -60,20 +63,24 @@ exports.show = (req, res) => {
       });
     }
 
-    // Get their registrations with course details
+    // Get their registrations with course & assigned batch details
     const registrations = db.prepare(`
       SELECT 
         r.*,
-        c.title as course_title, c.category as course_type, c.batch_name
+        LOWER(COALESCE(NULLIF(TRIM(r.program_type), ''), c.category, 'training')) as course_type,
+        c.title as course_title,
+        c.batch_name as course_batch_name,
+        COALESCE(NULLIF(TRIM(b.name), ''), CASE WHEN r.batch_id IS NOT NULL THEN NULLIF(TRIM(r.batch_name), '') ELSE NULL END) as assigned_batch_name
       FROM registrations r
       LEFT JOIN courses c ON r.course_id = c.id
+      LEFT JOIN batches b ON r.batch_id = b.id AND b.deleted_at IS NULL
       WHERE r.student_id = ? AND r.deleted_at IS NULL
       ORDER BY r.created_at DESC
     `).all(studentId);
 
     res.render('admin/students/show', {
       layout: 'layouts/admin',
-      title: `${student.first_name} ${student.last_name} | AROX ERP`,
+      title: `${formatDisplayName(student.first_name, student.last_name, student.email)} | AROX ERP`,
       pageTitle: 'Student Profile',
       currentPath: '/admin/students',
       user: req.user,
@@ -96,24 +103,35 @@ exports.create = async (req, res) => {
     const { first_name, last_name, email, phone, college, department, degree, year_of_study } = req.body;
     const db = getDb();
 
-    if (!first_name || !last_name || !email) {
-      return res.status(400).json({ error: 'First name, last name, and email are required.' });
+    if (!first_name || !String(first_name).trim() || !email || !String(email).trim()) {
+      return res.status(400).json({ error: 'First name and email are required.' });
     }
 
-    const existing = db.prepare('SELECT id FROM students WHERE email = ? AND deleted_at IS NULL').get(email);
+    const parsedName = normalizeNamePair(first_name, last_name);
+    const cleanFirst = parsedName.first_name;
+    const cleanLast = parsedName.last_name;
+    const displayName = formatDisplayName(cleanFirst, cleanLast, email);
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const existing = db.prepare('SELECT id FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'Student with this email already exists.' });
     }
+    const existingUser = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(cleanEmail);
+    if (existingUser) {
+      return res.status(409).json({ error: 'User account with this email already exists.' });
+    }
 
-    const emailPrefix = email.includes('@') ? email.split('@')[0] : email;
+    const emailPrefix = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
     const defaultPassHash = await bcrypt.hash(emailPrefix, 10);
     const userRes = db.prepare(`
-      INSERT INTO users (email, password_hash, role_id, first_name, last_name, phone, status, email_verified)
-      VALUES (?, ?, 3, ?, ?, ?, 'active', 1)
-    `).run(email, defaultPassHash, first_name, last_name, phone || null);
+      INSERT INTO users (email, password_hash, role_id, first_name, last_name, phone, status, email_verified, password_changed)
+      VALUES (?, ?, 3, ?, ?, ?, 'active', 1, 0)
+    `).run(cleanEmail, defaultPassHash, cleanFirst, cleanLast, phone || null);
 
     const userId = userRes.lastInsertRowid;
-    const studentIdStr = 'AT/STU/' + new Date().getFullYear() + '/' + Math.floor(1000 + Math.random() * 9000);
+    const { generateStudentId } = require('../../utils/helpers');
+    const studentIdStr = generateStudentId(db);
 
     const studentRes = db.prepare(`
       INSERT INTO students (
@@ -121,7 +139,7 @@ exports.create = async (req, res) => {
         college, department, degree, year_of_study, status, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     `).run(
-      userId, studentIdStr, first_name, last_name, email, phone || null,
+      userId, studentIdStr, cleanFirst, cleanLast, cleanEmail, phone || null,
       college || null, department || null, degree || null, year_of_study || null
     );
 
@@ -132,15 +150,28 @@ exports.create = async (req, res) => {
       module: 'students',
       entityType: 'student',
       entityId: studentDbId,
-      newValues: { first_name, last_name, email, phone, college }
+      newValues: { first_name: cleanFirst, last_name: cleanLast, email: cleanEmail, phone, college }
     });
 
     syncService.broadcast('student:created', {
       id: studentDbId,
-      name: `${first_name} ${last_name}`,
-      message: `New student ${first_name} ${last_name} enrolled.`
+      name: displayName,
+      message: `New student ${displayName} enrolled.`
     });
 
+    try {
+      const Notification = require('../../models/Notification');
+      Notification.notifyAdmins({
+        actorUserId: req.user ? req.user.id : null,
+        actorName: req.user ? formatDisplayName(req.user.first_name, req.user.last_name, 'Admin') : displayName,
+        eventType: 'student:created',
+        title: 'New Student Account Created',
+        message: `${displayName} (${cleanEmail}) was added as a Student account.`,
+        targetUrl: '/admin/students'
+      });
+    } catch (_) {}
+
+    flushDbToDisk();
     res.status(201).json({ success: true, message: 'Student created successfully.', id: studentDbId });
   } catch (error) {
     logger.error('Student Create Error:', error);
@@ -151,30 +182,75 @@ exports.create = async (req, res) => {
 exports.update = (req, res) => {
   try {
     const { id } = req.params;
-    const { first_name, last_name, email, phone, college, department, degree, year_of_study, status } = req.body;
+    const { first_name, last_name, email, phone, college, department, degree, year_of_study, status, address, city } = req.body;
     const db = getDb();
 
     const student = db.prepare('SELECT * FROM students WHERE id = ?').get(id);
     if (!student) return res.status(404).json({ error: 'Student not found.' });
 
+    const parsedName = first_name !== undefined
+      ? normalizeNamePair(first_name, last_name)
+      : normalizeNamePair(student.first_name, last_name !== undefined ? last_name : student.last_name);
+    const cleanEmail = email ? String(email).trim().toLowerCase() : student.email;
+
+    if (cleanEmail && cleanEmail !== String(student.email || '').toLowerCase()) {
+      const dupStu = db.prepare('SELECT id FROM students WHERE LOWER(TRIM(email)) = ? AND id != ? AND deleted_at IS NULL').get(cleanEmail, student.id);
+      if (dupStu) return res.status(409).json({ error: 'Another student already uses this email address.' });
+      if (student.user_id) {
+        const dupUser = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ? AND id != ? AND deleted_at IS NULL').get(cleanEmail, student.user_id);
+        if (dupUser) return res.status(409).json({ error: 'Another user account already uses this email address.' });
+      }
+    }
+
     db.prepare(`
       UPDATE students SET
-        first_name = COALESCE(?, first_name),
-        last_name = COALESCE(?, last_name),
-        email = COALESCE(?, email),
+        first_name = ?,
+        last_name = ?,
+        email = ?,
         phone = COALESCE(?, phone),
         college = COALESCE(?, college),
         department = COALESCE(?, department),
         degree = COALESCE(?, degree),
         year_of_study = COALESCE(?, year_of_study),
         status = COALESCE(?, status),
+        address = COALESCE(?, address),
+        city = COALESCE(?, city),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
-      first_name || null, last_name || null, email || null, phone || null,
-      college || null, department || null, degree || null, year_of_study || null,
-      status || null, id
+      parsedName.first_name || student.first_name,
+      parsedName.last_name,
+      cleanEmail,
+      phone !== undefined ? phone : null,
+      college !== undefined ? college : null,
+      department !== undefined ? department : null,
+      degree !== undefined ? degree : null,
+      year_of_study !== undefined ? year_of_study : null,
+      status || null,
+      address !== undefined ? address : null,
+      city !== undefined ? city : null,
+      id
     );
+
+    if (student.user_id) {
+      db.prepare(`
+        UPDATE users SET
+          first_name = ?,
+          last_name = ?,
+          email = ?,
+          phone = COALESCE(?, phone),
+          status = COALESCE(?, status),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(
+        parsedName.first_name || student.first_name,
+        parsedName.last_name,
+        cleanEmail,
+        phone !== undefined ? phone : null,
+        status || null,
+        student.user_id
+      );
+    }
 
     logAudit(req, {
       action: 'UPDATE_STUDENT',
@@ -185,9 +261,10 @@ exports.update = (req, res) => {
       newValues: req.body
     });
 
+    const displayName = formatDisplayName(parsedName.first_name || student.first_name, parsedName.last_name, cleanEmail);
     syncService.broadcast('student:updated', {
       id,
-      name: `${first_name || student.first_name} ${last_name || student.last_name}`,
+      name: displayName,
       message: `Student details for #${student.student_id} updated.`
     });
 
@@ -201,6 +278,7 @@ exports.update = (req, res) => {
       targetUrl: '/student/settings'
     });
 
+    flushDbToDisk();
     res.json({ success: true, message: 'Student profile updated successfully.' });
   } catch (error) {
     logger.error('Student Update Error:', error);
@@ -208,28 +286,87 @@ exports.update = (req, res) => {
   }
 };
 
+/**
+ * POST /admin/students/:id/reset-password
+ * POST /api/admin/students/:id/reset-password
+ */
+exports.resetPassword = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const db = getDb();
+    const student = db.prepare('SELECT * FROM students WHERE id = ? AND deleted_at IS NULL').get(id);
+    if (!student || !student.user_id) {
+      return res.status(404).json({ success: false, message: 'Student user account not found.' });
+    }
+
+    const providedPassword = req.body && req.body.new_password ? String(req.body.new_password) : '';
+    if (providedPassword && providedPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
+    }
+
+    const isAutoTemp = !providedPassword;
+    const tempPass = providedPassword || `Arox#${crypto.randomBytes(4).toString('hex')}`;
+    await authController.applyPasswordUpdate(student.user_id, tempPass, { clearResetToken: true });
+
+    logAudit(req, {
+      action: 'RESET_STUDENT_PASSWORD',
+      module: 'students',
+      entityType: 'student',
+      entityId: student.id,
+      newValues: { mode: isAutoTemp ? 'temporary_generated' : 'admin_manual_reset', studentId: student.student_id }
+    });
+
+    const Notification = require('../../models/Notification');
+    try {
+      Notification.notifyStudentByDbId(student.id, {
+        actorUserId: req.user.id,
+        actorName: formatDisplayName(req.user.first_name, req.user.last_name, 'Admin'),
+        eventType: 'security:password_reset',
+        title: 'Password Reset by Administrator',
+        message: 'An administrator has reset your Student Portal password. Please log in using the updated credentials.',
+        targetUrl: '/student/settings#security'
+      });
+    } catch (_) {}
+
+    res.json({
+      success: true,
+      mode: isAutoTemp ? 'temporary' : 'manual',
+      temporaryPassword: isAutoTemp ? tempPass : undefined,
+      message: isAutoTemp
+        ? `Temporary password generated for ${student.student_id} and prior sessions invalidated.`
+        : `Password reset for ${student.student_id} and prior sessions invalidated.`
+    });
+  } catch (error) {
+    logger.error('Student Reset Password Error:', error);
+    res.status(500).json({ success: false, message: 'Failed to reset student password.' });
+  }
+};
+
 exports.delete = (req, res) => {
   try {
     const { id } = req.params;
     const db = getDb();
+    const { permanentlyDeleteStudent } = require('../../services/accountDeletionService');
 
-    const student = db.prepare('SELECT * FROM students WHERE id = ?').get(id);
-    if (!student) return res.status(404).json({ error: 'Student not found.' });
-
-    // Non-destructive soft delete (Acceptance test #7)
-    db.prepare('UPDATE students SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
+    const result = permanentlyDeleteStudent(db, id, {
+      actorUserId: req.user ? req.user.id : null
+    });
+    if (!result.found) return res.status(404).json({ error: 'Student not found.' });
 
     logAudit(req, {
       action: 'DELETE_STUDENT',
       module: 'students',
       entityType: 'student',
       entityId: id,
-      oldValues: student
+      oldValues: result.student
     });
 
-    res.json({ success: true, message: 'Student deleted successfully without broken references.' });
+    res.json({
+      success: true,
+      message: 'Student account and all linked records permanently deleted from the database.'
+    });
   } catch (error) {
     logger.error('Student Delete Error:', error);
-    res.status(500).json({ error: 'Failed to delete student: ' + error.message });
+    res.status(error.statusCode || 500).json({ error: 'Failed to delete student: ' + error.message });
   }
 };

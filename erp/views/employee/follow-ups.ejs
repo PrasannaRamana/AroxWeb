@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">Follow-ups & Client Communication</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Schedule calls, track meetings, log customer feedback, and record deal outcomes</div>
   </div>
-  <button onclick="openScheduleModal()" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
+  <button onclick="openScheduleModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
     <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
     <span>Schedule Follow-up</span>
   </button>
@@ -22,7 +22,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="calendar"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Follow-ups</div>
@@ -33,7 +33,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="phone-call"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Due Today</div>
@@ -44,7 +44,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="alert-circle"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Overdue Action</div>
@@ -55,7 +55,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Completed History</div>
@@ -155,7 +155,7 @@
               data-id="<%= f.id %>"
               data-title="<%= f.title %>"
               onclick="handleOpenLogOutcomeModal(this)"
-              style="padding: 8px 14px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+              style="padding: 8px 14px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
               Log Outcome / Complete ✓
             </button>
           <% } else { %>
@@ -170,7 +170,7 @@
     <i data-lucide="phone-call" style="width: 40px; height: 40px; color: #94A3B8; margin: 0 auto 12px auto;"></i>
     <h3 style="font-size: 16px; font-weight: 700; color: #000; margin-bottom: 6px;">No follow-ups in this tab</h3>
     <p style="font-size: 13px; color: #64748B; margin-bottom: 16px;">Keep up the outreach! Schedule a new touchpoint with clients or leads.</p>
-    <button onclick="openScheduleModal()" class="erp-btn erp-btn-sm" style="padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; border: none; cursor: pointer;">
+    <button onclick="openScheduleModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; border: none; cursor: pointer;">
       Schedule Follow-up
     </button>
   </div>
@@ -241,7 +241,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button type="button" onclick="closeScheduleModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveFollowUpBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Schedule</button>
+        <button type="submit" id="saveFollowUpBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Schedule</button>
       </div>
     </form>
   </div>
@@ -279,7 +279,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button type="button" onclick="closeLogOutcomeModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveOutcomeBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Mark Complete ✓</button>
+        <button type="submit" id="saveOutcomeBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Mark Complete ✓</button>
       </div>
     </form>
   </div>

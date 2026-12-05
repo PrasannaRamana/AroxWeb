@@ -15,10 +15,11 @@
     <!-- Form -->
     <form id="offerLetterForm" style="padding: 24px 32px 28px;">
       <input type="hidden" id="offerStudentId" value="<%= typeof student !== 'undefined' && student ? student.id : '' %>">
+      <input type="hidden" id="offerPhone" value="<%= typeof student !== 'undefined' && student ? (student.phone || '') : '' %>">
       
       <div style="margin-bottom: 16px;">
         <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">Full Name</label>
-        <input type="text" id="offerName" class="erp-input" placeholder="e.g., S. Kavin" value="<%= typeof student !== 'undefined' && student ? student.first_name + ' ' + student.last_name : '' %>" required>
+        <input type="text" id="offerName" class="erp-input" placeholder="e.g., S. Kavin" value="<%= typeof student !== 'undefined' && student ? formatDisplayName(student.first_name, student.last_name, '') : '' %>" required>
       </div>
 
       <div style="margin-bottom: 16px;">
@@ -52,7 +53,7 @@
       </div>
 
       <div style="display: flex; gap: 12px;">
-        <button type="submit" style="flex: 1; padding: 12px; background: #000000; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--erp-font);">
+        <button type="submit" style="flex: 1; padding: 12px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--erp-font);">
           <i data-lucide="check-circle-2" style="width: 16px; height: 16px;"></i> Confirm & Generate Offer Letter
         </button>
         <button type="button" onclick="skipOfferLetter()" style="padding: 12px 20px; background: transparent; color: #64748B; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: var(--erp-font);">
@@ -65,18 +66,496 @@
   </div>
 </div>
 
-<div class="erp-h1" style="margin-bottom: 24px; color: #000000;">Student Overview</div>
-
 <%
+  const displayStudentName = (typeof student !== 'undefined' && student)
+    ? formatDisplayName(student.first_name, student.last_name, (typeof user !== 'undefined' && user && user.email) ? user.email.split('@')[0] : 'Student')
+    : ((typeof user !== 'undefined' && user) ? formatDisplayName(user.first_name, user.last_name, user.email ? user.email.split('@')[0] : 'Student') : 'Student');
   const hasEnrolledCourses = (typeof enrollments !== 'undefined' && enrollments && enrollments.length > 0);
-  const studentRefCode = (typeof student !== 'undefined' && student && student.referral_code) ? String(student.referral_code).trim() : '';
-  const registerInternshipUrl = '/apply.html?tab=internship' + (studentRefCode ? ('&ref=' + encodeURIComponent(studentRefCode)) : '');
+  const stStats = typeof stats !== 'undefined' && stats ? stats : {};
+  const attRateVal = stStats.attendance !== undefined ? stStats.attendance : 0;
+  const compProgressVal = stStats.completionProgress !== undefined ? stStats.completionProgress : 0;
+  const feePctVal = stStats.feeClearancePercent !== undefined ? stStats.feeClearancePercent : 0;
 %>
+
+<style>
+  .stu-welcome-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 26px 28px;
+    margin-bottom: 24px;
+    background: linear-gradient(135deg, #090D16 0%, #111827 55%, #172554 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .stu-welcome-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(circle at 80% 30%, rgba(0,0,0,1), rgba(0,0,0,0.15));
+    pointer-events: none;
+  }
+  .stu-welcome-banner::after {
+    content: '';
+    position: absolute;
+    right: -60px;
+    top: -80px;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(21, 94, 239, 0.42) 0%, rgba(21, 94, 239, 0) 70%);
+    pointer-events: none;
+  }
+  .stu-welcome-content {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+  }
+  .stu-welcome-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #93C5FD;
+    background: rgba(21, 94, 239, 0.18);
+    border: 1px solid rgba(147, 197, 253, 0.25);
+    padding: 4px 10px;
+    border-radius: 99px;
+    margin-bottom: 10px;
+  }
+  .stu-welcome-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    margin: 0 0 6px 0;
+    line-height: 1.25;
+  }
+  .stu-welcome-subtitle {
+    font-size: 13.5px;
+    color: #CBD5E1;
+    line-height: 1.55;
+    margin: 0;
+  }
+  .stu-welcome-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .stu-overview-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 0.85fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .stu-courses-section-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid #E2E8F0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .stu-courses-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .stu-accent-bar {
+    width: 4px;
+    border-radius: 99px;
+    background: #0066FF;
+    flex-shrink: 0;
+  }
+  .stu-all-courses-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0066FF;
+    background: #FFFFFF;
+    border: 1px solid #93C5FD;
+    border-radius: 99px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+  }
+  .stu-all-courses-btn:hover {
+    background: #EFF6FF;
+    border-color: #0066FF;
+  }
+  .stu-courses-list {
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .stu-course-card {
+    padding: 20px 22px;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .stu-course-card:hover {
+    border-color: #CBD5E1;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  }
+  .stu-course-top-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: center;
+  }
+  .stu-course-title-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding-right: 18px;
+    border-right: 1px solid #E2E8F0;
+  }
+  .stu-course-heading-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .stu-course-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.28;
+    word-break: break-word;
+    letter-spacing: -0.015em;
+  }
+  .stu-course-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stu-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 99px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .stu-today-box {
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .stu-today-box-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  .stu-today-box-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .stu-today-box-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: center;
+  }
+  .stu-today-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .stu-today-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+    line-height: 1.25;
+  }
+  .stu-today-val {
+    font-size: 12px;
+    font-weight: 800;
+    color: #0F172A;
+    margin-top: 2px;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .stu-course-meta-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid #E2E8F0;
+  }
+  .stu-course-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #EEF2F6;
+    min-width: 0;
+  }
+  .stu-meta-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 99px;
+    background: #EFF6FF;
+    border: 1px solid #DBEAFE;
+    color: #1D64F2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .stu-meta-text {
+    min-width: 0;
+  }
+  .stu-course-meta-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+    line-height: 1.2;
+  }
+  .stu-course-meta-val {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #0F172A;
+    margin-top: 2px;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .stu-course-meta-sub {
+    font-size: 10.5px;
+    font-weight: 600;
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+  .stu-course-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+  }
+  .stu-course-progress-wrap {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .stu-course-progress-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 8px;
+  }
+  .stu-course-progress-pct {
+    font-size: 17px;
+    font-weight: 800;
+    color: #0066FF;
+    line-height: 1;
+  }
+  .stu-course-progress-track {
+    width: 100%;
+    height: 9px;
+    background: #DBEAFE;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .stu-course-progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: #0066FF;
+    transition: width 0.3s ease;
+  }
+  .stu-course-view-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 10px;
+    background: #0066FF;
+    color: #FFFFFF;
+    border: none;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 102, 255, 0.25);
+    transition: background 0.16s ease, transform 0.16s ease;
+  }
+  .stu-course-view-btn:hover {
+    background: #0052CC;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+  @media (max-width: 1280px) and (min-width: 641px) {
+    .stu-course-top-split {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .stu-course-title-col {
+      padding-right: 0;
+      border-right: none;
+    }
+    .stu-course-meta-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .stu-courses-section-head,
+    .stu-courses-list {
+      padding: 14px 16px;
+    }
+    .stu-course-card {
+      padding: 16px;
+      gap: 14px;
+    }
+    .stu-course-top-split {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .stu-course-title-col {
+      padding-right: 0;
+      border-right: none;
+    }
+    .stu-course-title {
+      font-size: 16px;
+    }
+    .stu-today-box-grid {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .stu-course-meta-row {
+      grid-template-columns: 1fr;
+      gap: 10px;
+      padding-top: 12px;
+    }
+    .stu-course-footer {
+      align-items: stretch;
+    }
+    .stu-course-view-btn {
+      width: 100%;
+    }
+  }
+  .stu-perf-ring-wrap {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    flex-wrap: wrap;
+  }
+  .stu-perf-canvas-box {
+    position: relative;
+    width: 136px;
+    height: 136px;
+    flex-shrink: 0;
+  }
+  .stu-perf-center-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  @media (max-width: 960px) {
+    .stu-overview-grid {
+      grid-template-columns: 1fr;
+    }
+    .stu-welcome-actions {
+      align-items: flex-start;
+      width: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .stu-welcome-banner {
+      padding: 20px 18px;
+    }
+    .stu-welcome-title {
+      font-size: 20px;
+    }
+  }
+</style>
+
+<!-- Welcome Banner -->
+<section class="stu-welcome-banner" aria-label="Student Welcome Banner">
+  <div class="stu-welcome-content">
+    <div class="stu-welcome-eyebrow">
+      <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
+      <span>Student Overview &bull; AROX Tech Learning Portal</span>
+    </div>
+    <h1 class="stu-welcome-title">Welcome back, <%= displayStudentName %></h1>
+    <p class="stu-welcome-subtitle">
+      Manage your active cohorts, live class schedules, attendance, and milestone certificates.
+    </p>
+  </div>
+  <div class="stu-welcome-actions">
+    <% if (typeof student !== 'undefined' && student && student.student_id) { %>
+      <div style="font-size: 13px; font-weight: 800; font-family: monospace; padding: 8px 14px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 10px; color: #FFFFFF; letter-spacing: 0.03em;">
+        Student ID: <%= student.student_id %>
+      </div>
+    <% } %>
+  </div>
+</section>
 <div class="erp-grid-4">
   <!-- Enrolled Courses -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="book-open"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Enrolled Courses</div>
@@ -88,21 +567,21 @@
   <!-- Overall Progress / Attendance -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="activity"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Attendance Rate</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 100 %>%</div>
+    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 0 %>%</div>
     <div style="width: 100%; height: 6px; background-color: #E2E8F0; border-radius: 99px; margin-top: 12px; overflow: hidden;">
-      <div style="height: 100%; background-color: #000000; width: <%= ((typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 100) + '%' %>;"></div>
+      <div style="height: 100%; background-color: #000000; width: <%= ((typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 0) + '%' %>;"></div>
     </div>
   </div>
 
   <!-- Completed Programs -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="award"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Certifications</div>
@@ -114,7 +593,7 @@
   <!-- Payment Status -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="wallet"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Payment Status</div>
@@ -124,114 +603,459 @@
         Fee Pending Setup
       </div>
       <div class="erp-p" style="margin-top: 8px; color: #92400E; font-weight: 600; font-size: 11px;">
-        <i data-lucide="clock" style="width: 13px; height: 13px; display: inline-block; vertical-align: middle;"></i> Awaiting fee assignment
+        <i data-lucide="clock" style="width: 13px; height: 13px; display: inline-block; vertical-align: middle;"></i> Fee pending setup
+      </div>
+    <% } else if (stats.pendingPayments <= 0) { %>
+      <div class="erp-card-value" style="color: #16A34A; font-size: 1.25rem; font-weight: 800;">
+        Paid in Full
+      </div>
+      <div class="erp-p" style="margin-top: 8px; color: #166534; font-weight: 600; font-size: 11.5px;">
+        ₹<%= Number(stats.paidPayments || 0).toLocaleString('en-IN') %> verified &bull; ₹0 balance
+      </div>
+    <% } else if (stats.paidPayments > 0) { %>
+      <div class="erp-card-value" style="color: #D97706; font-size: 1.2rem; font-weight: 800;">
+        Partially Paid
+      </div>
+      <div class="erp-p" style="margin-top: 8px; color: #B45309; font-weight: 600; font-size: 11.5px;">
+        ₹<%= Number(stats.paidPayments || 0).toLocaleString('en-IN') %> paid &bull; ₹<%= Number(stats.pendingPayments || 0).toLocaleString('en-IN') %> due
       </div>
     <% } else { %>
-      <div class="erp-card-value" style="color: #000000;">
-        <%= (typeof stats !== 'undefined' && stats.pendingPayments > 0) ? `₹${stats.pendingPayments.toLocaleString('en-IN')}` : 'Verified' %>
+      <div class="erp-card-value" style="color: #DC2626; font-size: 1.2rem; font-weight: 800;">
+        ₹<%= Number(stats.pendingPayments || 0).toLocaleString('en-IN') %> Due
       </div>
-      <div class="erp-p" style="margin-top: 8px; color: #000000; font-weight: 500;">
-        <% if (typeof stats !== 'undefined' && stats.pendingPayments > 0) { %>
-          <i data-lucide="clock" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle; color: #DC2626;"></i> Pending Balance
-        <% } else { %>
-          <i data-lucide="check-circle-2" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle; color: #16A34A;"></i> All dues settled
-        <% } %>
+      <div class="erp-p" style="margin-top: 8px; color: #B91C1C; font-weight: 600; font-size: 11.5px;">
+        <i data-lucide="clock" style="width: 13px; height: 13px; display: inline-block; vertical-align: middle;"></i> Payment pending
       </div>
     <% } %>
   </div>
 </div>
 
-<div class="erp-grid-2">
-  <!-- My Courses -->
-  <div class="erp-card" style="padding: 0;">
-    <div style="padding: 24px; border-bottom: var(--erp-border-width) solid var(--erp-border); display: flex; justify-content: space-between; align-items: center;">
-      <h3 class="erp-h3" style="margin: 0;">My Courses</h3>
-      <a href="/student/courses" class="erp-btn erp-btn-ghost" style="padding: 6px 12px; font-size: 12px;">View All</a>
+<div class="stu-overview-grid">
+  <!-- My Courses & Classes -->
+  <div class="erp-card" style="padding: 0;" id="student-overview-courses-card">
+    <div class="stu-courses-section-head">
+      <div class="stu-courses-title-wrap">
+        <span class="stu-accent-bar" style="height: 36px;"></span>
+        <div>
+          <h3 class="erp-h3" style="margin: 0;">My Courses &amp; Classes</h3>
+          <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Your enrolled courses, class details and mentor information</div>
+        </div>
+      </div>
+      <a href="/student/courses" class="stu-all-courses-btn">All Courses &rarr;</a>
     </div>
-    
-    <div style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+
+    <div class="stu-courses-list" id="student-overview-courses-list">
       <% if (typeof enrollments !== 'undefined' && enrollments.length > 0) { %>
-        <% enrollments.forEach(enr => { %>
-          <div style="padding: 16px; border: var(--erp-border-width) solid var(--erp-border); border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <div style="font-weight: 600; color: var(--erp-text-primary); margin-bottom: 4px;"><%= enr.course_title %></div>
-              <div class="erp-small">Batch: <%= enr.batch_name || 'TBD' %> • Status: <%= enr.status %></div>
+        <%
+          const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          function fmtCourseDate(d) {
+            if (!d) return '';
+            const s = String(d).slice(0, 10);
+            const parts = s.split('-');
+            if (parts.length !== 3) return s;
+            const mIdx = parseInt(parts[1], 10) - 1;
+            return `${parts[2]} ${MONTHS_SHORT[mIdx] || parts[1]} ${parts[0]}`;
+          }
+        %>
+        <% enrollments.forEach(enr => {
+          const progType = (enr.programType || ((String(enr.category || '').toLowerCase().includes('internship')) ? 'internship' : 'training'));
+          const progLabel = progType === 'internship' ? 'Internship' : 'Training';
+          const progIcon = progType === 'internship' ? 'briefcase' : 'layers';
+          const statusLow = String(enr.status || 'pending').toLowerCase();
+          const statusLabel = statusLow ? (statusLow.charAt(0).toUpperCase() + statusLow.slice(1)) : 'Pending';
+          const statusIsGood = (statusLow === 'completed' || statusLow === 'active' || statusLow === 'confirmed');
+          const statusBg = statusIsGood ? '#DCFCE7' : '#FEF3C7';
+          const statusColor = statusIsGood ? '#15803D' : '#92400E';
+          const statusIcon = statusIsGood ? 'check-circle' : 'clock';
+          const modeRaw = enr.confirmedMode || enr.mode || '';
+          const modeLow = String(modeRaw).toLowerCase();
+          const modeLabel = modeLow ? (modeLow.charAt(0).toUpperCase() + modeLow.slice(1)) : 'Online';
+          const modeIcon = modeLow === 'offline' ? 'building-2' : (modeLow === 'hybrid' ? 'shuffle' : 'laptop');
+          const modeBg = modeLow === 'offline' ? '#EDE9FE' : (modeLow === 'hybrid' ? '#F0FDF4' : '#EFF6FF');
+          const modeColor = modeLow === 'offline' ? '#6D28D9' : (modeLow === 'hybrid' ? '#15803D' : '#1D4ED8');
+          const batchLabel = enr.batch_name || 'Unassigned';
+          const mentorLabel = enr.trainer_name || 'TBA';
+          const durationLabel = enr.duration || 'Standard';
+          const startDateLabel = (!enr.isPendingAssignment && enr.start_date) ? fmtCourseDate(enr.start_date) : 'Pending';
+          const endDateLabel = (!enr.isPendingAssignment && enr.end_date) ? fmtCourseDate(enr.end_date) : 'Pending';
+          const hasSchedule = Boolean(enr.hasConfirmedSchedule && (enr.confirmedScheduleDays || enr.scheduleDays || enr.class_timing));
+          const scheduleText = enr.isPendingAssignment
+            ? (enr.requestedScheduleDays ? (enr.requestedScheduleDays + ' (Req)') : 'Pending')
+            : ([enr.confirmedScheduleDays || enr.scheduleDays || 'Mon-Sat', 'Recurring'].filter(Boolean).join(' · '));
+          const clsState = enr.todayClassState || (enr.hasConfirmedAvailability ? (enr.class_available ? 'available' : 'no_class') : 'pending');
+          const todayTimeText = clsState === 'pending'
+            ? 'TBA'
+            : (clsState === 'holiday'
+                ? 'Holiday'
+                : (clsState === 'no_class'
+                    ? 'No Class'
+                    : (enr.effectiveTodayTiming || enr.class_timing || 'TBA') + (clsState === 'time_changed' ? ' (Updated)' : '')));
+          const availBadgeText = clsState === 'pending'
+            ? 'Awaiting Setup'
+            : (clsState === 'holiday'
+                ? 'Holiday'
+                : (clsState === 'time_changed'
+                    ? 'Time Changed'
+                    : (clsState === 'no_class' ? 'No Class' : 'Class Available')));
+          const availAriaText = enr.hasConfirmedAvailability
+            ? ('Class Today: ' + (enr.class_available ? 'Available' : 'Not Available'))
+            : 'Session Availability: Awaiting Setup';
+          const availBg = clsState === 'available' ? '#DCFCE7' : (clsState === 'holiday' ? '#DBEAFE' : (clsState === 'time_changed' ? '#EDE9FE' : (clsState === 'no_class' ? '#FEE2E2' : '#F1F5F9')));
+          const availColor = clsState === 'available' ? '#15803D' : (clsState === 'holiday' ? '#1D4ED8' : (clsState === 'time_changed' ? '#6D28D9' : (clsState === 'no_class' ? '#B91C1C' : '#475569')));
+          const availIcon = clsState === 'available' ? 'play-circle' : (clsState === 'holiday' ? 'calendar' : (clsState === 'time_changed' ? 'clock' : (clsState === 'no_class' ? 'pause-circle' : 'clock')));
+          const attState = enr.todayAttendanceState || (String(enr.todayAttendanceStatus || '').trim().toLowerCase() || 'not_open');
+          const attLabel = attState === 'present' ? 'Present' : (attState === 'absent' ? 'Absent' : (attState === 'holiday' ? 'Holiday' : (attState === 'pending' ? 'Pending' : (attState === 'not_scheduled' ? 'Off Day' : 'Not Open'))));
+          const attBg = attState === 'present' ? '#DCFCE7' : (attState === 'absent' ? '#FEE2E2' : (attState === 'holiday' ? '#DBEAFE' : (attState === 'pending' ? '#FEF3C7' : '#E2E8F0')));
+          const attColor = attState === 'present' ? '#15803D' : (attState === 'absent' ? '#B91C1C' : (attState === 'holiday' ? '#1D4ED8' : (attState === 'pending' ? '#92400E' : '#475569')));
+          const attIcon = attState === 'present' ? 'check-circle' : (attState === 'absent' ? 'x-circle' : (attState === 'holiday' ? 'calendar' : (attState === 'pending' ? 'clock' : 'minus-circle')));
+          const durPct = Math.min(100, Math.max(0, Number(enr.durationPercent !== undefined ? enr.durationPercent : (enr.timeline ? enr.timeline.durationPercent : 0))));
+          const currPct = Math.min(100, Math.max(0, Number(enr.curriculumPercent !== undefined ? enr.curriculumPercent : 0)));
+          const progressPct = enr.isVerifiedCompleted ? 100 : durPct;
+          const progressBarColor = enr.isVerifiedCompleted ? '#16A34A' : '#0066FF';
+        %>
+          <article class="stu-course-card" data-registration-id="<%= enr.id %>" data-course-slug="<%= enr.slug || '' %>" data-program-type="<%= progType %>">
+            <!-- Row 1: Title + Pills (Left) & Today's Class Card (Right) -->
+            <div class="stu-course-top-split">
+              <div class="stu-course-title-col">
+                <div class="stu-course-heading-row">
+                  <span class="stu-accent-bar" style="height: 22px;"></span>
+                  <div class="stu-course-title"><%= enr.course_title %></div>
+                </div>
+                <div class="stu-course-badges">
+                  <span class="stu-pill" style="background: <%= progType === 'internship' ? '#ECFDF5' : '#EFF6FF' %>; color: <%= progType === 'internship' ? '#047857' : '#1D4ED8' %>;">
+                    <i data-lucide="<%= progIcon %>" style="width: 13px; height: 13px;"></i>
+                    <span><%= progLabel %></span>
+                  </span>
+                  <span class="stu-pill" style="background: <%= modeBg %>; color: <%= modeColor %>;">
+                    <i data-lucide="<%= modeIcon %>" style="width: 13px; height: 13px;"></i>
+                    <span><%= modeLabel %></span>
+                  </span>
+                  <span class="stu-pill" style="background: <%= statusBg %>; color: <%= statusColor %>;">
+                    <i data-lucide="<%= statusIcon %>" style="width: 13px; height: 13px;"></i>
+                    <span><%= statusLabel %></span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="stu-today-box">
+                <div class="stu-today-box-head">
+                  <span class="stu-today-box-title">
+                    <i data-lucide="calendar" style="width: 16px; height: 16px; color: #1D64F2;"></i>
+                    <span>Today's Class</span>
+                  </span>
+                  <span class="stu-pill" aria-label="<%= availAriaText %>" style="background: <%= availBg %>; color: <%= availColor %>; font-size: 11px; padding: 3px 10px;">
+                    <i data-lucide="<%= availIcon %>" style="width: 13px; height: 13px;"></i>
+                    <span><%= availBadgeText %></span>
+                  </span>
+                </div>
+                <div class="stu-today-box-grid">
+                  <div class="stu-today-item">
+                    <div class="stu-meta-icon-box" style="width: 30px; height: 30px; border-radius: 99px;">
+                      <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
+                    </div>
+                    <div class="stu-meta-text">
+                      <div class="stu-today-label">Today Time</div>
+                      <div class="stu-today-val" style="color: <%= (!enr.isPendingAssignment && enr.class_timing) ? '#0F172A' : '#64748B' %>;"><%= todayTimeText %></div>
+                    </div>
+                  </div>
+                  <div class="stu-today-item">
+                    <div class="stu-meta-icon-box" style="width: 30px; height: 30px; border-radius: 99px;">
+                      <i data-lucide="user-check" style="width: 14px; height: 14px;"></i>
+                    </div>
+                    <div class="stu-meta-text">
+                      <div class="stu-today-label">Today Attendance</div>
+                      <div style="margin-top: 3px;">
+                        <span class="stu-pill" style="background: <%= attBg %>; color: <%= attColor %>; font-size: 11px; padding: 2px 9px;">
+                          <i data-lucide="<%= attIcon %>" style="width: 12px; height: 12px;"></i>
+                          <span><%= attLabel %></span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <a href="/student/courses/<%= enr.id %>" class="erp-btn erp-btn-secondary">Go to Course</a>
-          </div>
+
+            <!-- Row 2: Exact 3x2 Metadata Grid matching Reference Image 1 -->
+            <div class="stu-course-meta-row">
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="users" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">Batch Name</div>
+                  <div class="stu-course-meta-val" style="color: <%= enr.batch_name ? '#0F172A' : '#64748B' %>;"><%= batchLabel %></div>
+                </div>
+              </div>
+
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="graduation-cap" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">Trainer</div>
+                  <div class="stu-course-meta-val" style="color: <%= enr.trainer_name ? '#0F172A' : '#64748B' %>;"><%= mentorLabel %></div>
+                  <% if (enr.hasConfirmedAvailability && (!enr.trainer_available_today || enr.trainer_status_note)) { %>
+                    <div class="stu-course-meta-sub" style="color: <%= enr.trainer_available_today ? '#15803D' : '#B45309' %>;">
+                      Trainer Today: <%= enr.trainer_available_today ? 'Available' : 'Unavailable' %><%= enr.trainer_status_note ? (' · ' + enr.trainer_status_note) : '' %>
+                    </div>
+                  <% } %>
+                </div>
+              </div>
+
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="layers" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">Duration</div>
+                  <div class="stu-course-meta-val"><%= durationLabel %></div>
+                </div>
+              </div>
+
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="layers" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">Class Schedule</div>
+                  <div class="stu-course-meta-val" style="color: <%= hasSchedule ? '#0F172A' : '#64748B' %>;"><%= scheduleText %></div>
+                </div>
+              </div>
+
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">Start Date</div>
+                  <div class="stu-course-meta-val" style="color: <%= (!enr.isPendingAssignment && enr.start_date) ? '#0F172A' : '#64748B' %>;"><%= startDateLabel %></div>
+                </div>
+              </div>
+
+              <div class="stu-course-meta-item">
+                <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width: 15px; height: 15px;"></i></div>
+                <div class="stu-meta-text">
+                  <div class="stu-course-meta-label">End Date</div>
+                  <div class="stu-course-meta-val" style="color: <%= (!enr.isPendingAssignment && enr.end_date) ? '#0F172A' : '#64748B' %>;"><%= endDateLabel %></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 4: Course Progress & View Course CTA -->
+            <div class="stu-course-footer">
+              <div class="stu-course-progress-wrap">
+                <div class="stu-course-progress-head">
+                  <span>Duration Progress: <strong style="color:<%= progressBarColor %>;"><%= durPct %>%</strong> <span style="color:#64748B;font-weight:500;">&bull; Curriculum: <%= currPct %>%<%= enr.isVerifiedCompleted ? ' (Verified)' : '' %></span></span>
+                </div>
+                <div class="stu-course-progress-track">
+                  <div class="stu-course-progress-fill" style="width: <%= progressPct %>%; background: <%= progressBarColor %>;"></div>
+                </div>
+              </div>
+              <a href="/student/courses/<%= enr.id %>" class="stu-course-view-btn">
+                View Course &rarr;
+              </a>
+            </div>
+          </article>
         <% }) %>
       <% } else { %>
-        <div style="text-align: center; padding: 24px; color: #94A3B8;">
-          <i data-lucide="book-open" style="width: 24px; height: 24px; display: block; margin: 0 auto 8px; opacity: 0.5;"></i>          <div style="font-size: 13px; font-weight: 500; color: #64748B; margin-bottom: 4px;">No courses enrolled yet</div>
-          <div style="font-size: 13px; font-weight: 500; color: #64748B; margin-bottom: 4px;">No courses enrolled yet</div>
-          <div style="font-size: 12px; margin-bottom: 14px;">Apply directly with your registered account<%= studentRefCode ? (' — referral ' + studentRefCode + ' will auto-fill') : '' %></div>
-          <a href="<%= registerInternshipUrl %>" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; background: #000000; color: #FFFFFF; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 13px;">
-            <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i> Register Internship
-          </a>
+        <div style="text-align: center; padding: 28px 16px; color: #94A3B8;">
+          <i data-lucide="book-open" style="width: 28px; height: 28px; display: block; margin: 0 auto 10px; opacity: 0.5;"></i>
+          <div style="font-size: 14px; font-weight: 700; color: #0F172A; margin-bottom: 4px;">No Active Courses Enrolled Yet</div>
+          <div style="font-size: 12.5px; color: #64748B; margin-bottom: 16px;">Explore AROX Tech training &amp; internship programs to begin your cohort.</div>
+          <div style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
+            <a href="/training.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; background: #0066FF; color: #FFFFFF; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 12.5px;">
+              <i data-lucide="compass" style="width: 14px; height: 14px;"></i> Browse Courses
+            </a>
+          </div>
         </div>
       <% } %>
     </div>
   </div>
 
-  <!-- Live Class & Offline Batch Schedule (Synced from Admin Panel) -->
+  <!-- Student Performance Area (Course-Wise Interactive Tracker) -->
   <div class="erp-card" style="padding: 0;">
-    <div style="padding: 20px 24px; border-bottom: var(--erp-border-width) solid var(--erp-border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+    <div style="padding: 20px 24px; border-bottom: var(--erp-border-width) solid var(--erp-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
-        <h3 class="erp-h3" style="margin: 0;">Live Class &amp; Offline Schedule</h3>
-        <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Updated live by Admin (Duration, Timing, Class &amp; Trainer Availability Today)</div>
+        <h3 class="erp-h3" style="margin: 0;">Student Performance Tracker</h3>
+        <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Course-wise attendance analytics (holidays excluded), completion &amp; fee clearance</div>
       </div>
-      <a href="/student/attendance" style="font-size: 12px; font-weight: 700; color: #155EEF; text-decoration: none;">Update Today's Attendance &rarr;</a>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <% if (typeof enrollments !== 'undefined' && enrollments && enrollments.length > 0) { %>
+          <select id="perfCourseSelector" onchange="updatePerfTracker(this.value)" style="font-size: 12px; font-weight: 600; padding: 5px 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #fff; color: #0F172A; max-width: 185px;">
+            <option value="all">All Enrolled Courses</option>
+            <% enrollments.forEach(enr => { %>
+              <option value="<%= enr.id %>"><%= enr.course_title %></option>
+            <% }) %>
+          </select>
+        <% } %>
+        <span id="perfTargetBadge" style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: <%= attRateVal >= 75 ? '#DCFCE7' : '#FEF3C7' %>; color: <%= attRateVal >= 75 ? '#166534' : '#92400E' %>;">
+          <%= attRateVal >= 75 ? 'Cert Target Met' : 'Min 75% Target' %>
+        </span>
+      </div>
     </div>
-    
-    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
-      <% if (typeof upcomingClasses !== 'undefined' && upcomingClasses.length > 0) { %>
-        <% upcomingClasses.forEach(cls => { %>
-          <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC;">
-            <div style="display: flex; gap: 14px; align-items: center;">
-              <div style="width: 54px; height: 54px; border: 1px solid #CBD5E1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; flex-shrink: 0;">
-                <span style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase;"><%= cls.month %></span>
-                <span style="font-size: 18px; font-weight: 800; color: #0F172A;"><%= cls.day %></span>
-              </div>
-              <div>
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span style="font-weight: 750; color: #0F172A;"><%= cls.course_title %></span>
-                  <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; background: <%= cls.mode === 'offline' ? '#EDE9FE' : '#DBEAFE' %>; color: <%= cls.mode === 'offline' ? '#6D28D9' : '#1D4ED8' %>;">
-                    <%= cls.mode || 'online' %>
-                  </span>
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 12px; color: #475569;">
-                  <span style="display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="clock" style="width: 13px; height: 13px;"></i> <strong>Timing:</strong> <%= cls.time %></span>
-                  <span style="display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="hourglass" style="width: 13px; height: 13px;"></i> <strong>Duration:</strong> <%= cls.duration || 'Flexible' %></span>
-                  <span style="display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="user-check" style="width: 13px; height: 13px;"></i> <strong>Trainer:</strong> <%= cls.trainer_name || 'Assigned Trainer' %></span>
-                  <% if (cls.classroom_location) { %>
-                    <span style="display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="map-pin" style="width: 13px; height: 13px;"></i> <%= cls.classroom_location %></span>
-                  <% } %>
-                </div>
-                <% if (cls.trainer_status_note) { %>
-                  <div style="font-size: 11px; color: #475569; margin-top: 4px;">Note: <%= cls.trainer_status_note %></div>
-                <% } %>
-              </div>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 20px;">
+      <!-- Donut Chart + Strict 3-Status Attendance Distribution -->
+      <div class="stu-perf-ring-wrap">
+        <div class="stu-perf-canvas-box">
+          <canvas id="studentPerformanceChart" width="136" height="136"></canvas>
+          <div class="stu-perf-center-label">
+            <span id="perfCenterPct" style="font-size: 20px; font-weight: 800; color: #0F172A;"><%= attRateVal %>%</span>
+            <span style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase;">Attendance</span>
+          </div>
+        </div>
+
+        <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 8px;">
+          <div id="perfSessionsTitle" style="font-size: 12.5px; font-weight: 750; color: #0F172A; margin-bottom: 2px;">Counted Sessions (<%= stStats.totalAttendance || 0 %>)</div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;">
+              <span style="display: inline-flex; align-items: center; gap: 6px; color: #334155;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16A34A;"></span>Present</span>
+              <strong id="perfPresentCount" style="color: #0F172A;"><%= stStats.presentCount || 0 %></strong>
             </div>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-              <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: <%= cls.class_available ? '#DCFCE7' : '#FEE2E2' %>; color: <%= cls.class_available ? '#166534' : '#B91C1C' %>;">
-                Class Today: <%= cls.class_available ? 'Available' : 'Not Available' %>
-              </span>
-              <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: <%= cls.trainer_available_today ? '#DCFCE7' : '#FEF3C7' %>; color: <%= cls.trainer_available_today ? '#166534' : '#92400E' %>;">
-                Trainer Today: <%= cls.trainer_available_today ? 'Available' : 'Unavailable' %>
-              </span>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;">
+              <span style="display: inline-flex; align-items: center; gap: 6px; color: #334155;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #DC2626;"></span>Absent</span>
+              <strong id="perfAbsentCount" style="color: #0F172A;"><%= stStats.absentCount || 0 %></strong>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+              <span style="display: inline-flex; align-items: center; gap: 6px; color: #334155;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0284C7;"></span>Holiday (Excluded from %)</span>
+              <strong id="perfHolidayCount" style="color: #0369A1;"><%= stStats.holidayCount || 0 %></strong>
             </div>
           </div>
-        <% }) %>
-      <% } else { %>
-        <div style="text-align: center; padding: 24px; color: #94A3B8;">
-          <i data-lucide="calendar-x" style="width: 24px; height: 24px; display: block; margin: 0 auto 8px; opacity: 0.5;"></i>
-          <div style="font-size: 13px;">No upcoming classes scheduled</div>
-          <div style="font-size: 12px; margin-top: 4px;">Enroll in a course to see your schedule</div>
         </div>
-      <% } %>
+      </div>
+
+      <!-- Progress Trackers -->
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; margin-bottom: 6px;">
+            <span style="color: #0F172A;">Program Progress</span>
+            <span id="perfCompLabel" style="color: #0066FF;"><%= compProgressVal %>%</span>
+          </div>
+          <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
+            <div id="perfCompBar" style="height: 100%; width: <%= compProgressVal %>%; background: #0066FF; border-radius: 99px;"></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; margin-bottom: 6px;">
+            <span style="color: #0F172A;">Attendance Consistency</span>
+            <span id="perfAttBarLabel" style="color: <%= attRateVal >= 75 ? '#16A34A' : '#D97706' %>;"><%= attRateVal %>%</span>
+          </div>
+          <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
+            <div id="perfAttBar" style="height: 100%; width: <%= attRateVal %>%; background: <%= attRateVal >= 75 ? '#16A34A' : '#F59E0B' %>; border-radius: 99px;"></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; margin-bottom: 6px;">
+            <span style="color: #0F172A;">Fee Clearance</span>
+            <span id="perfFeeLabel" style="color: #0F172A;"><%= stStats.totalPayments > 0 ? (feePctVal + '%') : 'Awaiting Fee Setup' %></span>
+          </div>
+          <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
+            <div id="perfFeeBar" style="height: 100%; width: <%= stStats.totalPayments > 0 ? feePctVal : 0 %>%; background: #000000; border-radius: 99px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 6px; border-top: 1px solid #F1F5F9;">
+        <div style="text-align: center; padding: 10px 8px; background: #F8FAFC; border-radius: 8px;">
+          <div style="font-size: 11px; color: #64748B; font-weight: 600;">Active</div>
+          <div style="font-size: 16px; font-weight: 800; color: #0F172A;"><%= stStats.enrolled || 0 %></div>
+        </div>
+        <div style="text-align: center; padding: 10px 8px; background: #F8FAFC; border-radius: 8px;">
+          <div style="font-size: 11px; color: #64748B; font-weight: 600;">Certificates</div>
+          <div style="font-size: 16px; font-weight: 800; color: #0F172A;"><%= stStats.completed || 0 %></div>
+        </div>
+        <div style="text-align: center; padding: 10px 8px; background: #F8FAFC; border-radius: 8px;">
+          <div style="font-size: 11px; color: #64748B; font-weight: 600;">Balance</div>
+          <div id="perfBalanceLabel" style="font-size: 14px; font-weight: 800; color: <%= (stStats.pendingPayments || 0) > 0 ? '#DC2626' : '#16A34A' %>;">
+            <%= stStats.totalPayments > 0 ? ('₹' + (stStats.pendingPayments || 0).toLocaleString('en-IN')) : '—' %>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
+
+<script>
+  (function initStudentPerformanceChart() {
+    if (typeof Chart === 'undefined') return;
+    const canvas = document.getElementById('studentPerformanceChart');
+    if (!canvas) return;
+    const coursePerfMap = {
+      all: {
+        present: <%= Number(stStats.presentCount || 0) %>,
+        absent: <%= Number(stStats.absentCount || 0) %>,
+        holiday: <%= Number(stStats.holidayCount || 0) %>,
+        total: <%= Number(stStats.totalAttendance || 0) %>,
+        attPct: <%= Number(attRateVal || 0) %>,
+        compPct: <%= Number(compProgressVal || 0) %>,
+        feePct: <%= Number(feePctVal || 0) %>,
+        totalFee: <%= Number(stStats.totalPayments || 0) %>,
+        balFee: <%= Number(stStats.pendingPayments || 0) %>
+      }<% if (typeof enrollments !== 'undefined' && enrollments) { enrollments.forEach(enr => { %>,
+      "<%= enr.id %>": {
+        present: <%= Number(enr.att_present || 0) %>,
+        absent: <%= Number(enr.att_absent || 0) %>,
+        holiday: <%= Number(enr.att_holiday || 0) %>,
+        total: <%= Number(enr.att_total || 0) %>,
+        attPct: <%= Number(enr.courseAttPct || 0) %>,
+        compPct: <%= Number(enr.completionPercent || 0) %>,
+        feePct: <%= Number(enr.feePct || 0) %>,
+        totalFee: <%= Number(enr.totalFee || 0) %>,
+        balFee: <%= Number(enr.balFee || 0) %>
+      }<% }); } %>
+    };
+
+    let chartInst = null;
+    function renderPerfData(key) {
+      const d = coursePerfMap[key] || coursePerfMap.all;
+      const hasData = (d.present + d.absent) > 0;
+      const dataCfg = {
+        labels: hasData ? ['Present', 'Absent'] : ['No Sessions Yet'],
+        datasets: [{
+          data: hasData ? [d.present, d.absent] : [1],
+          backgroundColor: hasData ? ['#16A34A', '#DC2626'] : ['#E2E8F0'],
+          borderWidth: 0
+        }]
+      };
+      if (chartInst) {
+        chartInst.data = dataCfg;
+        chartInst.options.plugins.tooltip.enabled = hasData;
+        chartInst.update();
+      } else {
+        chartInst = new Chart(canvas.getContext('2d'), {
+          type: 'doughnut',
+          data: dataCfg,
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            cutout: '72%',
+            plugins: { legend: { display: false }, tooltip: { enabled: hasData } }
+          }
+        });
+      }
+      const badge = document.getElementById('perfTargetBadge');
+      if (badge) {
+        badge.textContent = d.attPct >= 75 ? 'Cert Target Met' : 'Min 75% Target';
+        badge.style.background = d.attPct >= 75 ? '#DCFCE7' : '#FEF3C7';
+        badge.style.color = d.attPct >= 75 ? '#166534' : '#92400E';
+      }
+      const s = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      s('perfCenterPct', d.attPct + '%');
+      s('perfSessionsTitle', 'Counted Sessions (' + d.total + ')');
+      s('perfPresentCount', d.present);
+      s('perfAbsentCount', d.absent);
+      s('perfHolidayCount', d.holiday);
+      s('perfCompLabel', d.compPct + '%');
+      s('perfAttBarLabel', d.attPct + '%');
+      s('perfFeeLabel', d.totalFee > 0 ? (d.feePct + '%') : 'Fee Pending');
+      s('perfBalanceLabel', d.totalFee > 0 ? ('₹' + Number(d.balFee).toLocaleString('en-IN')) : '—');
+      const compBar = document.getElementById('perfCompBar');
+      if (compBar) compBar.style.width = d.compPct + '%';
+      const attBar = document.getElementById('perfAttBar');
+      if (attBar) {
+        attBar.style.width = d.attPct + '%';
+        attBar.style.background = d.attPct >= 75 ? '#16A34A' : '#F59E0B';
+      }
+      const feeBar = document.getElementById('perfFeeBar');
+      if (feeBar) feeBar.style.width = (d.totalFee > 0 ? d.feePct : 0) + '%';
+    }
+    window.updatePerfTracker = renderPerfData;
+    renderPerfData('all');
+  })();
+</script>
 
 <script>
   // Show offer letter modal on first portal visit
@@ -255,19 +1079,42 @@
   document.getElementById('offerLetterForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn = this.querySelector('button[type="submit"]');
+    const origText = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span style="display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;"></span> Generating...';
+    btn.innerHTML = '<span style="display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;"></span> Saving...';
 
-    // In a real implementation, this would send data to the server to generate the offer letter
-    // For now, we'll just close the modal and show success
-    setTimeout(() => {
+    try {
+      const fullName = (document.getElementById('offerName').value || '').trim();
+      const parts = fullName.split(/\s+/);
+      const fd = new FormData();
+      if (parts[0]) fd.append('first_name', parts[0]);
+      fd.append('last_name', parts.length > 1 ? parts.slice(1).join(' ') : '');
+      const phoneHidden = (document.getElementById('offerPhone')?.value || '').trim();
+      if (phoneHidden) fd.append('phone', phoneHidden);
+      fd.append('college', document.getElementById('offerCollege').value || '');
+      fd.append('department', document.getElementById('offerDept').value || '');
+      fd.append('year_of_study', document.getElementById('offerYear').value || '');
+
+      const res = await fetch('/api/student/profile/update', {
+        method: 'POST',
+        headers: { 'X-Role': 'student' },
+        body: fd
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || 'Could not save details.');
+      }
+
       const modal = document.getElementById('offerLetterModal');
       if (modal) modal.style.display = 'none';
       localStorage.setItem('offerLetterDismissed_<%= typeof student !== "undefined" && student ? student.id : "default" %>', 'true');
-      
-      // Show success toast
-      showToast('Offer letter details saved! Your offer letter will be generated shortly.');
-    }, 1500);
+      showToast('Details saved! Check My Courses to download your Offer Letter.');
+      setTimeout(() => window.location.reload(), 1000);
+    } catch (err) {
+      showToast(err.message || 'Failed to save details.');
+      btn.disabled = false;
+      btn.innerHTML = origText;
+    }
   });
 
   function showToast(msg) {
@@ -277,6 +1124,260 @@
     document.body.appendChild(toast);
     setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3500);
   }
+
+  // Real-Time In-Place Sync for Student Overview Course Cards (preserves SSE/polling without unnecessary page reloads)
+  (function initStudentOverviewCourseSync() {
+    const listEl = document.getElementById('student-overview-courses-list');
+    if (!listEl) return;
+
+    const HANDLED_EVENTS = new Set([
+      'registration:created', 'registration:updated', 'internship:updated',
+      'offline_class:updated', 'course:updated', 'mentor:assigned', 'attendance:marked'
+    ]);
+
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function cap(v) {
+      const s = String(v || '').trim();
+      return s ? (s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()) : '';
+    }
+
+    const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function fmtCourseDate(d) {
+      if (!d) return '';
+      const s = String(d).slice(0, 10);
+      const parts = s.split('-');
+      if (parts.length !== 3) return s;
+      const mIdx = parseInt(parts[1], 10) - 1;
+      return `${parts[2]} ${MONTHS_SHORT[mIdx] || parts[1]} ${parts[0]}`;
+    }
+
+    function renderCardHtml(enr) {
+      const progType = (enr.programType || (String(enr.category || '').toLowerCase().includes('internship') ? 'internship' : 'training'));
+      const progLabel = progType === 'internship' ? 'Internship' : 'Training';
+      const progIcon = progType === 'internship' ? 'briefcase' : 'layers';
+      const statusLow = String(enr.status || 'pending').toLowerCase();
+      const statusLabel = cap(statusLow) || 'Pending';
+      const statusIsGood = (statusLow === 'completed' || statusLow === 'active' || statusLow === 'confirmed');
+      const statusBg = statusIsGood ? '#DCFCE7' : '#FEF3C7';
+      const statusColor = statusIsGood ? '#15803D' : '#92400E';
+      const statusIcon = statusIsGood ? 'check-circle' : 'clock';
+      const modeLow = String(enr.confirmedMode || enr.mode || '').toLowerCase();
+      const modeLabel = modeLow ? cap(modeLow) : 'Online';
+      const modeIcon = modeLow === 'offline' ? 'building-2' : (modeLow === 'hybrid' ? 'shuffle' : 'laptop');
+      const modeBg = modeLow === 'offline' ? '#EDE9FE' : (modeLow === 'hybrid' ? '#F0FDF4' : '#EFF6FF');
+      const modeColor = modeLow === 'offline' ? '#6D28D9' : (modeLow === 'hybrid' ? '#15803D' : '#1D4ED8');
+      const batchLabel = enr.batch_name || 'Unassigned';
+      const mentorLabel = enr.trainer_name || 'TBA';
+      const durationLabel = enr.duration || 'Standard';
+      const startDateLabel = (!enr.isPendingAssignment && enr.start_date) ? fmtCourseDate(enr.start_date) : 'Pending';
+      const endDateLabel = (!enr.isPendingAssignment && enr.end_date) ? fmtCourseDate(enr.end_date) : 'Pending';
+      const hasSchedule = Boolean(enr.hasConfirmedSchedule && (enr.confirmedScheduleDays || enr.scheduleDays || enr.class_timing));
+      const scheduleText = enr.isPendingAssignment
+        ? (enr.requestedScheduleDays ? (enr.requestedScheduleDays + ' (Req)') : 'Pending')
+        : ([enr.confirmedScheduleDays || enr.scheduleDays || 'Mon-Sat', 'Recurring'].filter(Boolean).join(' · '));
+      const clsState = enr.todayClassState || (enr.hasConfirmedAvailability ? (enr.class_available ? 'available' : 'no_class') : 'pending');
+      const todayTimeText = clsState === 'pending'
+        ? 'TBA'
+        : (clsState === 'holiday'
+            ? 'Holiday'
+            : (clsState === 'no_class'
+                ? 'No Class'
+                : (enr.effectiveTodayTiming || enr.class_timing || 'TBA') + (clsState === 'time_changed' ? ' (Updated)' : '')));
+      const availBadgeText = clsState === 'pending'
+        ? 'Awaiting Setup'
+        : (clsState === 'holiday'
+            ? 'Holiday'
+            : (clsState === 'time_changed'
+                ? 'Time Changed'
+                : (clsState === 'no_class' ? 'No Class' : 'Class Available')));
+      const availAriaText = enr.hasConfirmedAvailability
+        ? ('Class Today: ' + (enr.class_available ? 'Available' : 'Not Available'))
+        : 'Session Availability: Awaiting Setup';
+      const availBg = clsState === 'available' ? '#DCFCE7' : (clsState === 'holiday' ? '#DBEAFE' : (clsState === 'time_changed' ? '#EDE9FE' : (clsState === 'no_class' ? '#FEE2E2' : '#F1F5F9')));
+      const availColor = clsState === 'available' ? '#15803D' : (clsState === 'holiday' ? '#1D4ED8' : (clsState === 'time_changed' ? '#6D28D9' : (clsState === 'no_class' ? '#B91C1C' : '#475569')));
+      const availIcon = clsState === 'available' ? 'play-circle' : (clsState === 'holiday' ? 'calendar' : (clsState === 'time_changed' ? 'clock' : (clsState === 'no_class' ? 'pause-circle' : 'clock')));
+      const attState = enr.todayAttendanceState || (String(enr.todayAttendanceStatus || '').trim().toLowerCase() || 'not_open');
+      const attLabel = attState === 'present' ? 'Present' : (attState === 'absent' ? 'Absent' : (attState === 'holiday' ? 'Holiday' : (attState === 'pending' ? 'Pending' : (attState === 'not_scheduled' ? 'Off Day' : 'Not Open'))));
+      const attBg = attState === 'present' ? '#DCFCE7' : (attState === 'absent' ? '#FEE2E2' : (attState === 'holiday' ? '#DBEAFE' : (attState === 'pending' ? '#FEF3C7' : '#E2E8F0')));
+      const attColor = attState === 'present' ? '#15803D' : (attState === 'absent' ? '#B91C1C' : (attState === 'holiday' ? '#1D4ED8' : (attState === 'pending' ? '#92400E' : '#475569')));
+      const attIcon = attState === 'present' ? 'check-circle' : (attState === 'absent' ? 'x-circle' : (attState === 'holiday' ? 'calendar' : (attState === 'pending' ? 'clock' : 'minus-circle')));
+      const durPct = Math.min(100, Math.max(0, Number(enr.durationPercent !== undefined ? enr.durationPercent : (enr.timeline ? enr.timeline.durationPercent : 0))));
+      const currPct = Math.min(100, Math.max(0, Number(enr.curriculumPercent !== undefined ? enr.curriculumPercent : 0)));
+      const progressPct = enr.isVerifiedCompleted ? 100 : durPct;
+      const progressBarColor = enr.isVerifiedCompleted ? '#16A34A' : '#0066FF';
+
+      return `
+        <article class="stu-course-card" data-registration-id="${esc(enr.id)}" data-course-slug="${esc(enr.slug || '')}" data-program-type="${esc(progType)}">
+          <div class="stu-course-top-split">
+            <div class="stu-course-title-col">
+              <div class="stu-course-heading-row">
+                <span class="stu-accent-bar" style="height:22px;"></span>
+                <div class="stu-course-title">${esc(enr.course_title)}</div>
+              </div>
+              <div class="stu-course-badges">
+                <span class="stu-pill" style="background:${progType === 'internship' ? '#ECFDF5' : '#EFF6FF'};color:${progType === 'internship' ? '#047857' : '#1D4ED8'};">
+                  <i data-lucide="${progIcon}" style="width:13px;height:13px;"></i>
+                  <span>${progLabel}</span>
+                </span>
+                <span class="stu-pill" style="background:${modeBg};color:${modeColor};">
+                  <i data-lucide="${modeIcon}" style="width:13px;height:13px;"></i>
+                  <span>${esc(modeLabel)}</span>
+                </span>
+                <span class="stu-pill" style="background:${statusBg};color:${statusColor};">
+                  <i data-lucide="${statusIcon}" style="width:13px;height:13px;"></i>
+                  <span>${esc(statusLabel)}</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="stu-today-box">
+              <div class="stu-today-box-head">
+                <span class="stu-today-box-title">
+                  <i data-lucide="calendar" style="width:16px;height:16px;color:#1D64F2;"></i>
+                  <span>Today's Class</span>
+                </span>
+                <span class="stu-pill" aria-label="${esc(availAriaText)}" style="background:${availBg};color:${availColor};font-size:11px;padding:3px 10px;">
+                  <i data-lucide="${availIcon}" style="width:13px;height:13px;"></i>
+                  <span>${esc(availBadgeText)}</span>
+                </span>
+              </div>
+              <div class="stu-today-box-grid">
+                <div class="stu-today-item">
+                  <div class="stu-meta-icon-box" style="width:30px;height:30px;border-radius:99px;">
+                    <i data-lucide="clock" style="width:14px;height:14px;"></i>
+                  </div>
+                  <div class="stu-meta-text">
+                    <div class="stu-today-label">Today Time</div>
+                    <div class="stu-today-val" style="color:${(!enr.isPendingAssignment && enr.class_timing) ? '#0F172A' : '#64748B'};">${esc(todayTimeText)}</div>
+                  </div>
+                </div>
+                <div class="stu-today-item">
+                  <div class="stu-meta-icon-box" style="width:30px;height:30px;border-radius:99px;">
+                    <i data-lucide="user-check" style="width:14px;height:14px;"></i>
+                  </div>
+                  <div class="stu-meta-text">
+                    <div class="stu-today-label">Today Attendance</div>
+                    <div style="margin-top:3px;">
+                      <span class="stu-pill" style="background:${attBg};color:${attColor};font-size:11px;padding:2px 9px;">
+                        <i data-lucide="${attIcon}" style="width:12px;height:12px;"></i>
+                        <span>${esc(attLabel)}</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stu-course-meta-row">
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="users" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">Batch Name</div>
+                <div class="stu-course-meta-val" style="color:${enr.batch_name ? '#0F172A' : '#64748B'};">${esc(batchLabel)}</div>
+              </div>
+            </div>
+
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="graduation-cap" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">Trainer</div>
+                <div class="stu-course-meta-val" style="color:${enr.trainer_name ? '#0F172A' : '#64748B'};">${esc(mentorLabel)}</div>
+                ${(enr.hasConfirmedAvailability && (!enr.trainer_available_today || enr.trainer_status_note)) ? `<div class="stu-course-meta-sub" style="color:${enr.trainer_available_today ? '#15803D' : '#B45309'};">Trainer Today: ${enr.trainer_available_today ? 'Available' : 'Unavailable'}${enr.trainer_status_note ? (' · ' + esc(enr.trainer_status_note)) : ''}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="layers" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">Duration</div>
+                <div class="stu-course-meta-val">${esc(durationLabel)}</div>
+              </div>
+            </div>
+
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="layers" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">Class Schedule</div>
+                <div class="stu-course-meta-val" style="color:${hasSchedule ? '#0F172A' : '#64748B'};">${esc(scheduleText)}</div>
+              </div>
+            </div>
+
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">Start Date</div>
+                <div class="stu-course-meta-val" style="color:${(!enr.isPendingAssignment && enr.start_date) ? '#0F172A' : '#64748B'};">${esc(startDateLabel)}</div>
+              </div>
+            </div>
+
+            <div class="stu-course-meta-item">
+              <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width:15px;height:15px;"></i></div>
+              <div class="stu-meta-text">
+                <div class="stu-course-meta-label">End Date</div>
+                <div class="stu-course-meta-val" style="color:${(!enr.isPendingAssignment && enr.end_date) ? '#0F172A' : '#64748B'};">${esc(endDateLabel)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stu-course-footer">
+            <div class="stu-course-progress-wrap">
+              <div class="stu-course-progress-head">
+                <span>Duration Progress: <strong style="color:${progressBarColor};">${durPct}%</strong> <span style="color:#64748B;font-weight:500;">&bull; Curriculum: ${currPct}%${enr.isVerifiedCompleted ? ' (Verified)' : ''}</span></span>
+              </div>
+              <div class="stu-course-progress-track">
+                <div class="stu-course-progress-fill" style="width:${progressPct}%;background:${progressBarColor};"></div>
+              </div>
+            </div>
+            <a href="/student/courses/${esc(enr.id)}" class="stu-course-view-btn">View Course &rarr;</a>
+          </div>
+        </article>`;
+    }
+
+    let debounceTimer = null;
+    let activeAbort = null;
+
+    function refreshOverviewEnrollments() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        if (activeAbort) {
+          try { activeAbort.abort(); } catch (_) {}
+        }
+        activeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        try {
+          const res = await fetch('/api/student/overview/enrollments', {
+            headers: { 'X-Role': 'student' },
+            signal: activeAbort ? activeAbort.signal : undefined
+          });
+          if (!res.ok) return;
+          const payload = await res.json();
+          if (!payload || !payload.success || !Array.isArray(payload.enrollments)) return;
+          if (payload.enrollments.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;padding:28px 16px;color:#94A3B8;"><div style="font-size:14px;font-weight:700;color:#0F172A;margin-bottom:4px;">No Active Courses Enrolled Yet</div><div style="font-size:12.5px;color:#64748B;margin-bottom:16px;">Explore AROX Tech training &amp; internship programs to begin your cohort.</div><a href="/training.html" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;background:#0066FF;color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:700;font-size:12.5px;">Browse Courses</a></div>';
+          } else {
+            listEl.innerHTML = payload.enrollments.map(renderCardHtml).join('');
+          }
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        } catch (err) {
+          if (!err || err.name !== 'AbortError') {}
+        }
+      }, 150);
+    }
+
+    window.AroxStudentOverviewSync = {
+      handlesEvent: function (evtType) {
+        return HANDLED_EVENTS.has(String(evtType || '').trim());
+      },
+      refresh: refreshOverviewEnrollments
+    };
+  })();
 </script>
 
 <style>

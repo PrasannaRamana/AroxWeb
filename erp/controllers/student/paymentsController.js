@@ -4,13 +4,14 @@ const logger = require('../../utils/logger');
 exports.index = (req, res) => {
   try {
     const db = getDb();
-    const student = db.prepare('SELECT id FROM students WHERE user_id = ?').get(req.user.id);
+    const student = db.prepare('SELECT id, student_id, first_name, last_name, email, phone, photo FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
 
     if (!student) {
       return res.render('student/payments/index', {
         layout: 'layouts/student',
         title: 'Payments | AROX ERP',
         pageTitle: 'Payments & Invoices',
+        currentPath: '/student/payments',
         user: req.user,
         student: null,
         payments: [],
@@ -24,7 +25,7 @@ exports.index = (req, res) => {
       FROM payments p 
       JOIN registrations r ON p.registration_id = r.id 
       JOIN courses c ON r.course_id = c.id 
-      WHERE p.student_id = ? 
+      WHERE p.student_id = ? AND p.deleted_at IS NULL AND r.deleted_at IS NULL
       ORDER BY p.paid_at DESC, p.created_at DESC
     `).all(student.id) || [];
 
@@ -34,7 +35,7 @@ exports.index = (req, res) => {
              c.title as course_title
       FROM registrations r
       JOIN courses c ON r.course_id = c.id
-      WHERE r.student_id = ?
+      WHERE r.student_id = ? AND r.deleted_at IS NULL
       ORDER BY r.created_at DESC
     `).all(student.id) || [];
 
@@ -42,6 +43,7 @@ exports.index = (req, res) => {
       layout: 'layouts/student',
       title: 'Payments | AROX ERP',
       pageTitle: 'Payments & Invoices',
+      currentPath: '/student/payments',
       user: req.user,
       student,
       payments,

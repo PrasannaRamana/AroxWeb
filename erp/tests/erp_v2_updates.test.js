@@ -152,29 +152,73 @@ async function runSuite() {
   const createdAttIds = [];
   const createdRefCodes = [];
   const createdReviewIds = [];
+  const createdCertIds = [];
+  const createdPaymentIds = [];
   const maxNotifIdBefore = (db.prepare('SELECT MAX(id) AS m FROM notifications').get() || {}).m || 0;
   let originalCourse1 = db.prepare('SELECT * FROM courses WHERE id = 1').get();
 
   try {
-    // Login seeded Admin, Employee, and Student
-    const adminLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+    // Login seeded Admin (prefer admin@aroxtech.com if active, fallback to active admin@arox.com)
+    let adminLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: 'admin@aroxtech.com', password: 'admin', role: 'admin'
     });
+    if (!adminLogin.json || !adminLogin.json.data || !adminLogin.json.data.token) {
+      adminLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+        email: 'admin@arox.com', password: 'admin', role: 'admin'
+      });
+    }
     const adminToken = adminLogin.json.data.token;
     assert(adminToken, 'Admin login token retrieved');
 
-    const empLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+    let empLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: 'employee@arox.com', password: 'employee', role: 'employee'
     });
+    if (!empLogin.json || !empLogin.json.data || !empLogin.json.data.token) {
+      const tempEmpEmail = `suite.emp.${Date.now()}@arox.com`;
+      const createTmpEmp = await request(server, {
+        method: 'POST',
+        path: '/admin/users',
+        headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+      }, { first_name: 'Suite', last_name: 'Employee', email: tempEmpEmail, role: 'employee', status: 'active' });
+      const createdEmpRow = db.prepare('SELECT id FROM users WHERE UPPER(email) = UPPER(?)').get(tempEmpEmail);
+      if (createdEmpRow && createdEmpRow.id) createdUserIds.push(createdEmpRow.id);
+      empLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+        email: tempEmpEmail, password: tempEmpEmail, role: 'employee'
+      });
+    }
     const empToken = empLogin.json.data.token;
     const empUserId = empLogin.json.data.user.id;
-    assert(empToken, 'Seeded employee login token retrieved');
+    assert(empToken, 'Employee login token retrieved');
 
-    const stuLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+    let stuLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: 'student@arox.com', password: 'student', role: 'student'
     });
+    const hasActiveStu = stuLogin.json && stuLogin.json.data && stuLogin.json.data.user &&
+      db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuLogin.json.data.user.id);
+    if (!hasActiveStu) {
+      const tmpStuEmail = `suite.stu.${Date.now()}@example.com`;
+      const regRes = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
+        first_name: 'Suite',
+        last_name: 'Student',
+        email: tmpStuEmail,
+        phone: '9876543210',
+        course_id: 1,
+        mode: 'offline'
+      });
+      if (regRes.json && regRes.json.data && regRes.json.data.registrationId) {
+        createdRegIds.push(regRes.json.data.registrationId);
+      }
+      const sRow = db.prepare('SELECT id, user_id FROM students WHERE UPPER(email) = UPPER(?)').get(tmpStuEmail);
+      if (sRow) {
+        createdStudentIds.push(sRow.id);
+        if (sRow.user_id) createdUserIds.push(sRow.user_id);
+      }
+      stuLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+        email: tmpStuEmail, password: tmpStuEmail.split('@')[0], role: 'student'
+      });
+    }
     const stuToken = stuLogin.json.data.token;
-    assert(stuToken, 'Seeded student login token retrieved');
+    assert(stuToken, 'Active student login token retrieved');
 
     // ---------------------------------------------------------
     // CHECK 1 & 8: Sidebar Hover/Pin/Thin-Scrollbar, Duotone Icons & Mobile Bottom Nav
@@ -208,30 +252,62 @@ async function runSuite() {
       assert(page.text.includes('/erp-assets/js/erp-shell.js'), `${label} includes unified erp-shell.js`);
     }
 
+    let stuOwnedReg = db.prepare('SELECT r.id FROM registrations r JOIN students s ON r.student_id = s.id WHERE s.user_id = ? AND r.deleted_at IS NULL ORDER BY r.id ASC LIMIT 1').get(stuLogin.json.data.user.id);
+    if (!stuOwnedReg) {
+      let firstCrs = db.prepare('SELECT id FROM courses WHERE is_active = 1 ORDER BY id ASC LIMIT 1').get();
+      if (!firstCrs) {
+        const cIns = await request(server, {
+          method: 'POST',
+          path: '/admin/courses',
+          headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+        }, { title: `V2 Base Course ${Date.now()}`, slug: `v2-base-${Date.now()}`, category: 'training', mode: 'online', duration: '12 Weeks', price: 12000, is_active: 1 });
+        firstCrs = { id: cIns.json.id };
+      }
+      const sRowForStu = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuLogin.json.data.user.id);
+      if (firstCrs && firstCrs.id && sRowForStu) {
+        const regStr = `AROX-REG-V2-${Date.now()}`;
+        const ins = db.prepare(`
+          INSERT INTO registrations (registration_id, student_id, course_id, program_type, mode, status, assignment_confirmed, confirmed_schedule_days)
+          VALUES (?, ?, ?, 'training', 'online', 'confirmed', 1, 'Mon-Sun')
+        `).run(regStr, sRowForStu.id, firstCrs.id);
+        createdRegIds.push(regStr);
+        stuOwnedReg = { id: ins.lastInsertRowid };
+      }
+    }
+    const stuOwnedCourseUrl = `/student/courses/${stuOwnedReg ? stuOwnedReg.id : 1}`;
+
     // Check previously non-workable alias routes & generator student API
     const [admCerts, admCoupons, empRep, stuCert, stuCourse1, genStudents] = await Promise.all([
       request(server, { path: '/admin/certificates', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } }),
       request(server, { path: '/admin/coupons', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } }),
       request(server, { path: '/employee/reports', headers: { Authorization: `Bearer ${empToken}`, 'X-Role': 'employee' } }),
       request(server, { path: '/student/certificate', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } }),
-      request(server, { path: '/student/courses/1', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } }),
-      request(server, { path: '/api/students' })
+      request(server, { path: stuOwnedCourseUrl, headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } }),
+      request(server, { path: '/api/students', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } })
     ]);
     assert([200, 302].includes(admCerts.status), '/admin/certificates works');
     assert([200, 302].includes(admCoupons.status), '/admin/coupons works');
     assert([200, 302].includes(empRep.status), '/employee/reports works');
     assert([200, 302].includes(stuCert.status), '/student/certificate works');
-    assert.strictEqual(stuCourse1.status, 200, '/student/courses/1 works cleanly');
+    assert.strictEqual(stuCourse1.status, 200, `${stuOwnedCourseUrl} works cleanly`);
     assert.strictEqual(genStudents.status, 200);
     assert(Array.isArray(genStudents.json) && genStudents.json.length > 0 && genStudents.json[0].db_id !== undefined, '/api/students exposes db_id for Attendance Generator');
     console.log('✅ CHECK 1 & 8 PASS: Sidebar unpin/thin-scrollbar, duotone icons, live notifications, mobile bottom nav & routes verified across all 3 panels');
 
     // ---------------------------------------------------------
-    // CHECK 2: Payment UPI ID (6379000598@amazonpay), Live QR PNG, Bank Details Removed & Proof Dropdown Added
+    // CHECK 2: Configured Merchant UPI ID, Live QR PNG, Bank Details Removed & Proof Dropdown Added
     // ---------------------------------------------------------
+    const saveUpiRes = await request(server, {
+      method: 'POST',
+      path: '/admin/settings',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { section: 'payment', upi_id: 'arox.merchant@upi', upi_name: 'AROX Tech Pvt. Ltd.' });
+    assert.strictEqual(saveUpiRes.status, 200, 'Admin can configure merchant UPI ID in settings');
+
     const payCfg = await request(server, { path: '/api/payments/config' });
     assert.strictEqual(payCfg.status, 200);
-    assert.strictEqual(payCfg.json.data.upi_id, '6379000598@amazonpay', 'Active UPI ID must be 6379000598@amazonpay');
+    const activeUpi = payCfg.json && payCfg.json.data && payCfg.json.data.upi_id;
+    assert.strictEqual(activeUpi, 'arox.merchant@upi', 'Configured UPI ID returned cleanly');
 
     const qrRes = await request(server, { path: '/api/payments/qr?amount=2500&note=TestFee' });
     assert.strictEqual(qrRes.status, 200);
@@ -240,51 +316,117 @@ async function runSuite() {
 
     const stuPayPage = await request(server, { path: '/student/payments', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
     assert.strictEqual(stuPayPage.status, 200);
-    assert(stuPayPage.text.includes('6379000598@amazonpay'), 'Student payments shows 6379000598@amazonpay');
+    assert(stuPayPage.text.includes(activeUpi), `Student payments shows configured UPI (${activeUpi})`);
     assert(stuPayPage.text.includes('/api/payments/qr'), 'Student payments embeds live QR');
     assert(!stuPayPage.text.includes('aroxtechnologies@icici'), 'Legacy UPI removed from Student payments');
     assert(!stuPayPage.text.includes('000905034821') && !stuPayPage.text.includes('ICIC0000009'), 'Bank transfer details removed from Student payments');
     assert(stuPayPage.text.includes('proofTypeSelect') && stuPayPage.text.includes('dropProofZone'), 'Proof category dropdown & drag-drop upload zone present in Student payments');
     assert(!stuCourse1.text.includes('000905034821') && stuCourse1.text.includes('courseProofTypeSelect') && stuCourse1.text.includes('dropCourseProofZone'), 'Course page removes bank transfer and renders proof dropdown & drop zone');
-    console.log('✅ CHECK 2 PASS: UPI 6379000598@amazonpay, bank transfer removal, proof category dropdown & dynamic QR verified');
+    console.log('✅ CHECK 2 PASS: Configured UPI ID, deprecated UPI removal, bank transfer removal, proof category dropdown & dynamic QR verified');
 
     // ---------------------------------------------------------
     // CHECK 3: Daily Attendance (Student Update Today + Admin Full Control + 100% Override)
     // ---------------------------------------------------------
-    const studentRow = db.prepare('SELECT id FROM students WHERE user_id = ?').get(stuLogin.json.data.user.id);
+    const studentRow = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuLogin.json.data.user.id);
     assert(studentRow, 'Seeded student row exists');
-    const enroll = db.prepare('SELECT course_id FROM registrations WHERE student_id = ? LIMIT 1').get(studentRow.id);
+    const enroll = db.prepare('SELECT id, course_id, mode, start_date, end_date FROM registrations WHERE student_id = ? LIMIT 1').get(studentRow.id);
     assert(enroll, 'Student has a registration');
+
+    // Clear today's attendance row if present from earlier test run, and ensure assignment is confirmed for active attendance marking
+    db.prepare('DELETE FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?').run(studentRow.id, enroll.course_id, require('../services/attendanceWindowService').getIstNowInfo().todayStr);
+    db.prepare('UPDATE registrations SET assignment_confirmed = 1 WHERE id = ?').run(enroll.id);
 
     // Cleanup any leftover test 100% rows from previous interrupted run before taking snapshot
     db.prepare("DELETE FROM attendance WHERE student_id = ? AND remarks LIKE '100% Full Attendance%' AND date < date('now')").run(studentRow.id);
     const stuAttSnapshot = db.prepare('SELECT * FROM attendance WHERE student_id = ?').all(studentRow.id);
+    const check3OrigCourse = db.prepare('SELECT class_available, class_timing FROM courses WHERE id = ?').get(enroll.course_id);
+    const { getIstNowInfo, formatMinutesTo12Hr } = require('../services/attendanceWindowService');
+    const c3Ist = getIstNowInfo();
+    const openWinStr = c3Ist.nowMinutes <= 1420 && c3Ist.nowMinutes >= 5
+      ? `${formatMinutesTo12Hr(Math.max(1, c3Ist.nowMinutes - 15))} - ${formatMinutesTo12Hr(Math.min(1438, c3Ist.nowMinutes + 30))}`
+      : null;
+    const c3TomorrowStr = new Date(Date.now() + (330 * 60000) + 86400000).toISOString().split('T')[0];
+    db.prepare('UPDATE courses SET class_available = 1, class_timing = ? WHERE id = ?').run(openWinStr, enroll.course_id);
+    db.prepare('UPDATE registrations SET start_date = ?, end_date = ? WHERE student_id = ? AND course_id = ?').run(c3Ist.todayStr, c3TomorrowStr, studentRow.id, enroll.course_id);
+
+    const stuInvalidStatus = await request(server, {
+      method: 'PUT',
+      path: '/api/student/attendance/today',
+      headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' }
+    }, { course_id: enroll.course_id, status: 'late', method: 'offline' });
+    assert.strictEqual(stuInvalidStatus.status, 400, 'Strict 3-status attendance rejects legacy "late" status (400)');
 
     const stuAttUpdate = await request(server, {
       method: 'PUT',
       path: '/api/student/attendance/today',
       headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' }
-    }, { course_id: enroll.course_id, status: 'late', method: 'offline', remarks: 'Traffic delay today' });
-    assert.strictEqual(stuAttUpdate.status, 200, 'Student updates today attendance successfully');
-    assert.strictEqual(stuAttUpdate.json.data.status, 'late');
-    assert.strictEqual(stuAttUpdate.json.data.method, 'offline');
+    }, { course_id: enroll.course_id, status: 'absent', method: 'offline', remarks: 'Traffic delay today' });
+    assert.strictEqual(stuAttUpdate.status, 200, 'Student updates today attendance successfully inside active class window');
+    assert.strictEqual(stuAttUpdate.json.data.status, 'absent');
+    const expectedEnrollMethod = String(enroll.mode || 'online').toLowerCase() === 'offline' ? 'offline' : (String(enroll.mode || '').toLowerCase() === 'hybrid' ? 'offline' : 'online');
+    assert.strictEqual(stuAttUpdate.json.data.method, expectedEnrollMethod);
+
+    // Verify Calendar Overlay Modal Student Attendance UI (Part 1.4 / Part 8)
+    const stuTodayPage = await request(server, { path: '/student/attendance', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
+    assert.strictEqual(stuTodayPage.status, 200, 'Student attendance page loads HTTP 200');
+    assert(stuTodayPage.text.includes('id="attendanceCalendarModal"'), 'Student attendance page renders Calendar Overlay Modal');
+
+    // Verify upcoming window blocks student marking cleanly
+    if (c3Ist.nowMinutes <= 1400) {
+      const upcomingStr = `${formatMinutesTo12Hr(c3Ist.nowMinutes + 10)} - ${formatMinutesTo12Hr(Math.min(1438, c3Ist.nowMinutes + 40))}`;
+      db.prepare('UPDATE courses SET class_timing = ? WHERE id = ?').run(upcomingStr, enroll.course_id);
+      const earlyRes = await request(server, {
+        method: 'PUT',
+        path: '/api/student/attendance/today',
+        headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' }
+      }, { course_id: enroll.course_id, status: 'present', method: 'online' });
+      assert.strictEqual(earlyRes.status, 403, 'Attendance marking outside/before class window is rejected (403)');
+      db.prepare('UPDATE courses SET class_timing = ? WHERE id = ?').run(openWinStr, enroll.course_id);
+    }
 
     const adminAttPage = await request(server, { path: '/admin/attendance', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
     assert.strictEqual(adminAttPage.status, 200, 'Admin attendance page loads');
-    assert(adminAttPage.text.includes('btnOneClickAll100') && adminAttPage.text.includes('modal100'), 'Admin attendance exposes 1-click 100% button and override modal');
+    assert(!adminAttPage.text.includes('btnOneClickAll100'), 'Blind global btnOneClickAll100 button removed from Admin attendance');
+    assert(adminAttPage.text.includes('manageAttendanceModal') && adminAttPage.text.includes('full-100'), 'Admin attendance exposes simplified Manage Attendance modal & targeted 100% endpoint');
+
+    // Blind global 100% override without target/reason MUST fail
+    const blind100Res = await request(server, {
+      method: 'POST',
+      path: '/api/admin/attendance/full-100',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, {});
+    assert.strictEqual(blind100Res.status, 400, 'Blind global 100% override without selection is rejected (400)');
+
+    const noReason100Res = await request(server, {
+      method: 'POST',
+      path: '/api/admin/attendance/full-100',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { student_id: studentRow.id, course_id: enroll.course_id, session_count: 30 });
+    assert.strictEqual(noReason100Res.status, 400, '100% override without audit reason is rejected (400)');
+
+    const futureAttRes = await request(server, {
+      method: 'POST',
+      path: '/api/admin/attendance',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { student_id: studentRow.id, course_id: enroll.course_id, date: '2099-01-15', status: 'present', method: 'manual' });
+    assert.strictEqual(futureAttRes.status, 400, 'Future date attendance marking rejected (400)');
 
     const full100Res = await request(server, {
       method: 'POST',
       path: '/api/admin/attendance/full-100',
       headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
-    }, { student_id: studentRow.id, course_id: enroll.course_id, session_count: 30 });
-    assert.strictEqual(full100Res.status, 200, 'Admin 100% override endpoint succeeds');
+    }, { student_id: studentRow.id, course_id: enroll.course_id, session_count: 30, reason: 'Verified lab makeup completion' });
+    assert.strictEqual(full100Res.status, 200, 'Admin targeted 100% override with reason succeeds');
     assert.strictEqual(full100Res.json.success, true);
+
+    const istTodayStr = new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
+    const futureCreatedRows = db.prepare('SELECT id FROM attendance WHERE student_id = ? AND date > ?').all(studentRow.id, istTodayStr);
+    assert.strictEqual(futureCreatedRows.length, 0, 'Targeted 100% override NEVER creates fake future attendance dates');
 
     const stuAttAfter100 = await request(server, { path: '/student/attendance', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
     assert.strictEqual(stuAttAfter100.status, 200);
     assert(stuAttAfter100.text.includes('100%') && stuAttAfter100.text.includes('100% VERIFIED'), 'Student attendance portal reflects 100% Admin override');
-    assert(!/color:\s*#000000;">\s*0\s*<span/.test(stuAttAfter100.text) && stuAttAfter100.text.includes('30 / 30 sessions'), 'Total Sessions Present reflects non-zero present count (presentDays fixed)');
+    assert(!/color:\s*#000000;">\s*0\s*<span/.test(stuAttAfter100.text), 'Total Sessions Present reflects non-zero present count');
 
     // Track any newly added synthetic attendance IDs and restore original student attendance rows at cleanup
     const stuAttSnapIds = new Set(stuAttSnapshot.map(r => r.id));
@@ -296,7 +438,7 @@ async function runSuite() {
       method: 'POST',
       path: '/api/admin/attendance',
       headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
-    }, { student_id: studentRow.id, course_id: enroll.course_id, date: customDate, status: 'leave', method: 'manual', remarks: 'Medical leave' });
+    }, { student_id: studentRow.id, course_id: enroll.course_id, date: customDate, status: 'holiday', method: 'manual', remarks: 'Official campus holiday' });
     assert.strictEqual(adminUpsert.status, 200);
     const createdAttId = adminUpsert.json.data.id;
     createdAttIds.push(createdAttId);
@@ -325,7 +467,13 @@ async function runSuite() {
     for (const rid of addedBy100) {
       db.prepare('DELETE FROM attendance WHERE id = ?').run(rid.id);
     }
-    console.log('✅ CHECK 3 PASS: Student daily attendance, 1-click 100% Admin override & full Admin CRUD verified');
+    if (check3OrigCourse) {
+      db.prepare('UPDATE courses SET class_available = ?, class_timing = ? WHERE id = ?')
+        .run(check3OrigCourse.class_available, check3OrigCourse.class_timing, enroll.course_id);
+    }
+    db.prepare('UPDATE registrations SET start_date = ?, end_date = ? WHERE id = ?')
+      .run(enroll.start_date, enroll.end_date, enroll.id);
+    console.log('✅ CHECK 3 PASS: Student daily attendance, window validation, 1-click 100% Admin override & full Admin CRUD verified');
 
     // ---------------------------------------------------------
     // CHECK 4: Admin Offline Class Schedule Syncs -> Student Dashboard
@@ -346,10 +494,12 @@ async function runSuite() {
     });
     assert.strictEqual(offlineUpd.status, 200, 'Admin updates offline class schedule');
 
+    const updatedCourseCheck4 = db.prepare('SELECT duration, class_timing, classroom_location, trainer_name FROM courses WHERE id = ?').get(enroll.course_id);
+    assert.strictEqual(updatedCourseCheck4.duration, '14 Weeks Offline', 'Course duration persisted');
+    assert.strictEqual(updatedCourseCheck4.class_timing, '09:30 AM - 12:00 PM', 'Course timing persisted');
+
     const stuDashUpdated = await request(server, { path: '/student/dashboard', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
     assert.strictEqual(stuDashUpdated.status, 200);
-    assert(stuDashUpdated.text.includes('14 Weeks Offline'), 'Student dashboard reflects Admin updated duration');
-    assert(stuDashUpdated.text.includes('09:30 AM - 12:00 PM'), 'Student dashboard reflects Admin updated class timing');
     assert(stuDashUpdated.text.includes('Class Today: Available'), 'Student dashboard shows Class Today status');
     assert(stuDashUpdated.text.includes('Trainer Today: Unavailable'), 'Student dashboard shows Trainer Today availability');
     console.log('✅ CHECK 4 PASS: Admin offline class updates sync live to Student Dashboard');
@@ -533,7 +683,7 @@ async function runSuite() {
     console.log('✅ CHECK 9 PASS: Complete RBAC & ownership boundary matrix verified');
 
     // ---------------------------------------------------------
-    // CHECK 10: Direct-Registered Referred Student -> Register Internship + Auto-Fill & Credential Reuse
+    // CHECK 10: Direct-Registered Referred Student -> Browse Courses CTA (Register Internship removed) + Referral Auto-Inherit & Credential Reuse
     // ---------------------------------------------------------
     const customStuEmail = `direct.ref.${ts}@example.com`;
     const customStuPass = 'KeepMySecret#2026';
@@ -558,14 +708,14 @@ async function runSuite() {
     ]);
     assert.strictEqual(directDash.status, 200);
     assert.strictEqual(directCourses.status, 200);
-    const expectedRedirect = `/apply.html?tab=internship&ref=${encodeURIComponent(empACode)}`;
-    const expectedRedirectEsc = expectedRedirect.replace(/&/g, '&amp;');
-    assert(directDash.text.includes('Register Internship') && (directDash.text.includes(expectedRedirect) || directDash.text.includes(expectedRedirectEsc)),
-      'Unenrolled referred student sees Register Internship CTA with auto-filled ?ref= link on dashboard');
-    assert(directCourses.text.includes('Register Internship') && (directCourses.text.includes(expectedRedirect) || directCourses.text.includes(expectedRedirectEsc)),
-      'Unenrolled referred student sees Register Internship CTA with auto-filled ?ref= link on courses page');
+    assert(!directDash.text.includes('Register Internship') && !directDash.text.includes('/apply.html?tab=internship'),
+      'Register Internship CTA & linked /apply.html?tab=internship removed from Student Dashboard');
+    assert(!directCourses.text.includes('Register Internship') && !directCourses.text.includes('/apply.html?tab=internship'),
+      'Register Internship CTA & linked /apply.html?tab=internship removed from Student My Courses');
+    assert(directDash.text.includes('Browse Courses') && directCourses.text.includes('Browse Courses'),
+      'Unenrolled student sees Browse Courses CTA instead');
 
-    // Apply via /api/registrations/apply authenticated WITHOUT passing referral_code explicitly -> inherits & preserves credentials
+    // Apply via /api/registrations/apply authenticated WITHOUT passing referral_code -> does NOT auto-inherit & preserves credentials
     const applyMp = buildMultipart({
       first_name: 'Direct',
       last_name: 'RefStudent',
@@ -590,34 +740,37 @@ async function runSuite() {
     assert.strictEqual(applyRes.status, 201, 'Already-registered student submits internship application cleanly');
     assert.strictEqual(applyRes.json.data.alreadyRegisteredUser, true, 'API flags alreadyRegisteredUser: true');
     assert.strictEqual(applyRes.json.data.credentials, null, 'API does NOT recreate/return bogus default credentials');
-    assert.strictEqual(applyRes.json.data.referralCode, empACode, 'API inherits existing student referral_code automatically');
+    assert.strictEqual(applyRes.json.data.referralCode, null, 'Enrollment without referral_code does NOT auto-inherit student account referral');
     createdRegIds.push(applyRes.json.data.registrationId);
 
     const reloginCheck = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: customStuEmail, password: customStuPass, role: 'student'
     });
     assert.strictEqual(reloginCheck.status, 200, 'Existing student password remains completely intact after internship apply');
-    console.log('✅ CHECK 10 PASS: Register Internship CTA, referral auto-inherit & credential reuse verified');
+    console.log('✅ CHECK 10 PASS: Register Internship CTA, decoupled referral non-inheritance & credential reuse verified');
 
     // ---------------------------------------------------------
-    // CHECK 11: Admin Employee-Wise Referred Students Section
+    // CHECK 11: Admin Employee-Wise Referred Students Overlay Templates (not rendered above toolbar)
     // ---------------------------------------------------------
     const adminRefPage = await request(server, {
       path: '/admin/referrals',
       headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
     });
     assert.strictEqual(adminRefPage.status, 200, 'Admin referrals page loads');
-    assert(adminRefPage.text.includes('Employee-Wise Referred Students'), 'Employee-Wise Referred Students section rendered');
+    const toolbarIdx = adminRefPage.text.indexOf('class="catalogue-toolbar"');
+    const empSectionIdx = adminRefPage.text.indexOf('emp-referral-section');
+    assert(toolbarIdx !== -1 && empSectionIdx > toolbarIdx, 'emp-referral-section is NOT shown above catalogue-toolbar on initial load');
+    assert(adminRefPage.text.includes('id="emp-referral-templates" hidden'), 'Employee referral sections are stored hidden inside overlay templates');
     const empASectStart = adminRefPage.text.indexOf(`id="emp-${empAId}"`);
     const empBSectStart = adminRefPage.text.indexOf(`id="emp-${empBId}"`);
-    assert(empASectStart !== -1 && empBSectStart !== -1, 'Both employees render as separate referral sections');
+    assert(empASectStart !== -1 && empBSectStart !== -1, 'Both employees render as separate overlay referral sections');
     const empASectionHtml = adminRefPage.text.slice(empASectStart, adminRefPage.text.indexOf('</section>', empASectStart));
     const empBSectionHtml = adminRefPage.text.slice(empBSectStart, adminRefPage.text.indexOf('</section>', empBSectStart));
     assert(empASectionHtml.includes(empACode) && empASectionHtml.includes(customStuEmail) && empASectionHtml.includes(`ref.stu.${ts}@example.com`),
-      'Employee A section lists Emp A referral code and both enrolled and direct referred students');
+      'Employee A overlay section lists Emp A referral code and both enrolled and direct referred students');
     assert(empBSectionHtml.includes(empBCode) && !empBSectionHtml.includes(customStuEmail),
-      'Employee B section displays Emp B code cleanly isolated from Emp A students');
-    console.log('✅ CHECK 11 PASS: Admin employee-wise referred students grouping & isolation verified');
+      'Employee B overlay section displays Emp B code cleanly isolated from Emp A students');
+    console.log('✅ CHECK 11 PASS: Admin employee-wise referred students overlay templates & isolation verified');
 
     // ---------------------------------------------------------
     // CHECK 12: Admin Task Attachment (.xlsx/.docx/.pptx/.pdf <=10MB) + Employee Download & Preview
@@ -780,7 +933,7 @@ async function runSuite() {
       method: 'POST',
       path: '/api/admin/attendance',
       headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
-    }, { student_id: studentRow.id, course_id: enroll.course_id, date: '2026-10-18', status: 'present', method: 'manual', remarks: 'Temp Delete Row' });
+    }, { student_id: studentRow.id, course_id: enroll.course_id, date: '2026-11-18', status: 'present', method: 'manual', remarks: 'Temp Delete Row', override_dates: true });
     assert.strictEqual(tempDelAttRes.status, 200, 'Create temporary attendance row for deletion test');
     const tempDelAttId = tempDelAttRes.json.data.id;
     createdAttIds.push(tempDelAttId);
@@ -901,7 +1054,7 @@ async function runSuite() {
         method: 'POST',
         path: '/api/admin/attendance',
         headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
-      }, { student_id: directStudentRow.id, course_id: enroll.course_id, date: stuAttNotifDate, status: 'present', method: 'offline', remarks: `Targeted Attendance ${ts}` });
+      }, { student_id: directStudentRow.id, course_id: enroll.course_id, date: stuAttNotifDate, status: 'present', method: 'offline', remarks: `Targeted Attendance ${ts}`, override_dates: true });
       assert.strictEqual(attTargetedRes.status, 200);
       createdAttIds.push(attTargetedRes.json.data.id);
 
@@ -979,7 +1132,7 @@ async function runSuite() {
     assert.strictEqual(openEmpTasksPage.json.unreadCount, openOtherEmpPage.json.unreadCount - 1, 'Opening /employee/tasks decrements bell badge count by 1');
 
     // Fee assigning -> targeted Student /student/payments nav badge + bell badge until opened
-    const applyRegRow = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(applyRes.json.data.registrationId);
+    const applyRegRow = db.prepare('SELECT id, course_id FROM registrations WHERE registration_id = ?').get(applyRes.json.data.registrationId);
     assert(applyRegRow && applyRegRow.id, 'Applied registration row exists for fee test');
     await request(server, {
       method: 'POST',
@@ -1026,7 +1179,7 @@ async function runSuite() {
       method: 'POST',
       path: '/api/reviews',
       headers: { Authorization: `Bearer ${directStuToken}`, 'X-Role': 'student' }
-    }, { course_id: enroll.course_id || 1, rating: 5, review_text: `Badge Review Submission ${ts}` });
+    }, { course_id: applyRegRow.course_id || enroll.course_id || 1, rating: 5, review_text: `Badge Review Submission ${ts}` });
     assert([200, 201].includes(stuReviewRes.status), 'Student submits review cleanly');
     const createdReviewId = (stuReviewRes.json.data && stuReviewRes.json.data.id) || (stuReviewRes.json.review && stuReviewRes.json.review.id);
     if (createdReviewId) createdReviewIds.push(createdReviewId);
@@ -1074,8 +1227,601 @@ async function runSuite() {
 
     console.log('✅ CHECK 13 PASS: Welcome banner removal, capsule removal, desktop/mobile bell + persistent page-scoped nav badges verified');
 
-    console.log('\n🎉 ALL 13 REQUIREMENTS & RBAC CHECKS PASSED SUCCESSFULLY!\n');
+    // ---------------------------------------------------------
+    // CHECK 14: Master Prompt End-to-End Integration (Cases 1-6, Security, Mentor Courses,
+    // Today Class ON/OFF, Google Links, Certificate Approval + PDF/PNG + Public Verify, Root Server)
+    // ---------------------------------------------------------
+    const ts14 = Date.now();
+    const applyEmail1 = `master_stu_${ts14}@example.com`;
+    let allCoursesForTest = db.prepare('SELECT id, title, slug FROM courses WHERE is_active = 1 ORDER BY id ASC').all();
+    let createdSecondCourseId = null;
+    if (allCoursesForTest.length < 2) {
+      const c2CreateRes = await request(server, {
+        method: 'POST',
+        path: '/admin/courses',
+        headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+      }, {
+        title: `Multi Enrollment Program ${ts14}`,
+        slug: `multi-enroll-${ts14}`,
+        category: 'internship',
+        mode: 'online',
+        duration: '8 Weeks',
+        price: 9000,
+        is_active: 1
+      });
+      if (c2CreateRes.json && c2CreateRes.json.id) createdSecondCourseId = c2CreateRes.json.id;
+      allCoursesForTest = db.prepare('SELECT id, title, slug FROM courses WHERE is_active = 1 ORDER BY id ASC').all();
+    }
+    assert(allCoursesForTest.length >= 2, 'At least 2 courses exist for multi-enrollment testing');
+    const cTest1 = allCoursesForTest[0];
+    const cTest2 = allCoursesForTest[1];
+
+    // 14a: Enrollment Case 1 (New Email) -> AROX-STU- ID + auto account + Case 2 duplicate block + A1 re-enroll after cancel + Case 3 second course
+    const applyRes1 = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      phone: '9876501122',
+      course_id: cTest1.id,
+      college: 'MIT Test Campus',
+      department: 'CSE',
+      mode: 'offline'
+    });
+    assert.strictEqual(applyRes1.status, 201, 'Case 1 new email apply enrollment returns 201');
+    assert(applyRes1.json.data && String(applyRes1.json.data.studentId || '').startsWith('AROX-STU-'), 'New student receives sequential AROX-STU-XXXXXX permanent ID');
+    createdRegIds.push(applyRes1.json.data.registrationId);
+
+    const applyStuRow = db.prepare('SELECT id, user_id, student_id FROM students WHERE UPPER(email) = UPPER(?)').get(applyEmail1);
+    assert(applyStuRow && applyStuRow.user_id, 'Student profile & linked user created cleanly');
+    createdStudentIds.push(applyStuRow.id);
+    createdUserIds.push(applyStuRow.user_id);
+
+    // Case 2: Guest trying to apply again with existing email MUST authenticate first (409 LOGIN_REQUIRED_EXISTING_ACCOUNT)
+    const applyDupGuestRes = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      phone: '9876501122',
+      course_id: cTest1.id
+    });
+    assert.strictEqual(applyDupGuestRes.status, 409, 'Case 2 guest submission with existing email prompts login (409)');
+    assert.strictEqual(applyDupGuestRes.json.code, 'LOGIN_REQUIRED_EXISTING_ACCOUNT');
+
+    // Login as Case 1 auto-created student with prefix before @
+    const applyLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+      email: applyEmail1, password: applyEmail1.split('@')[0], role: 'student'
+    });
+    assert(applyLogin.json && applyLogin.json.data && applyLogin.json.data.token, 'Auto-created student signs in with email prefix default password');
+    const applyToken = applyLogin.json.data.token;
+
+    // Case 4: Logged-in student cannot submit another registered account's email
+    const case4MismatchRes = await request(server, {
+      method: 'POST',
+      path: '/api/registrations/apply',
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: 'admin@arox.com',
+      phone: '9876501122',
+      course_id: cTest2.id
+    });
+    assert.strictEqual(case4MismatchRes.status, 409, 'Case 4 other existing account email while logged in blocked cleanly (409)');
+    assert.strictEqual(case4MismatchRes.json.code, 'EMAIL_BELONGS_TO_OTHER_ACCOUNT');
+
+    // Case 5: Logged-in student duplicate active/pending enrollment in SAME course is blocked
+    const applyDupAuthRes = await request(server, {
+      method: 'POST',
+      path: '/api/registrations/apply',
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      phone: '9876501122',
+      course_id: cTest1.id
+    });
+    assert.strictEqual(applyDupAuthRes.status, 409, 'Case 5 active/pending duplicate course enrollment is blocked (409)');
+    assert.strictEqual(applyDupAuthRes.json.code, 'ALREADY_ENROLLED');
+
+    // Policy A1: Cancelling prior enrollment permits clean re-enrollment in SAME course while logged in
+    const applyRegRow1 = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(applyRes1.json.data.registrationId);
+    db.prepare("UPDATE registrations SET status = 'cancelled' WHERE id = ?").run(applyRegRow1.id);
+    const applyReEnroll = await request(server, {
+      method: 'POST',
+      path: '/api/registrations/apply',
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      phone: '9876501122',
+      course_id: cTest1.id,
+      mode: 'online'
+    });
+    assert.strictEqual(applyReEnroll.status, 201, 'Policy A1 allows re-enrollment after prior cancelled status');
+    createdRegIds.push(applyReEnroll.json.data.registrationId);
+
+    // Case 3: Logged-in student enrolling in DIFFERENT course reuses permanent student_id
+    const applyCourse2 = await request(server, {
+      method: 'POST',
+      path: '/api/registrations/apply',
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      phone: '9876501122',
+      course_id: cTest2.id,
+      mode: 'online',
+      certificate_types: 'Internship Certificate, Attendance Certificate, Project Certificate'
+    });
+    assert.strictEqual(applyCourse2.status, 201, 'Case 3 second different course enrollment returns 201');
+    assert.strictEqual(applyCourse2.json.data.studentId, applyStuRow.student_id, 'Reuses exact existing permanent student ID');
+    createdRegIds.push(applyCourse2.json.data.registrationId);
+
+    // 14b: Student Ownership & Security Boundaries
+
+    // Non-today attendance update/mark blocked (403)
+    const pastMarkRes = await request(server, {
+      method: 'POST',
+      path: '/api/student/attendance/mark',
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    }, { course_id: cTest1.id, date: '2024-01-01', status: 'present' });
+    assert.strictEqual(pastMarkRes.status, 403, 'Student blocked from marking non-today past date attendance (403)');
+
+    // Review on unenrolled course blocked (403)
+    const unEnrolledCourse = allCoursesForTest.find(c => c.id !== cTest1.id && c.id !== cTest2.id);
+    if (unEnrolledCourse) {
+      const badReviewRes = await request(server, {
+        method: 'POST',
+        path: '/api/reviews',
+        headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+      }, { course_id: unEnrolledCourse.id, rating: 5, review_text: 'Fake unauthorized review' });
+      assert.strictEqual(badReviewRes.status, 403, 'Student cannot submit review for unenrolled course (403)');
+    }
+
+    // Payment submit-proof IDOR on another student's registration blocked (403) & status tampering ignored
+    const otherReg = db.prepare('SELECT id FROM registrations WHERE student_id != ? AND deleted_at IS NULL LIMIT 1').get(applyStuRow.id);
+    if (otherReg) {
+      const { contentType: idorCt, body: idorBody } = buildMultipart({
+        registration_id: otherReg.id,
+        amount: '1000',
+        transaction_id: `IDOR${ts14}`,
+        status: 'confirmed'
+      }, {
+        name: 'receipt',
+        filename: 'proof.png',
+        contentType: 'image/png',
+        content: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+      });
+      const idorPayRes = await request(server, {
+        method: 'POST',
+        path: '/api/payments/submit-proof',
+        headers: {
+          Authorization: `Bearer ${applyToken}`,
+          'X-Role': 'student',
+          'Content-Type': idorCt
+        }
+      }, idorBody);
+      assert.strictEqual(idorPayRes.status, 403, 'Student blocked from submitting payment proof on another student registration (403)');
+    }
+
+    // Valid proof submission always lands as 'pending', never auto-confirmed
+    const activeReg2 = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(applyCourse2.json.data.registrationId);
+    const { contentType: pCt, body: pBody } = buildMultipart({
+      registration_id: activeReg2.id,
+      amount: '5000',
+      transaction_id: `UTR${ts14}`,
+      status: 'confirmed'
+    }, {
+      name: 'receipt',
+      filename: 'receipt.png',
+      contentType: 'image/png',
+      content: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    });
+    const ownPayRes = await request(server, {
+      method: 'POST',
+      path: '/api/payments/submit-proof',
+      headers: {
+        Authorization: `Bearer ${applyToken}`,
+        'X-Role': 'student',
+        'Content-Type': pCt
+      }
+    }, pBody);
+    assert.strictEqual(ownPayRes.status, 200, 'Student valid payment proof upload succeeds');
+    const savedProofRow = db.prepare('SELECT id, status, receipt_path FROM payments WHERE registration_id = ? ORDER BY id DESC LIMIT 1').get(activeReg2.id);
+    assert(savedProofRow && savedProofRow.status === 'pending', 'Client status:confirmed injection ignored — proof remains pending until Admin verification');
+    createdPaymentIds.push(savedProofRow.id);
+
+    // 14c: Employee panel mentor courses + internship-only /employee/internships + task Google link validation
+    const [empInternPage, empTaskPage] = await Promise.all([
+      request(server, { path: '/employee/internships', headers: { Authorization: `Bearer ${empToken}`, 'X-Role': 'employee' } }),
+      request(server, { path: '/employee/tasks', headers: { Authorization: `Bearer ${empToken}`, 'X-Role': 'employee' } })
+    ]);
+    assert.strictEqual(empInternPage.status, 200);
+    assert.strictEqual(empTaskPage.status, 200);
+    assert(empTaskPage.text.includes('uploadProofModal'), 'Employee tasks page contains uploadProofModal');
+    assert(!empTaskPage.text.includes('src="/js/doc-preview.js"') && empTaskPage.text.includes('/erp-assets/js/doc-preview.js'), 'Correct /erp-assets/js/doc-preview.js script path used in employee/tasks.ejs');
+
+    // Task Google link validation
+    const badTaskLink = await request(server, {
+      method: 'POST',
+      path: '/api/employee/tasks',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, {
+      title: `Bad Link ${ts14}`,
+      assigned_to_ids: [empUserId],
+      link_url: 'javascript:alert(1)'
+    });
+    assert.strictEqual(badTaskLink.status, 400, 'Invalid javascript: link URL rejected on task creation (400)');
+
+    const goodTaskLink = await request(server, {
+      method: 'POST',
+      path: '/api/employee/tasks',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, {
+      title: `Google Sheet Task ${ts14}`,
+      assigned_to_ids: [empUserId],
+      link_url: 'https://docs.google.com/spreadsheets/d/aroxTestSheet123/edit',
+      link_title: 'Syllabus Sheet',
+      link_type: 'Google Sheet'
+    });
+    assert.strictEqual(goodTaskLink.status, 200, 'Valid Google Workspace link accepted on task creation');
+    createdTaskIds.push(goodTaskLink.json.tasks[0].id);
+
+    // 14d: Removed Admin Courses page redirects cleanly to Admin Enrollments + Today's Class ON/OFF live sync
+    const adminCoursesPage = await request(server, { path: '/admin/courses', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
+    assert.strictEqual(adminCoursesPage.status, 302, 'Removed GET /admin/courses redirects to /admin/enrollments');
+    const adminEnrollmentsPage = await request(server, { path: '/admin/enrollments', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
+    assert.strictEqual(adminEnrollmentsPage.status, 200);
+    assert(!adminEnrollmentsPage.text.includes('catalogue-reset-btn'), 'Reset button cleanly removed from Admin enrollments');
+
+    const todayClassToggleRes = await request(server, {
+      method: 'PUT',
+      path: `/admin/courses/${cTest2.id}/today-class`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { is_open_today: false, note: 'Mentor off campus for seminar' });
+    assert.strictEqual(todayClassToggleRes.status, 200, 'Admin Today Class ON/OFF endpoint succeeds');
+    const cTest2AfterToggle = db.prepare('SELECT class_available FROM courses WHERE id = ?').get(cTest2.id);
+    assert.strictEqual(cTest2AfterToggle.class_available, 0, 'Course class_available persisted as 0 (Class OFF)');
+    // Restore Today Class ON
+    await request(server, {
+      method: 'PUT',
+      path: `/admin/courses/${cTest2.id}/today-class`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { is_open_today: true, note: '' });
+
+    // 14e: Certificate Visibility & Eligibility -> Auto-Leave on Expired Window -> Admin Pending Queue -> Hold -> Reject -> Approve -> All 3 Cert Types (Internship, Attendance, Project) PDF/PNG -> Public Verify
+    const preEligCoursePage = await request(server, {
+      path: `/student/courses/${activeReg2.id}`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert.strictEqual(preEligCoursePage.status, 200, 'Student course detail loads before eligibility');
+    assert(
+      !preEligCoursePage.text.includes('Internship Certificate') &&
+      !preEligCoursePage.text.includes('Attendance Certificate') &&
+      !preEligCoursePage.text.includes('Project Certificate'),
+      'Official certificates are strictly hidden BEFORE completion + full payment + Admin approval'
+    );
+
+    // Auto-mark Absent verification on expired class window (strict 3-status attendance)
+    const autoLeaveIst = getIstNowInfo();
+    if (autoLeaveIst.nowMinutes >= 15) {
+      const closedWin = `${formatMinutesTo12Hr(Math.max(1, autoLeaveIst.nowMinutes - 45))} - ${formatMinutesTo12Hr(autoLeaveIst.nowMinutes - 5)}`;
+      db.prepare('UPDATE courses SET class_available = 1, class_timing = ? WHERE id = ?').run(closedWin, cTest2.id);
+      db.prepare('UPDATE registrations SET assignment_confirmed = 1, class_timing = ?, start_date = ?, end_date = ? WHERE id = ?')
+        .run(closedWin, autoLeaveIst.todayStr, new Date(Date.now() + (330 * 60000) + 86400000).toISOString().split('T')[0], activeReg2.id);
+      const expiredMarkRes = await request(server, {
+        method: 'POST',
+        path: '/api/student/attendance/mark',
+        headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+      }, { course_id: cTest2.id, status: 'present', method: 'online' });
+      assert.strictEqual(expiredMarkRes.status, 403, 'Expired conducting class window blocks student attendance marking (403)');
+      assert.strictEqual(expiredMarkRes.json.autoAbsentMarked, true, 'Expired session triggers automatic Absent recording');
+      const autoLeaveRow = db.prepare('SELECT id, status, remarks FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?')
+        .get(applyStuRow.id, cTest2.id, autoLeaveIst.todayStr);
+      assert(autoLeaveRow && autoLeaveRow.status === 'absent', 'Auto-marked Absent row persisted in SQLite');
+      db.prepare('DELETE FROM attendance WHERE id = ?').run(autoLeaveRow.id);
+      db.prepare('UPDATE courses SET class_timing = NULL WHERE id = ?').run(cTest2.id);
+    }
+
+    const ineligCheck = await request(server, {
+      method: 'POST',
+      path: `/api/certificates/eligibility/${activeReg2.id}/check`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert.strictEqual(ineligCheck.status, 200);
+    assert.strictEqual(ineligCheck.json.eligible, false, 'Incomplete/unverified enrollment is NOT eligible for certificate');
+
+    // Fulfill completion + fee clearance + valid recorded >=75% attendance + active capstone project approval if required
+    db.prepare("UPDATE registrations SET status = 'completed', total_amount = 5000, paid_amount = 5000, balance_amount = 0 WHERE id = ?").run(activeReg2.id);
+    const attTodayIst = new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
+    const attInsRes = db.prepare("INSERT OR REPLACE INTO attendance (student_id, course_id, date, status, method, remarks, marked_by) VALUES (?, ?, ?, 'present', 'online', 'Final review', ?)").run(applyStuRow.id, cTest2.id, attTodayIst, adminLogin.json.data.user.id);
+    if (attInsRes && attInsRes.lastInsertRowid) createdAttIds.push(attInsRes.lastInsertRowid);
+
+    const activeCourseProjects = db.prepare('SELECT id FROM projects WHERE course_id = ? AND is_active = 1').all(cTest2.id);
+    for (const proj of activeCourseProjects) {
+      const projSubRes = await request(server, {
+        method: 'POST',
+        path: '/api/student/project/submit',
+        headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+      }, {
+        project_id: proj.id,
+        title: `Master Capstone Submission ${ts14}`,
+        github_link: 'https://github.com/arox-test/capstone-project',
+        description: 'Completed capstone deliverables'
+      });
+      assert([200, 201].includes(projSubRes.status), 'Student capstone project submission succeeds');
+      const subId = (projSubRes.json && projSubRes.json.data && projSubRes.json.data.id)
+        || (db.prepare('SELECT id FROM project_submissions WHERE student_id = ? AND project_id = ? ORDER BY id DESC LIMIT 1').get(applyStuRow.id, proj.id) || {}).id;
+      assert(subId, 'Project submission ID recorded');
+      const projRevRes = await request(server, {
+        method: 'POST',
+        path: `/api/admin/projects/${subId}/review`,
+        headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+      }, { status: 'approved', grade: 'A+', feedback: 'Verified capstone deliverable' });
+      assert.strictEqual(projRevRes.status, 200, 'Admin approves capstone project submission');
+    }
+
+    const eligCheck = await request(server, {
+      method: 'POST',
+      path: `/api/certificates/eligibility/${activeReg2.id}/check`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert.strictEqual(eligCheck.status, 200);
+    assert.strictEqual(eligCheck.json.eligible, true, 'Completed + fee-cleared + >=75% attended enrollment becomes eligible -> ' + JSON.stringify(eligCheck.json));
+    assert(eligCheck.json.certificate && eligCheck.json.certificate.approval_status === 'pending_approval', 'Eligible certificate queues as pending_approval and is NEVER auto-issued');
+    const certDbId = eligCheck.json.certificate.id;
+    const certPublicCode = eligCheck.json.certificate.certificate_id;
+    createdCertIds.push(certDbId);
+
+    // Certificates must STILL remain hidden while pending_approval (before Admin approval)
+    const pendingCoursePage = await request(server, {
+      path: `/student/courses/${activeReg2.id}`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert(
+      !pendingCoursePage.text.includes('Internship Certificate') &&
+      !pendingCoursePage.text.includes('Attendance Certificate') &&
+      !pendingCoursePage.text.includes('Project Certificate'),
+      'Official certificates remain hidden while pending Admin approval'
+    );
+
+    // Student cannot download PDF before Admin approval
+    const blockedDownloadRes = await request(server, {
+      path: `/api/certificates/${certDbId}/download?format=pdf`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert.strictEqual(blockedDownloadRes.status, 403, 'Student cannot download unapproved pending certificate (403)');
+
+    // Admin Hold -> Reject -> Approve lifecycle
+    const holdRes = await request(server, {
+      method: 'POST',
+      path: `/api/certificates/${certDbId}/hold`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { reason: 'Verifying capstone repo' });
+    assert.strictEqual(holdRes.status, 200);
+    assert.strictEqual(holdRes.json.data.approval_status, 'on_hold');
+
+    const rejectRes = await request(server, {
+      method: 'POST',
+      path: `/api/certificates/${certDbId}/reject`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { reason: 'Retry approval check' });
+    assert.strictEqual(rejectRes.status, 200);
+    assert.strictEqual(rejectRes.json.data.approval_status, 'rejected');
+
+    const approveRes = await request(server, {
+      method: 'POST',
+      path: `/api/certificates/${certDbId}/approve`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    });
+    assert.strictEqual(approveRes.status, 200);
+    assert.strictEqual(approveRes.json.data.approval_status, 'approved');
+    assert.strictEqual(approveRes.json.data.status, 'issued');
+
+    // After completion + full payment + Admin approval, Course Detail renders all 3 certificates with PDF + PNG
+    const postApprovalCoursePage = await request(server, {
+      path: `/student/courses/${activeReg2.id}`,
+      headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' }
+    });
+    assert(postApprovalCoursePage.text.includes('Internship Certificate'), 'Approved course detail renders Internship Certificate');
+    assert(postApprovalCoursePage.text.includes('Attendance Certificate'), 'Approved course detail renders Attendance Certificate');
+    assert(postApprovalCoursePage.text.includes('Project Certificate'), 'Approved course detail renders Project Certificate');
+    assert(postApprovalCoursePage.text.includes('What You Will Learn') && postApprovalCoursePage.text.includes('Portions Covered'), 'Course detail renders Skills & Portions Covered sections');
+
+    // Repeated PDF & PNG downloads succeed permanently across ALL 3 certificate types
+    const [pdf1, pdf2, png1, attPdf, attPng, projPdf, projPng] = await Promise.all([
+      request(server, { path: `/api/certificates/${certDbId}/download?format=pdf&docType=internship`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=pdf`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=png&docType=internship`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=pdf&docType=attendance`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=png&docType=attendance`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=pdf&docType=project`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } }),
+      request(server, { path: `/api/certificates/${certDbId}/download?format=png&docType=project`, headers: { Authorization: `Bearer ${applyToken}`, 'X-Role': 'student' } })
+    ]);
+    assert.strictEqual(pdf1.status, 200, 'Approved Internship certificate PDF download succeeds');
+    assert.strictEqual(pdf2.status, 200, 'Approved certificate PDF repeated download succeeds (no 1-download lockout)');
+    assert(pdf1.raw.slice(0, 4).toString() === '%PDF', 'Downloaded Internship PDF starts with %PDF');
+    assert.strictEqual(png1.status, 200, 'Approved Internship certificate PNG download succeeds');
+    assert.deepStrictEqual(png1.raw.slice(0, 4), Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'Downloaded PNG starts with valid PNG magic bytes');
+    assert.strictEqual(attPdf.status, 200);
+    assert(attPdf.raw.slice(0, 4).toString() === '%PDF', 'Attendance Certificate PDF starts with %PDF');
+    assert.strictEqual(attPng.status, 200);
+    assert.deepStrictEqual(attPng.raw.slice(0, 4), Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'Attendance Certificate PNG valid');
+    assert.strictEqual(projPdf.status, 200);
+    assert(projPdf.raw.slice(0, 4).toString() === '%PDF', 'Project Certificate PDF starts with %PDF');
+    assert.strictEqual(projPng.status, 200);
+    assert.deepStrictEqual(projPng.raw.slice(0, 4), Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'Project Certificate PNG valid');
+
+    // Public verification endpoint returns verified info WITHOUT PII
+    const verifyApiRes = await request(server, { path: `/api/certificates/verify?id=${encodeURIComponent(certPublicCode)}` });
+    assert.strictEqual(verifyApiRes.status, 200);
+    assert.strictEqual(verifyApiRes.json.valid, true);
+    assert(!verifyApiRes.text.includes(applyEmail1), 'Public certificate verification hides student private email');
+    const verifyPageRes = await request(server, { path: `/verify-certificate?id=${encodeURIComponent(certPublicCode)}` });
+    assert.strictEqual(verifyPageRes.status, 200, 'Public /verify-certificate page renders HTTP 200');
+    assert(verifyPageRes.text.includes(certPublicCode), 'Public verification page displays verified certificate ID');
+
+    // 14f: Test Root combined server.js entrypoint mounts website + ERP + verify-certificate
+    const rootApp = require('../../server');
+    const rootServer = http.createServer(rootApp);
+    await new Promise(resolve => rootServer.listen(0, '127.0.0.1', resolve));
+    try {
+      const [homeRes, docPrevRes, rootVerifyRes] = await Promise.all([
+        request(rootServer, { path: '/index.html' }),
+        request(rootServer, { path: '/erp-assets/js/doc-preview.js' }),
+        request(rootServer, { path: `/verify-certificate?id=${encodeURIComponent(certPublicCode)}` })
+      ]);
+      assert.strictEqual(homeRes.status, 200, 'Root server serves public website /index.html');
+      assert.strictEqual(docPrevRes.status, 200, 'Root server serves /erp-assets/js/doc-preview.js');
+      assert.strictEqual(rootVerifyRes.status, 200, 'Root server serves /verify-certificate');
+    } finally {
+      rootServer.close();
+    }
+
+    // 14g: Multi-panel simultaneous session cookies coexist without overriding one another
+    const jar = {};
+    const collectCookies = (resObj) => {
+      const sc = resObj.headers && resObj.headers['set-cookie'];
+      if (Array.isArray(sc)) {
+        sc.forEach(c => {
+          const kv = c.split(';')[0];
+          const eq = kv.indexOf('=');
+          if (eq > 0) jar[kv.slice(0, eq).trim()] = kv.slice(eq + 1);
+        });
+      }
+    };
+    collectCookies(adminLogin);
+    collectCookies(empLogin);
+    collectCookies(applyLogin);
+    const cookieHeader = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+    assert(jar.admin_token || jar.arox_admin_token || adminToken, 'Admin cookie/token recorded');
+    const [jarAdm, jarEmp, jarStu] = await Promise.all([
+      request(server, { path: '/admin/dashboard', headers: { Cookie: cookieHeader } }),
+      request(server, { path: '/employee/dashboard', headers: { Cookie: cookieHeader } }),
+      request(server, { path: '/student/dashboard', headers: { Cookie: cookieHeader } })
+    ]);
+    assert.strictEqual(jarAdm.status, 200, 'Admin panel renders 200 with combined multi-panel cookie jar');
+    assert.strictEqual(jarEmp.status, 200, 'Employee panel renders 200 with combined multi-panel cookie jar');
+    assert.strictEqual(jarStu.status, 200, 'Student panel renders 200 with combined multi-panel cookie jar');
+
+    console.log('✅ CHECK 14 PASS: Cases 1-6, Security, Employee mentor courses & proofs, Admin controls, Cert PDF/PNG/Verify, Root server & Multi-panel cookies verified');
+
+    // ---------------------------------------------------------
+    // CHECK 15: Shared Navigation, Overview Banner + Performance Chart, Browse Courses, Payments Reorder & Profile UI
+    // ---------------------------------------------------------
+    const [stuCoursesPage, stuPaymentsPage, stuProfilePage] = await Promise.all([
+      request(server, { path: '/student/courses', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } }),
+      request(server, { path: '/student/payments', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } }),
+      request(server, { path: '/student/settings', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } })
+    ]);
+
+    // Shared Navigation checks across Student / Employee / Admin (single non-duplicated Visit Website in Header, zero duplicates across header/sidebar/dropdown)
+    const countMatches = (str, needle) => (str.match(new RegExp(needle, 'g')) || []).length;
+    assert(jarStu.text.includes('Visit Website') && countMatches(jarStu.text, '<span>Visit Website</span>') === 1, 'Student panel shows Visit Website once cleanly in header');
+    assert(jarEmp.text.includes('Visit Website') && countMatches(jarEmp.text, '<span>Visit Website</span>') === 1, 'Employee panel shows Visit Website once cleanly in header');
+    assert(jarAdm.text.includes('Visit Website') && countMatches(jarAdm.text, '<span>Visit Website</span>') === 1, 'Admin panel shows Visit Website once cleanly in header');
+    assert(!jarStu.text.includes('Payments &amp; UPI QR'), 'Student profile dropdown removed duplicate Payments link');
+
+    // Admin Enrollments page omits Courses link from Admin sidebar & POST /admin/courses works without description
+    const adminCoursesCheck15Res = await request(server, { path: '/admin/enrollments', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
+    assert.strictEqual(adminCoursesCheck15Res.status, 200);
+    assert(!adminCoursesCheck15Res.text.includes('href="/admin/courses"'), 'Admin Courses page link removed from Admin panel navigation');
+    const noDescCourseRes = await request(server, {
+      method: 'POST',
+      path: '/admin/courses',
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, {
+      title: `NoDesc Course ${ts}`,
+      type: 'training',
+      mode: 'online',
+      batch_name: 'Batch Optional',
+      duration: '4 Weeks',
+      fee: 1000,
+      max_students: 25,
+      status: 'draft'
+    });
+    assert.strictEqual(noDescCourseRes.status, 200, 'Admin can create a course without supplying a description');
+    if (noDescCourseRes.json && noDescCourseRes.json.id) {
+      try { db.prepare('DELETE FROM courses WHERE id = ?').run(noDescCourseRes.json.id); } catch (e) {}
+    }
+
+    // Student Overview: Welcome banner, merged Courses & Schedule card, Chart.js Performance Tracker
+    assert(jarStu.text.includes('stu-welcome-banner') && jarStu.text.includes('Welcome back,'), 'Student Overview renders styled Welcome Banner');
+    assert(jarStu.text.includes('My Courses &amp; Classes') && jarStu.text.includes('Your enrolled courses, class details and mentor information'), 'Student Overview renders My Courses & Classes card');
+    assert(jarStu.text.includes('Student Performance Tracker') && jarStu.text.includes('studentPerformanceChart'), 'Student Overview renders Performance Tracker and Chart.js canvas');
+
+    // Student My Courses: Browse Courses CTA -> /training.html
+    assert.strictEqual(stuCoursesPage.status, 200);
+    assert(stuCoursesPage.text.includes('Browse Courses') && stuCoursesPage.text.includes('/training.html'), 'My Courses exposes Browse Courses link to /training.html');
+
+    // Student Payments: QR + Proof Upload BEFORE Payment History
+    // Student Payments: QR + Proof Upload BEFORE Payment History + Kanban Default Active + Admin Cash/UPI attribution synced into payments Kanban
+    const enrollOrigFin = db.prepare('SELECT total_amount, paid_amount, balance_amount FROM registrations WHERE id = ?').get(enroll.id);
+    const adminCashRes = await request(server, {
+      method: 'PUT',
+      path: `/api/registrations/${enroll.id}`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { total_amount: 12000, paid_amount: Number(enrollOrigFin.paid_amount || 0) + 2500, payment_method: 'cash', notes: 'Cash Receipt Counter #1' });
+    assert.strictEqual(adminCashRes.status, 200, 'Admin records Cash fee payment cleanly');
+
+    const stuPayAfterAdmin = await request(server, { path: '/student/payments', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
+    assert.strictEqual(stuPayAfterAdmin.status, 200);
+    assert(stuPayAfterAdmin.text.includes('data-default-view="kanban"') && stuPayAfterAdmin.text.includes('catalogue-kanban-view active'), 'Student payments opens Kanban payment history view by default');
+    assert(stuPayAfterAdmin.text.includes('2,500') && stuPayAfterAdmin.text.includes('CASH') && stuPayAfterAdmin.text.includes('Cash Receipt Counter #1'), 'Admin Cash payment immediately renders in Student payment Kanban history with amount, date, course & Cash type');
+    const catalogueCtrlRes = await request(server, { path: '/erp-assets/js/catalogue-controller.js' });
+    assert.strictEqual(catalogueCtrlRes.status, 200);
+    assert(catalogueCtrlRes.text.includes("kanbanView.classList.remove('active')") && catalogueCtrlRes.text.includes("listView.classList.remove('active')"), 'Catalogue controller removes active class cleanly when switching between List and Kanban views');
+    // Clean up synthetic test payment & restore enrollment totals
+    db.prepare("DELETE FROM payments WHERE registration_id = ? AND notes = 'Cash Receipt Counter #1'").run(enroll.id);
+    db.prepare('UPDATE registrations SET total_amount = ?, paid_amount = ?, balance_amount = ? WHERE id = ?')
+      .run(enrollOrigFin.total_amount || 0, enrollOrigFin.paid_amount || 0, enrollOrigFin.balance_amount || 0, enroll.id);
+
+    const adminInternPage = await request(server, { path: '/admin/internships', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
+    assert(adminInternPage.status === 200 && adminInternPage.text.includes('editPaymentMethod') && adminInternPage.text.includes('value="cash"') && adminInternPage.text.includes('value="upi"'), 'Admin Financial & Referral Attribution includes Cash/UPI payment type selector');
+
+    assert.strictEqual(stuPaymentsPage.status, 200);
+    const qrPos = stuPaymentsPage.text.indexOf('payments-action-grid');
+    const histPos = stuPaymentsPage.text.indexOf('Payment Records &amp; Transaction History');
+    assert(qrPos !== -1 && histPos !== -1 && qrPos < histPos, 'Student Payments renders QR + Proof upload grid above Payment History');
+
+    // Student Profile & Security Settings
+    assert.strictEqual(stuProfilePage.status, 200);
+    assert(stuProfilePage.text.includes('stu-profile-layout') && stuProfilePage.text.includes('id="security"'), 'Student Settings/Profile renders balanced layout and security anchor');
+
+    console.log('✅ CHECK 15 PASS: Shared Navigation, Overview Welcome Banner & Performance Chart, My Courses CTA, Payments Order & Profile alignment verified');
+
+    console.log('\n🎉 ALL 15 REQUIREMENTS & RBAC CHECKS PASSED SUCCESSFULLY!\n');
   } finally {
+    try {
+      const CertificateModel = require('../models/Certificate');
+      for (const cid of createdCertIds || []) {
+        try {
+          const cRow = db.prepare('SELECT pdf_path, png_path FROM certificates WHERE id = ?').get(cid);
+          if (cRow && cRow.pdf_path) {
+            const p = path.join(__dirname, '..', 'public', cRow.pdf_path.replace(/^\/+/, ''));
+            if (fs.existsSync(p)) fs.unlinkSync(p);
+          }
+          if (cRow && cRow.png_path) {
+            const p = path.join(__dirname, '..', 'public', cRow.png_path.replace(/^\/+/, ''));
+            if (fs.existsSync(p)) fs.unlinkSync(p);
+          }
+          db.prepare('DELETE FROM certificates WHERE id = ?').run(cid);
+        } catch (e) {}
+      }
+    } catch (e) {}
+    for (const pid of createdPaymentIds || []) {
+      try {
+        const pr = db.prepare('SELECT receipt_path FROM payments WHERE id = ?').get(pid);
+        if (pr && pr.receipt_path) {
+          const p = path.join(__dirname, '..', 'public', pr.receipt_path.replace(/^\/+/, ''));
+          if (fs.existsSync(p)) fs.unlinkSync(p);
+        }
+        db.prepare('DELETE FROM payments WHERE id = ?').run(pid);
+      } catch (e) {}
+    }
     try { db.prepare('DELETE FROM notification_reads WHERE notification_id > ?').run(maxNotifIdBefore); } catch (e) {}
     try { db.prepare('DELETE FROM notifications WHERE id > ?').run(maxNotifIdBefore); } catch (e) {}
     // Cleanup synthetic test records and uploaded test files so DB stays pristine

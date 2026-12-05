@@ -37,6 +37,11 @@ class Client {
       params.push(filters.assigned_to);
     }
 
+    if (filters.assigned_or_unassigned) {
+      sql += ` AND (c.assigned_to = ? OR c.assigned_to IS NULL)`;
+      params.push(filters.assigned_or_unassigned);
+    }
+
     sql += ` ORDER BY c.created_at DESC`;
 
     return db.prepare(sql).all(...params);
@@ -128,7 +133,7 @@ class Client {
     let sql = 'SELECT status, COUNT(*) as count FROM clients WHERE deleted_at IS NULL';
     const params = [];
     if (employeeId) {
-      sql += ' AND assigned_to = ?';
+      sql += ' AND (assigned_to = ? OR assigned_to IS NULL)';
       params.push(employeeId);
     }
     sql += ' GROUP BY status';

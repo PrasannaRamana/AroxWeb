@@ -9,7 +9,29 @@
   let lastEventTimestamp = Date.now();
   let eventSource = null;
   let pollInterval = null;
+  let reconnectTimer = null;
+  let reloadTimer = null;
   let isConnected = false;
+  let isClosing = false;
+  const processedEventIds = new Set();
+  const MAX_EVENT_CACHE = 300;
+
+  function closeSseConnection() {
+    isClosing = true;
+    isConnected = false;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+    if (eventSource) {
+      try { eventSource.close(); } catch (_) {}
+      eventSource = null;
+    }
+  }
 
   // Toast Notification System (available only for explicit manual calls)
   function showSyncToast(message, type = 'info') {
@@ -79,6 +101,16 @@
   function handleSyncEvent(event) {
     if (!event || !event.type) return;
 
+    // Deduplicate across SSE frames, polling fallback, and reconnects
+    if (event.id !== undefined && event.id !== null) {
+      if (processedEventIds.has(event.id)) return;
+      processedEventIds.add(event.id);
+      if (processedEventIds.size > MAX_EVENT_CACHE) {
+        const oldest = processedEventIds.values().next().value;
+        processedEventIds.delete(oldest);
+      }
+    }
+
     // Update timestamp tracker
     if (event.timestamp) {
       lastEventTimestamp = Math.max(lastEventTimestamp, event.timestamp);
@@ -106,10 +138,18 @@
 
     // Intelligent automated page updates based on context (without popping alert toasts)
     function reloadIfNotEditing(delay = 600) {
+      if (window.AroxStudentOverviewSync && typeof window.AroxStudentOverviewSync.handlesEvent === 'function' && window.AroxStudentOverviewSync.handlesEvent(type)) {
+        window.AroxStudentOverviewSync.refresh(type, data);
+        return;
+      }
       // Check if user is actively editing in a modal
       const isModalOpen = document.querySelector('[id*="Modal"][style*="flex"], [id*="Modal"][style*="block"], .modal.show, [aria-modal="true"]');
       if (!isModalOpen) {
-        setTimeout(() => window.location.reload(), delay);
+        if (reloadTimer) clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(() => {
+          reloadTimer = null;
+          window.location.reload();
+        }, delay);
       }
     }
 
@@ -123,6 +163,7 @@
       case 'payment:updated':
       case 'payment:verified':
       case 'payment:created':
+      case 'fee:assigned':
         if (currentPath.includes('/payments') || currentPath.includes('/dashboard') || currentPath.includes('/courses') || currentPath.includes('/internships') || currentPath.includes('/registrations')) {
           reloadIfNotEditing(600);
         }
@@ -138,7 +179,8 @@
       case 'referral:used':
       case 'referral:created':
       case 'referral:updated':
-        if (currentPath.includes('/referrals') || currentPath.includes('/internships') || currentPath.includes('/dashboard')) {
+      case 'referral:registered':
+        if (currentPath.includes('/referrals') || currentPath.includes('/internships') || currentPath.includes('/students') || currentPath.includes('/dashboard')) {
           reloadIfNotEditing(600);
         }
         break;
@@ -151,7 +193,26 @@
 
       case 'offline_class:updated':
       case 'course:updated':
-        if (currentPath.includes('/dashboard') || currentPath.includes('/courses') || currentPath.includes('/attendance')) {
+      case 'mentor:assigned':
+        if (currentPath.includes('/dashboard') || currentPath.includes('/courses') || currentPath.includes('/internships') || currentPath.includes('/attendance')) {
+          reloadIfNotEditing(600);
+        }
+        break;
+
+      case 'certificate:ready':
+      case 'certificate:issued':
+      case 'certificate:hold':
+      case 'certificate:rejected':
+        if (currentPath.includes('/generators/certificate') || currentPath.includes('/certificates') || currentPath.includes('/courses') || currentPath.includes('/dashboard')) {
+          reloadIfNotEditing(600);
+        }
+        break;
+
+      case 'lead:created':
+      case 'lead:updated':
+      case 'followup:created':
+      case 'followup:completed':
+        if (currentPath.includes('/leads') || currentPath.includes('/follow-ups') || currentPath.includes('/dashboard')) {
           reloadIfNotEditing(600);
         }
         break;
@@ -185,8 +246,16 @@
         }
         break;
 
+      case 'student:created':
       case 'student:updated':
         if (currentPath.includes('/students') || currentPath.includes('/internships') || currentPath.includes('/dashboard')) {
+          reloadIfNotEditing(600);
+        }
+        break;
+
+      case 'employee:created':
+      case 'employee:updated':
+        if (currentPath.includes('/employees') || currentPath.includes('/users') || currentPath.includes('/referrals') || currentPath.includes('/dashboard')) {
           reloadIfNotEditing(600);
         }
         break;
@@ -205,6 +274,13 @@
 
   // Connect via Server-Sent Events (SSE)
   function startSseConnection() {
+    if (document.prerendering) return;
+    isClosing = false;
+    if (eventSource && eventSource.readyState !== 2) return;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     if (window.EventSource) {
       try {
         eventSource = new EventSource('/api/sync/events');
@@ -221,12 +297,15 @@
         const eventTypes = [
           'notification:new',
           'registration:created', 'registration:updated',
-          'payment:updated', 'payment:verified', 'payment:created',
+          'payment:updated', 'payment:verified', 'payment:created', 'fee:assigned',
           'internship:updated',
-          'referral:used', 'referral:created', 'referral:updated',
-          'attendance:marked', 'offline_class:updated', 'course:updated', 'proof:uploaded', 'proof:reviewed', 'review:created', 'review:acknowledged', 'review:replied',
-          'client:updated', 'client:created',
-          'call_report:created', 'call_report:updated', 'student:updated',
+          'referral:used', 'referral:created', 'referral:updated', 'referral:registered',
+          'attendance:marked', 'offline_class:updated', 'course:updated', 'mentor:assigned',
+          'certificate:ready', 'certificate:issued', 'certificate:hold', 'certificate:rejected',
+          'proof:uploaded', 'proof:reviewed', 'review:created', 'review:acknowledged', 'review:replied',
+          'client:updated', 'client:created', 'lead:created', 'lead:updated', 'followup:created', 'followup:completed',
+          'call_report:created', 'call_report:updated', 'student:created', 'student:updated',
+          'employee:created', 'employee:updated',
           'task:updated', 'task:created'
         ];
 
@@ -250,13 +329,19 @@
         eventSource.onerror = function () {
           isConnected = false;
           if (eventSource) {
-            eventSource.close();
+            try { eventSource.close(); } catch (_) {}
             eventSource = null;
           }
+          if (isClosing) return;
           // Start polling fallback if SSE drops
           startPollingFallback();
           // Attempt SSE reconnection in 15 seconds
-          setTimeout(startSseConnection, 15000);
+          if (!reconnectTimer) {
+            reconnectTimer = setTimeout(function () {
+              reconnectTimer = null;
+              if (!isClosing) startSseConnection();
+            }, 15000);
+          }
         };
       } catch (err) {
         startPollingFallback();
@@ -271,6 +356,7 @@
     if (pollInterval) return;
 
     pollInterval = setInterval(async () => {
+      if (document.hidden) return;
       try {
         const res = await fetch(`/api/sync/status?since=${lastEventTimestamp}`);
         if (!res.ok) return;
@@ -289,13 +375,43 @@
     triggerEvent(type, data) {
       handleSyncEvent({ type, data, timestamp: Date.now() });
     },
-    toast: showSyncToast
+    toast: showSyncToast,
+    isConnected() {
+      return Boolean(isConnected);
+    },
+    close: closeSseConnection,
+    reconnect() {
+      closeSseConnection();
+      isClosing = false;
+      startSseConnection();
+    }
   };
+
+  // Free HTTP/1.1 connection slots immediately before navigating or entering BFCache
+  window.addEventListener('pagehide', closeSseConnection);
+  window.addEventListener('beforeunload', closeSseConnection);
+  window.addEventListener('pageshow', function (evt) {
+    if (evt && evt.persisted) {
+      isClosing = false;
+      startSseConnection();
+    }
+  });
+
+  function initWhenActive() {
+    if (document.prerendering) {
+      document.addEventListener('prerenderingchange', function () {
+        isClosing = false;
+        startSseConnection();
+      }, { once: true });
+      return;
+    }
+    startSseConnection();
+  }
 
   // Auto-initiate sync client when document is ready
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startSseConnection);
+    document.addEventListener('DOMContentLoaded', initWhenActive);
   } else {
-    startSseConnection();
+    initWhenActive();
   }
 })();

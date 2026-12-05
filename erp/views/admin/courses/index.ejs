@@ -1,474 +1,1034 @@
-<div class="erp-h1" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
-  <div>Courses & Internships Management</div>
-  <div style="display: flex; align-items: center; gap: 12px;">
-    <button type="button" class="erp-btn erp-btn-primary" onclick="openAddCourseModal()" style="background: #000000; color: #FFFFFF; font-weight: 600; padding: 9px 16px; border-radius: 8px;">
+<div class="erp-h1" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
+  <div>
+    <div>Courses &amp; Batches</div>
+    <div style="font-size: 13px; font-weight: 500; color: #64748B; margin-top: 2px;">Manage programs, manual cohort batches, schedule overrides, and student assignments</div>
+  </div>
+  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="erp-btn erp-btn-secondary" onclick="openOverrideModal('batch')" style="font-weight: 600; padding: 9px 14px; border-radius: 8px; font-size: 13px;">
+      <i data-lucide="calendar-off" style="width: 15px; height: 15px;"></i> Holiday / One-Day Change
+    </button>
+    <button type="button" class="erp-btn erp-btn-primary" onclick="openAddCourseModal()" style="font-weight: 600; padding: 9px 16px; border-radius: 8px; font-size: 13px;">
       <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i> Add New Program
     </button>
   </div>
 </div>
 
-<!-- Courses Overview Stats Cards -->
 <%
-  let totalPrograms = courses ? courses.length : 0;
-  let activePrograms = courses ? courses.filter(c => c.status === 'active' || c.is_active == 1).length : 0;
-  let internshipCount = courses ? courses.filter(c => (c.category === 'internship' || c.type === 'internship')).length : 0;
-  let trainingCount = courses ? courses.filter(c => (c.category === 'training' || c.type === 'training')).length : 0;
-  let totalEnrolledCount = courses ? courses.reduce((acc, c) => acc + (parseInt(c.enrolled_count) || 0), 0) : 0;
+  const safeCourses = Array.isArray(courses) ? courses : [];
+  const safeBatches = Array.isArray(allBatches) ? allBatches : [];
+  const safeStudents = (typeof enrolledStudents !== 'undefined' && Array.isArray(enrolledStudents)) ? enrolledStudents : [];
+  const safeUnassigned = Array.isArray(unassignedRegistrations) ? unassignedRegistrations : [];
+  const safeOverrides = (typeof scheduleOverrides !== 'undefined' && Array.isArray(scheduleOverrides)) ? scheduleOverrides : [];
+  const safeProjects = Array.isArray(projectSubmissions) ? projectSubmissions : [];
+
+  let totalPrograms = safeCourses.length;
+  let activePrograms = safeCourses.filter(c => String(c.status || (c.is_active == 1 ? 'active' : 'draft')).toLowerCase() === 'active').length;
+  let internshipCount = safeCourses.filter(c => (c.category === 'internship' || c.type === 'internship')).length;
+  let trainingCount = safeCourses.filter(c => (c.category === 'training' || c.type === 'training')).length;
+  let totalBatchesCount = safeBatches.length;
+  let pendingAssignCount = safeUnassigned.length;
 %>
-<div class="erp-grid-4" style="margin-bottom: 28px;">
+
+<!-- 4 Clean KPI Cards -->
+<div class="erp-grid-4" style="margin-bottom: 22px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
-        <i data-lucide="book-open"></i>
-      </div>
-      <div class="erp-card-title" style="color: #64748B;">Total Programs</div>
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);"><i data-lucide="book-open"></i></div>
+      <div class="erp-card-title" style="color: #64748B;">Programs</div>
     </div>
     <div class="erp-card-value" style="color: #000000;"><%= totalPrograms %></div>
-    <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 12px;"><%= activePrograms %> Active & Enrolling</div>
+    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;"><%= activePrograms %> Active &bull; <%= trainingCount %> Training / <%= internshipCount %> Internship</div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
-        <i data-lucide="briefcase"></i>
-      </div>
-      <div class="erp-card-title" style="color: #64748B;">Internship Tracks</div>
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);"><i data-lucide="layers"></i></div>
+      <div class="erp-card-title" style="color: #64748B;">Active Batches</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= internshipCount %></div>
-    <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 12px;">Industry Internships</div>
+    <div class="erp-card-value" style="color: #000000;"><%= totalBatchesCount %></div>
+    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;">Manual Admin cohorts</div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
-        <i data-lucide="graduation-cap"></i>
-      </div>
-      <div class="erp-card-title" style="color: #64748B;">Training Programs</div>
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);"><i data-lucide="clock"></i></div>
+      <div class="erp-card-title" style="color: #64748B;">Pending Batch Assignment</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= trainingCount %></div>
-    <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 12px;">Professional Trainings</div>
+    <div class="erp-card-value" style="color: <%= pendingAssignCount > 0 ? '#B45309' : '#000000' %>;"><%= pendingAssignCount %></div>
+    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;"><%= pendingAssignCount > 0 ? 'Awaiting Admin confirmation' : 'All students assigned' %></div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
-        <i data-lucide="users"></i>
-      </div>
-      <div class="erp-card-title" style="color: #64748B;">Total Enrollments</div>
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);"><i data-lucide="users"></i></div>
+      <div class="erp-card-title" style="color: #64748B;">Enrolled Students</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= totalEnrolledCount %></div>
-    <div class="erp-p" style="margin-top: 8px; color: #000000; font-weight: 600; font-size: 12px;">Across all batches</div>
+    <div class="erp-card-value" style="color: #000000;"><%= safeStudents.length %></div>
+    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;"><%= safeProjects.length %> Capstone submissions</div>
   </div>
 </div>
 
-<!-- Unified Catalogue Toolbar with View Switcher & Multi-Filters -->
-<div class="catalogue-toolbar" data-catalogue="admin_courses">
-  <div class="catalogue-search-wrap">
-    <i data-lucide="search" class="catalogue-search-icon"></i>
-    <input type="text" class="catalogue-search-input" placeholder="Search by title, batch, slug, description...">
-  </div>
-
-  <div class="catalogue-filters-group">
-    <select class="catalogue-select" data-filter="category" title="Filter by Program Category">
-      <option value="all">All Programs (<%= totalPrograms %>)</option>
-      <option value="internship">Internships (<%= internshipCount %>)</option>
-      <option value="training">Trainings (<%= trainingCount %>)</option>
-    </select>
-
-    <select class="catalogue-select" data-filter="status" title="Filter by Status">
-      <option value="all">All Statuses</option>
-      <option value="active">Active</option>
-      <option value="draft">Draft</option>
-      <option value="completed">Completed</option>
-    </select>
-
-    <select class="catalogue-select" data-filter="sort" title="Sort by">
-      <option value="newest">Sort: Newest First</option>
-      <option value="title">Sort: Title (A-Z)</option>
-      <option value="price_desc">Sort: Fee (High to Low)</option>
-      <option value="price_asc">Sort: Fee (Low to High)</option>
-      <option value="enrolled_desc">Sort: Most Enrolled</option>
-    </select>
-
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw"></i> Reset
+<!-- 3 Main Section Tabs -->
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 18px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button type="button" class="admin-course-main-tab active" data-main-tab="courses" onclick="switchAdminCoursesTab('courses')" style="padding: 9px 18px; border-radius: 8px; border: 1px solid var(--erp-primary, #0066FF); background: var(--erp-primary, #0066FF); color: #FFFFFF; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+      <i data-lucide="book-open" style="width: 15px; height: 15px;"></i> Courses (<%= totalPrograms %>)
     </button>
-  </div>
-
-  <div class="catalogue-view-switcher">
-    <button type="button" class="view-btn active" data-view="list" title="Table / List View">
-      <i data-lucide="list"></i> List
+    <button type="button" class="admin-course-main-tab" data-main-tab="batches" onclick="switchAdminCoursesTab('batches')" style="padding: 9px 18px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+      <i data-lucide="layers" style="width: 15px; height: 15px;"></i> Batches (<%= totalBatchesCount %>)
     </button>
-    <button type="button" class="view-btn" data-view="kanban" title="Kanban / Grid View">
-      <i data-lucide="layout-grid"></i> Kanban
+    <button type="button" class="admin-course-main-tab" data-main-tab="students" onclick="switchAdminCoursesTab('students')" style="padding: 9px 18px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+      <i data-lucide="users" style="width: 15px; height: 15px;"></i> Students (<%= safeStudents.length %>)
+      <% if (pendingAssignCount > 0) { %>
+        <span style="background: #FEF3C7; color: #B45309; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 800;"><%= pendingAssignCount %> Pending</span>
+      <% } %>
     </button>
-  </div>
-
-  <div class="catalogue-count-badge">
-    Showing <%= totalPrograms %> programs
   </div>
 </div>
 
-<!-- 1. LIST VIEW (Responsive Data Table) -->
-<div class="catalogue-list-view" data-catalogue="admin_courses">
-  <div class="erp-card" style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; overflow: hidden;">
-    <div class="erp-table-container" style="border: none; border-radius: 0; margin-bottom: 0;">
-      <table class="erp-table" id="coursesTable">
-        <thead>
-          <tr>
-            <th style="width: 260px; color: #000000;">Program Title & Batch</th>
-            <th style="width: 110px; color: #000000;">Type</th>
-            <th style="width: 140px; color: #000000;">Schedule & Duration</th>
-            <th style="width: 110px; color: #000000;">Fee (₹)</th>
-            <th style="width: 150px; text-align: center; color: #000000;">Enrollment Capacity</th>
-            <th style="width: 120px; text-align: center; color: #000000;">Status</th>
-            <th style="width: 140px; text-align: right; color: #000000;">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if (courses && courses.length > 0) { %>
-            <% courses.forEach(c => { 
-              const catType = (c.category || c.type || 'training').toLowerCase();
-              const cStatus = (c.status || (c.is_active == 1 ? 'active' : 'draft')).toLowerCase();
-              const priceVal = Number(c.price || c.fee || 0);
-              const maxSt = c.max_students || 50;
-              const enrolledSt = c.enrolled_count || 0;
-              const percent = Math.min(100, Math.round((enrolledSt / maxSt) * 100));
-            %>
-              <tr class="course-row" 
-                  data-search="<%= (c.title + ' ' + (c.batch_name || '') + ' ' + (c.slug || '') + ' ' + (c.description || '') + ' ' + catType).toLowerCase() %>"
-                  data-category="<%= catType %>"
-                  data-status="<%= cStatus %>"
-                  data-title="<%= c.title.toLowerCase() %>"
-                  data-price_desc="<%= priceVal %>"
-                  data-price_asc="<%= priceVal %>"
-                  data-enrolled_desc="<%= enrolledSt %>"
-                  data-newest="<%= c.id %>">
+<!-- ==================== TAB 1: COURSES ==================== -->
+<div id="adminCoursesPanel-courses">
+  <div class="catalogue-toolbar" data-catalogue="admin_courses">
+    <div class="catalogue-filters-group">
+      <div class="catalogue-search-wrap">
+        <i data-lucide="search" class="catalogue-search-icon"></i>
+        <input type="text" class="catalogue-search-input" placeholder="Search title, slug, description...">
+      </div>
+      <select class="catalogue-select" data-filter="category" title="Filter by Program Type">
+        <option value="all">All Programs (<%= totalPrograms %>)</option>
+        <option value="training">Trainings (<%= trainingCount %>)</option>
+        <option value="internship">Internships (<%= internshipCount %>)</option>
+      </select>
+      <select class="catalogue-select" data-filter="status" title="Filter by Status">
+        <option value="all">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="draft">Draft</option>
+        <option value="archived">Archived</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select class="catalogue-select" data-filter="sort" title="Sort by">
+        <option value="newest">Sort: Newest First</option>
+        <option value="title">Sort: Title (A-Z)</option>
+        <option value="enrolled_desc">Sort: Most Enrolled</option>
+      </select>
+    </div>
+    <div class="catalogue-view-switcher">
+      <button type="button" class="view-btn active" data-view="list"><i data-lucide="list"></i> List</button>
+      <button type="button" class="view-btn" data-view="kanban"><i data-lucide="layout-grid"></i> Kanban</button>
+    </div>
+  </div>
+
+  <!-- Courses List View -->
+  <div class="catalogue-list-view" data-catalogue="admin_courses">
+    <div class="erp-card" style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; overflow: hidden;">
+      <div class="erp-table-container" style="border: none; border-radius: 0; margin-bottom: 0;">
+        <table class="erp-table" id="coursesTable">
+          <thead>
+            <tr>
+              <th>Program &amp; Category</th>
+              <th>Schedule &amp; Mode</th>
+              <th>Fee (₹)</th>
+              <th style="text-align: center;">Enrolled / Batches</th>
+              <th style="text-align: center;">Status</th>
+              <th style="text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (safeCourses.length > 0) { %>
+              <% safeCourses.forEach(c => {
+                const catType = (c.category || c.type || 'training').toLowerCase();
+                const cStatus = (c.status || (c.is_active == 1 ? 'active' : 'draft')).toLowerCase();
+                const priceVal = Number(c.price || c.fee || 0);
+                const enrolledSt = Number(c.enrolled_count || 0);
+                const cBatches = (c.batches || []).length;
+              %>
+                <tr class="course-row"
+                    data-search="<%= (c.title + ' ' + (c.batch_name || '') + ' ' + (c.slug || '') + ' ' + catType).toLowerCase() %>"
+                    data-category="<%= catType %>"
+                    data-status="<%= cStatus %>"
+                    data-title="<%= c.title.toLowerCase() %>"
+                    data-price_desc="<%= priceVal %>"
+                    data-price_asc="<%= priceVal %>"
+                    data-enrolled_desc="<%= enrolledSt %>"
+                    data-newest="<%= c.id %>">
+                  <td>
+                    <div style="font-weight: 700; font-size: 13.5px; color: #0F172A;"><%= c.title %></div>
+                    <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px;">
+                      <span style="text-transform: uppercase; font-size: 10px; font-weight: 700; background: <%= catType === 'internship' ? '#EFF6FF' : '#F1F5F9' %>; color: <%= catType === 'internship' ? '#1D4ED8' : '#0F172A' %>; padding: 2px 7px; border-radius: 4px;">
+                        <%= catType %>
+                      </span>
+                      <% if (c.batch_name) { %>
+                        <span style="font-size: 11px; color: #64748B;">Default Batch: <%= c.batch_name %></span>
+                      <% } %>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="font-size: 12px; color: #0F172A; font-weight: 600;">
+                      <%= c.duration || 'Flexible' %> &bull; <span style="text-transform: uppercase;"><%= c.mode || 'online' %></span>
+                    </div>
+                    <div style="font-size: 11px; color: #64748B; margin-top: 2px;">
+                      <%= c.schedule_days || 'Mon-Sat' %><% if (c.class_timing) { %> &bull; <%= c.class_timing %><% } %>
+                    </div>
+                  </td>
+                  <td style="font-weight: 700; color: #0F172A;">
+                    <% if (priceVal > 0) { %>
+                      ₹<%= priceVal.toLocaleString('en-IN') %>
+                    <% } else { %>
+                      <span style="color:#64748B;font-weight:600;">Not Set</span>
+                    <% } %>
+                  </td>
+                  <td style="text-align: center;">
+                    <div style="font-weight: 700; color: #0F172A;">Students (<%= enrolledSt %>)</div>
+                    <div style="font-size: 11px; color: #1D4ED8; font-weight: 600;">Batches (<%= cBatches %>)</div>
+                  </td>
+                  <td style="text-align: center;">
+                    <select class="erp-input" style="padding: 4px 8px; font-size: 11px; font-weight: 700; width: auto;" onchange="handleCourseStatusChange('<%= c.id %>', this.value)">
+                      <option value="active" <%= cStatus === 'active' ? 'selected' : '' %>>Active</option>
+                      <option value="draft" <%= cStatus === 'draft' ? 'selected' : '' %>>Draft</option>
+                      <option value="archived" <%= cStatus === 'archived' ? 'selected' : '' %>>Archived</option>
+                      <option value="completed" <%= cStatus === 'completed' ? 'selected' : '' %>>Completed</option>
+                    </select>
+                  </td>
+                  <td style="text-align: right; white-space: nowrap;">
+                    <div style="display: inline-flex; gap: 4px; align-items: center;">
+                      <button type="button" onclick="openCourseHierarchyModal(<%= c.id %>)" class="erp-btn erp-btn-sm" style="padding: 4px 9px; font-size: 11px; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; border-radius: 6px; cursor: pointer;">
+                        Manage (<%= cBatches %>)
+                      </button>
+                      <button type="button" onclick="openEditCourseById('<%= c.id %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #000000;" title="Edit Program">
+                        <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                      </button>
+                      <% if (cStatus !== 'archived') { %>
+                        <button type="button" onclick="archiveCourse('<%= c.id %>', '<%= String(c.title).replace(/'/g, "\\'") %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #D97706;" title="Archive Course (Preserve History)">
+                          <i data-lucide="archive" style="width: 14px; height: 14px;"></i>
+                        </button>
+                      <% } %>
+                      <button type="button" onclick="deleteCourse('<%= c.id %>', '<%= String(c.title).replace(/'/g, "\\'") %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #DC2626;" title="<%= enrolledSt > 0 || cBatches > 0 ? 'Cannot delete while enrollments/batches exist (Archive instead)' : 'Permanently Delete' %>">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            <% } %>
+            <tr class="empty-state-row" style="display: <%= safeCourses.length === 0 ? '' : 'none' %>;">
+              <td colspan="6" style="text-align: center; padding: 48px; color: #64748B;">
+                <div style="font-weight: 700; color: #0F172A;">No programs added yet</div>
+                <div style="font-size: 13px; margin-top: 4px;">Create a Training or Internship program or wait for student applications.</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Courses Kanban View -->
+  <div class="catalogue-kanban-view" data-catalogue="admin_courses">
+    <% if (safeCourses.length > 0) { %>
+      <% safeCourses.forEach(c => {
+        const catType = (c.category || c.type || 'training').toLowerCase();
+        const cStatus = (c.status || (c.is_active == 1 ? 'active' : 'draft')).toLowerCase();
+        const priceVal = Number(c.price || c.fee || 0);
+        const enrolledSt = Number(c.enrolled_count || 0);
+      %>
+        <div class="kanban-item-card"
+             data-search="<%= (c.title + ' ' + (c.batch_name || '') + ' ' + (c.slug || '') + ' ' + catType).toLowerCase() %>"
+             data-category="<%= catType %>"
+             data-status="<%= cStatus %>"
+             data-title="<%= c.title.toLowerCase() %>"
+             data-price_desc="<%= priceVal %>"
+             data-price_asc="<%= priceVal %>"
+             data-enrolled_desc="<%= enrolledSt %>"
+             data-newest="<%= c.id %>">
+          <div class="kanban-card-top">
+            <div>
+              <div class="kanban-card-title"><%= c.title %></div>
+              <div class="kanban-card-subtitle"><%= catType.toUpperCase() %> &bull; <%= c.schedule_days || 'Mon-Sat' %> &bull; <%= enrolledSt %> enrolled</div>
+            </div>
+            <span style="font-size: 10px; font-weight: 750; padding: 3px 8px; border-radius: 99px; text-transform: uppercase; background: <%= cStatus === 'active' ? '#DCFCE7' : (cStatus === 'archived' ? '#F1F5F9' : '#FEF3C7') %>; color: <%= cStatus === 'active' ? '#166534' : (cStatus === 'archived' ? '#475569' : '#B45309') %>;"><%= cStatus %></span>
+          </div>
+          <div class="kanban-card-footer">
+            <button type="button" onclick="openCourseHierarchyModal(<%= c.id %>)" style="padding: 4px 10px; font-size: 11px; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; border-radius: 6px; cursor: pointer;">Manage Batches (<%= (c.batches || []).length %>)</button>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" onclick="openEditCourseById('<%= c.id %>')" class="erp-btn erp-btn-ghost" style="padding: 5px;"><i data-lucide="edit-3" style="width: 14px; height: 14px;"></i></button>
+              <button type="button" onclick="archiveCourse('<%= c.id %>', '<%= String(c.title).replace(/'/g, "\\'") %>')" class="erp-btn erp-btn-ghost" style="padding: 5px; color: #D97706;"><i data-lucide="archive" style="width: 14px; height: 14px;"></i></button>
+            </div>
+          </div>
+        </div>
+      <% }) %>
+    <% } %>
+    <div class="kanban-empty-state" style="display: <%= safeCourses.length === 0 ? 'block' : 'none' %>;">No programs found.</div>
+  </div>
+</div>
+
+<!-- ==================== TAB 2: BATCHES & OVERRIDES ==================== -->
+<div id="adminCoursesPanel-batches" style="display: none;">
+  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
+      <div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0F172A;">All Batches &amp; Cohort Schedules (<%= safeBatches.length %>)</h3>
+        <div style="font-size: 12px; color: #64748B;">Batches are created manually by Admin; student dates, duration, and fees stay independent per enrollment</div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" onclick="openBatchEditorModal(null)" class="erp-btn erp-btn-primary" style="font-size: 12px; padding: 8px 14px;">+ Create Batch</button>
+      </div>
+    </div>
+
+    <% if (safeBatches.length > 0) { %>
+      <div style="overflow-x: auto;">
+        <table class="erp-table" style="width: 100%; font-size: 12.5px;">
+          <thead>
+            <tr>
+              <th>Batch &amp; Program</th>
+              <th>Mentor</th>
+              <th>Schedule &amp; Timing</th>
+              <th>Dates &amp; Mode</th>
+              <th>Students</th>
+              <th>Class Today</th>
+              <th style="text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% safeBatches.forEach(b => { %>
+              <tr>
                 <td>
-                  <div style="font-weight: 700; font-size: 13.5px; color: #000000;"><%= c.title %></div>
-                  <div class="erp-small" style="color: #64748B; margin-top: 2px;">
-                    Batch: <span style="color: #000000; font-weight: 600;"><%= c.batch_name || 'General' %></span>
+                  <div style="font-weight: 700; color: #0F172A;"><%= b.name %></div>
+                  <div style="font-size: 11px; color: #64748B;">
+                    <span style="font-family: monospace;"><%= b.batch_code %></span> &bull; <%= b.course_title %>
+                    (<%= String(b.course_category || 'training').toUpperCase() %>)
                   </div>
+                </td>
+                <td style="font-weight: 600; color: #0F172A;">
+                  <% if (b.trainer_name) { %>
+                    <%= b.trainer_name %>
+                  <% } else { %>
+                    <span style="color:#94A3B8;">Not Assigned</span>
+                  <% } %>
                 </td>
                 <td>
-                  <span style="text-transform: uppercase; font-size: 11px; font-weight: 700; background: #F1F5F9; color: #000000; padding: 3px 8px; border-radius: 4px; border: 1px solid #E2E8F0;">
-                    <%= catType %>
-                  </span>
+                  <div style="font-weight: 600;"><%= b.schedule_days || 'Mon-Sat' %></div>
+                  <div style="font-size: 11px; color: #64748B;"><%= b.class_timing || 'Timing Pending' %></div>
                 </td>
                 <td>
-                  <div style="font-size: 12px; color: #000000; font-weight: 600;">
-                    <%= c.start_date ? new Date(c.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Flexible' %>
-                  </div>
-                  <div class="erp-small" style="color: #64748B;">
-                    <strong><%= c.duration || 'N/A' %></strong> · <span style="text-transform:uppercase;"><%= c.mode || 'online' %></span>
-                  </div>
-                  <div style="font-size: 11px; color: #334155; margin-top: 2px;">
-                    <%= c.class_timing || 'Timing TBA' %>
-                    <span style="margin-left: 4px; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 700; background: <%= c.class_available === 0 ? '#FEE2E2' : '#DCFCE7' %>; color: <%= c.class_available === 0 ? '#B91C1C' : '#166534' %>;">
-                      Class: <%= c.class_available === 0 ? 'OFF' : 'ON' %>
-                    </span>
-                    <span style="margin-left: 2px; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 700; background: <%= c.trainer_available_today === 0 ? '#FEF3C7' : '#DBEAFE' %>; color: <%= c.trainer_available_today === 0 ? '#92400E' : '#1E40AF' %>;">
-                      Trainer: <%= c.trainer_available_today === 0 ? 'OFF' : 'ON' %>
-                    </span>
-                  </div>
+                  <div style="font-size: 11.5px;"><%= b.start_date || 'TBA' %> &rarr; <%= b.end_date || 'TBA' %></div>
+                  <div style="font-size: 10.5px; color: #475569; text-transform: uppercase;"><%= b.mode || 'online' %><%= b.classroom_location ? (' · ' + b.classroom_location) : '' %></div>
                 </td>
+                <td style="font-weight: 700;"><%= b.student_count || 0 %> / <%= b.max_students || 50 %></td>
                 <td>
-                  <div style="font-weight: 750; font-size: 14px; color: #000000;">
-                    ₹<%= priceVal.toLocaleString('en-IN') %>
-                  </div>
-                </td>
-                <td style="text-align: center;">
-                  <div style="font-size: 12px; font-weight: 700; color: #000000; margin-bottom: 4px;">
-                    <%= enrolledSt %> / <%= maxSt %>
-                  </div>
-                  <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
-                    <div style="height: 100%; background: #000000; transition: width 0.3s ease; width: <%= percent + '%' %>;"></div>
-                  </div>
-                </td>
-                <td style="text-align: center;">
-                  <select class="erp-input" style="padding: 4px 8px; font-size: 11px; font-weight: 700; width: auto; border-color: #CBD5E1; cursor: pointer;" onchange="handleCourseStatusChange('<%= c.id %>', this.value)">
-                    <option value="active" <%= cStatus === 'active' ? 'selected' : '' %>>Active</option>
-                    <option value="draft" <%= cStatus === 'draft' ? 'selected' : '' %>>Draft</option>
-                    <option value="completed" <%= cStatus === 'completed' ? 'selected' : '' %>>Completed</option>
+                  <select aria-label="Batch Class Availability" style="padding: 4px 8px; font-size: 11px; font-weight: 700; border-radius: 6px; border: 1px solid <%= b.class_available === 0 ? '#FECACA' : '#BBF7D0' %>; background: <%= b.class_available === 0 ? '#FEF2F2' : '#F0FDF4' %>; color: <%= b.class_available === 0 ? '#B91C1C' : '#166534' %>; cursor: pointer;" onchange="handleBatchTodayClassChange(<%= b.id %>, this.value, this)">
+                    <option value="1" <%= b.class_available !== 0 ? 'selected' : '' %>>Class ON</option>
+                    <option value="0" <%= b.class_available === 0 ? 'selected' : '' %>>Class OFF</option>
                   </select>
                 </td>
-                <td style="text-align: right;">
-                  <div style="display: inline-flex; gap: 4px; justify-content: flex-end;">
-                    <a href="/course/<%= c.slug %>" target="_blank" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #000000;" title="View Public Course Page">
-                      <i data-lucide="external-link" style="width: 15px; height: 15px;"></i>
-                    </a>
-                    <button type="button" onclick="openEditCourseById('<%= c.id %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #000000;" title="Edit Course Details">
-                      <i data-lucide="edit-3" style="width: 15px; height: 15px;"></i>
-                    </button>
-                    <button type="button" onclick="deleteCourse('<%= c.id %>', '<%= c.title %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #DC2626;" title="Delete Program">
-                      <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
-                    </button>
-                  </div>
+                <td style="text-align: right; white-space: nowrap;">
+                  <button type="button" onclick='openBatchEditorModal(<%- JSON.stringify(b).replace(/'/g, "&#39;") %>)' class="erp-btn erp-btn-sm" style="padding: 4px 9px; font-size: 11px; font-weight: 700; background: #F1F5F9; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer;">Edit</button>
+                  <button type="button" onclick="openOverrideModal('batch', <%= b.id %>)" class="erp-btn erp-btn-sm" style="padding: 4px 9px; font-size: 11px; font-weight: 700; background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; border-radius: 6px; cursor: pointer;">1-Day / Holiday</button>
+                  <button type="button" onclick="deleteBatchItem(<%= b.id %>, true)" class="erp-btn erp-btn-sm" style="padding: 4px 8px; font-size: 11px; font-weight: 700; background: #FEE2E2; color: #B91C1C; border: none; border-radius: 6px; cursor: pointer;">Delete</button>
                 </td>
               </tr>
             <% }) %>
-          <% } %>
-          <tr class="empty-state-row" style="display: <%= (!courses || courses.length === 0) ? '' : 'none' %>;">
-            <td colspan="7" style="text-align: center; padding: 48px; color: #64748B;">
-              <div style="font-size: 24px; margin-bottom: 8px; color: #94A3B8;"><i data-lucide="book-open"></i></div>
-              <div style="font-weight: 700; color: #000000;">No programs matching current criteria</div>
-              <div style="font-size: 13px; color: #64748B; margin-top: 4px;">Adjust your filters or add a new program.</div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div style="padding: 24px; text-align: center; background: #F8FAFC; border-radius: 8px; color: #64748B; font-size: 13px;">
+        No batches created yet. Click <strong>+ Create Batch</strong> or assign selected students from the Students tab.
+      </div>
+    <% } %>
+  </div>
+
+  <!-- Upcoming & Recent One-Day Overrides / Holidays -->
+  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <div>
+        <h3 style="margin: 0; font-size: 15px; font-weight: 800; color: #0F172A;">One-Day Schedule Overrides &amp; Holidays (<%= safeOverrides.length %>)</h3>
+        <div style="font-size: 12px; color: #64748B;">Temporary 1-day timing updates, cancellations, or holidays apply only to the specified date without overwriting recurring batch schedules</div>
+      </div>
+      <button type="button" onclick="openOverrideModal('batch')" class="erp-btn erp-btn-secondary" style="font-size: 12px; padding: 6px 12px;">+ Add Override / Holiday</button>
+    </div>
+    <% if (safeOverrides.length > 0) { %>
+      <div style="overflow-x: auto;">
+        <table class="erp-table" style="width: 100%; font-size: 12px;">
+          <thead><tr><th>Date</th><th>Scope</th><th>Type</th><th>Timing / Location</th><th>Note</th><th style="text-align:right;">Remove</th></tr></thead>
+          <tbody>
+            <% safeOverrides.forEach(o => { %>
+              <tr>
+                <td style="font-weight: 700;"><%= o.override_date %></td>
+                <td><%= o.batch_name ? ('Batch: ' + o.batch_name) : (o.course_title ? ('Course: ' + o.course_title) : (o.scope_type + ' #' + o.scope_id)) %></td>
+                <td><span style="text-transform: uppercase; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: <%= o.is_holiday ? '#FEF3C7' : '#DBEAFE' %>; color: <%= o.is_holiday ? '#B45309' : '#1E40AF' %>;"><%= o.is_holiday ? 'HOLIDAY' : o.override_type %></span></td>
+                <td><%= o.is_holiday ? 'No Class (Holiday)' : ((o.class_timing || 'Existing timing') + (o.classroom_location ? ' · ' + o.classroom_location : '')) %></td>
+                <td><%= o.note || '—' %></td>
+                <td style="text-align: right;"><button type="button" onclick="deleteScheduleOverride(<%= o.id %>)" class="erp-btn erp-btn-ghost" style="color: #DC2626; font-size: 11px; padding: 4px 8px;">Remove</button></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div style="padding: 14px; background: #F8FAFC; border-radius: 8px; font-size: 12.5px; color: #64748B;">No one-day overrides or holidays configured.</div>
+    <% } %>
+  </div>
+</div>
+
+<!-- ==================== TAB 3: STUDENTS & BULK BATCH ASSIGNMENT ==================== -->
+<div id="adminCoursesPanel-students" style="display: none;">
+  <div class="erp-card" id="pendingBatchAssignmentsSection" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
+      <div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0F172A;">Student Enrollments &amp; Batch Assignment (<%= safeStudents.length %>)</h3>
+        <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Select one or more students to assign into an existing or new batch with independent dates, duration &amp; fees</div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <select id="stuTabFilter" onchange="filterStudentRoster()" class="erp-input" style="font-size: 12px; padding: 6px 10px; width: auto;">
+          <option value="all">All Enrollments (<%= safeStudents.length %>)</option>
+          <option value="pending" <%= pendingAssignCount > 0 ? 'selected' : '' %>>Pending Batch Assignment (<%= pendingAssignCount %>)</option>
+          <option value="assigned">Assigned to Batch (<%= safeStudents.length - pendingAssignCount %>)</option>
+        </select>
+        <button type="button" id="btnBulkAssignOpen" onclick="openBulkAssignModal()" disabled class="erp-btn erp-btn-primary" style="font-size: 12px; padding: 7px 14px; opacity: 0.55;">
+          Assign Selected (<span id="selectedRegCount">0</span>)
+        </button>
+      </div>
+    </div>
+
+    <% if (safeStudents.length > 0) { %>
+      <div style="overflow-x: auto;">
+        <table class="erp-table" style="width: 100%; font-size: 12.5px;" id="courseStudentsTable">
+          <thead>
+            <tr>
+              <th style="width: 32px;"><input type="checkbox" id="selectAllRegsCheckbox" onchange="toggleAllStudentCheckboxes(this)"></th>
+              <th>Student &amp; Reg ID</th>
+              <th>Program &amp; Type</th>
+              <th>Requested / Batch</th>
+              <th>Start &rarr; End</th>
+              <th>Fee</th>
+              <th style="text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% safeStudents.forEach(reg => {
+              const isAssigned = Boolean(reg.batch_id && Number(reg.assignment_confirmed || 0) === 1);
+              const isLateJoiner = Boolean(isAssigned && reg.batch_start_date && reg.start_date && String(reg.start_date).slice(0,10) > String(reg.batch_start_date).slice(0,10));
+              const pTypeLabel = String(reg.program_type || reg.course_category || 'training').toLowerCase() === 'internship' ? 'Internship' : 'Training';
+            %>
+              <tr class="stu-roster-row" data-assign-state="<%= isAssigned ? 'assigned' : 'pending' %>">
+                <td><input type="checkbox" class="reg-bulk-cb" value="<%= reg.id %>" data-course-id="<%= reg.course_id %>" data-name="<%= [reg.first_name, reg.last_name].filter(Boolean).join(' ') %>" onchange="updateBulkSelectionUi()"></td>
+                <td>
+                  <div style="font-weight: 700; color: #0F172A;"><%= [reg.first_name, reg.last_name].filter(Boolean).join(' ') %></div>
+                  <div style="font-family: monospace; font-size: 11px; color: #64748B;"><%= reg.registration_id %> &bull; <%= reg.student_code %></div>
+                </td>
+                <td>
+                  <div style="font-weight: 650; color: #0F172A;"><%= reg.course_title %></div>
+                  <div style="font-size: 11px; color: #475569;">
+                    <span style="font-weight: 700; color: <%= pTypeLabel === 'Internship' ? '#1D4ED8' : '#0F172A' %>;"><%= pTypeLabel %></span> &bull;
+                    <%= reg.duration_days || 30 %> Days &bull; <span style="text-transform: uppercase;"><%= reg.mode || 'online' %></span>
+                  </div>
+                </td>
+                <td>
+                  <% if (isAssigned) { %>
+                    <div style="font-weight: 700; color: #166534;"><%= reg.assigned_batch_name || reg.batch_name || 'Assigned' %></div>
+                    <div style="font-size: 11px; color: #64748B;">Mentor: <%= reg.trainer_name || 'TBA' %> &bull; <%= reg.confirmed_schedule_days || 'Mon-Sat' %></div>
+                  <% } else { %>
+                    <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #FEF3C7; color: #B45309;">Pending Assignment</span>
+                  <% } %>
+                  <% if (reg.requested_schedule_days) { %>
+                    <div style="font-size: 10.5px; color: #64748B; margin-top: 2px;">Requested: <%= reg.requested_schedule_days %></div>
+                  <% } %>
+                </td>
+                <td>
+                  <div style="font-size: 12px; font-weight: 600;"><%= reg.start_date || 'TBA' %> &rarr; <%= reg.end_date || 'TBA' %></div>
+                  <% if (isLateJoiner) { %>
+                    <span style="display:inline-block;margin-top:2px;padding:1px 6px;border-radius:99px;font-size:10px;font-weight:700;background:#DBEAFE;color:#1E40AF;">Late Joiner (Cohort <%= reg.batch_start_date %>)</span>
+                  <% } %>
+                </td>
+                <td style="font-weight: 700;">
+                  <% if (Number(reg.total_amount || 0) > 0) { %>
+                    ₹<%= Number(reg.total_amount).toLocaleString('en-IN') %>
+                  <% } else { %>
+                    <span style="color:#94A3B8;font-weight:600;">Not Set</span>
+                  <% } %>
+                </td>
+                <td style="text-align: right; white-space: nowrap;">
+                  <button type="button" onclick='openAssignBatchModal(<%- JSON.stringify(reg).replace(/'/g, "&#39;") %>)' class="erp-btn erp-btn-sm <%= isAssigned ? 'erp-btn-secondary' : 'erp-btn-primary' %>" style="font-size: 11px; padding: 5px 10px;">
+                    <%= isAssigned ? 'Reassign Batch' : 'Assign Batch' %>
+                  </button>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div style="padding: 22px; text-align: center; font-size: 12.5px; color: #64748B; background: #F8FAFC; border-radius: 8px;">No student enrollments found yet.</div>
+    <% } %>
+  </div>
+
+  <!-- Applied Capstone Project Submissions Queue (inside Students tab for clean UX) -->
+  <div class="erp-card" id="projectSubmissionsReviewSection" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">
+      <div>
+        <h3 style="margin: 0; font-size: 15px; font-weight: 800; color: #0F172A;">Student Project Submissions (<%= safeProjects.length %>)</h3>
+        <div style="font-size: 12px; color: #64748B;">Review capstone submissions required for Project Certificates</div>
+      </div>
+    </div>
+    <% if (safeProjects.length > 0) { %>
+      <div style="overflow-x: auto;">
+        <table class="erp-table" style="width: 100%; font-size: 12px;">
+          <thead><tr><th>Student</th><th>Course &amp; Project</th><th>Links</th><th>Status</th><th style="text-align:right;">Review</th></tr></thead>
+          <tbody>
+            <% safeProjects.forEach(ps => { const pStat = String(ps.status || 'submitted').toLowerCase(); %>
+              <tr>
+                <td><strong><%= [ps.first_name, ps.last_name].filter(Boolean).join(' ') %></strong> <span style="color:#64748B;">(<%= ps.student_code %>)</span></td>
+                <td><%= ps.course_title %> &mdash; <strong><%= ps.title || ps.project_title %></strong></td>
+                <td>
+                  <% if (ps.github_link) { %><a href="<%= ps.github_link %>" target="_blank">GitHub</a> <% } %>
+                  <% if (ps.demo_link) { %><a href="<%= ps.demo_link %>" target="_blank">Demo</a> <% } %>
+                  <% if (ps.file_path) { %><a href="<%= ps.file_path %>" target="_blank">File</a><% } %>
+                </td>
+                <td><span style="text-transform: uppercase; font-weight: 700; font-size: 11px;"><%= pStat %><%= ps.marks != null ? (' · ' + ps.marks + '/100') : '' %></span></td>
+                <td style="text-align: right; white-space: nowrap;">
+                  <button type="button" onclick="reviewProjectSub(<%= ps.id %>, 'approved')" class="erp-btn erp-btn-sm" style="background:#16A34A;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;">Approve</button>
+                  <button type="button" onclick="reviewProjectSub(<%= ps.id %>, 'rejected')" class="erp-btn erp-btn-sm" style="background:#FEE2E2;color:#B91C1C;border:none;border-radius:6px;padding:4px 8px;font-size:11px;">Reject</button>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div style="padding: 14px; text-align: center; font-size: 12px; color: #64748B; background: #F8FAFC; border-radius: 8px;">No student project submissions queued yet.</div>
+    <% } %>
+  </div>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Modal: Centralized Course Hierarchy & Curriculum -->
+<div id="courseHierarchyModal" onclick="if(event.target===this) closeCourseHierarchyModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; width: 100%; max-width: 820px; border-radius: 16px; max-height: 92vh; overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+      <div>
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #0066FF;">Program Batches, Tracks &amp; Curriculum</div>
+        <h3 id="hierCourseHeading" style="margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #0F172A;">Manage Course</h3>
+      </div>
+      <button type="button" onclick="closeCourseHierarchyModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
+    </div>
+
+    <div style="display: flex; gap: 6px; background: #F1F5F9; padding: 5px; border-radius: 10px; margin-bottom: 16px;">
+      <button type="button" class="hier-tab-btn" data-hier-tab="batches" onclick="switchHierTab('batches')" style="flex: 1; padding: 7px 10px; border-radius: 7px; border: none; font-size: 12px; font-weight: 700; cursor: pointer;">Batches</button>
+      <button type="button" class="hier-tab-btn" data-hier-tab="tracks" onclick="switchHierTab('tracks')" style="flex: 1; padding: 7px 10px; border-radius: 7px; border: none; font-size: 12px; font-weight: 700; cursor: pointer;">Duration Tracks</button>
+      <button type="button" class="hier-tab-btn" data-hier-tab="curriculum" onclick="switchHierTab('curriculum')" style="flex: 1; padding: 7px 10px; border-radius: 7px; border: none; font-size: 12px; font-weight: 700; cursor: pointer;">Curriculum &amp; Outcomes</button>
+    </div>
+
+    <div id="hierPanel-batches">
+      <div id="hierBatchesList" style="margin-bottom: 16px;"></div>
+      <form id="createBatchForm" onsubmit="submitCreateBatch(event)" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px;">
+        <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; margin-bottom: 10px;">+ Create New Batch for This Course</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 10px;">
+          <input type="text" id="newBatchName" required placeholder="Batch Name *" class="erp-input">
+          <select id="newBatchTrackId" class="erp-input"><option value="">-- Duration Track --</option></select>
+          <select id="newBatchTrainerId" class="erp-input">
+            <option value="">-- Assign Mentor --</option>
+            <% (staffUsers || []).forEach(st => { %>
+              <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %> (<%= st.role_name %>)</option>
+            <% }) %>
+          </select>
+          <input type="text" id="newBatchTiming" placeholder="Timing (e.g. 10:00 AM - 12:00 PM)" class="erp-input">
+          <select id="newBatchSchedule" class="erp-input">
+            <option value="Mon-Sat">Mon - Sat</option>
+            <option value="Mon-Fri">Mon - Fri</option>
+            <option value="Sat-Sun">Weekend (Sat - Sun)</option>
+            <option value="Daily">Daily</option>
+          </select>
+          <select id="newBatchMode" class="erp-input">
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+          <input type="text" id="newBatchLocation" placeholder="Classroom / Meet Link" class="erp-input">
+          <input type="date" id="newBatchStart" class="erp-input">
+        </div>
+        <button type="submit" class="erp-btn erp-btn-primary" style="font-size: 12px; padding: 7px 14px;">Add Batch</button>
+      </form>
+    </div>
+
+    <div id="hierPanel-tracks" style="display: none;">
+      <div id="hierTracksList" style="margin-bottom: 16px;"></div>
+      <form id="createTrackForm" onsubmit="submitCreateTrack(event)" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;">
+        <input type="text" id="newTrackLabel" required placeholder="Label (e.g. 45 Days)" class="erp-input" style="flex: 1; min-width: 140px;">
+        <input type="number" id="newTrackDays" required min="1" placeholder="Duration Days (e.g. 45)" class="erp-input" style="width: 160px;">
+        <input type="number" id="newTrackFee" min="0" placeholder="Fee INR (optional)" class="erp-input" style="width: 150px;">
+        <button type="submit" class="erp-btn erp-btn-primary" style="font-size: 12px; padding: 7px 14px;">Add Track</button>
+      </form>
+    </div>
+
+    <div id="hierPanel-curriculum" style="display: none;">
+      <form id="editCurriculumForm" onsubmit="submitCourseCurriculum(event)" class="space-y-3">
+        <div>
+          <label class="erp-label">Course Curriculum JSON (Modules with title &amp; lessons array)</label>
+          <textarea id="currJsonInput" rows="7" class="erp-input" style="font-family: monospace; font-size: 12px;"></textarea>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="erp-label">Tech Stack (comma-separated)</label>
+            <input type="text" id="currTechStackInput" class="erp-input" placeholder="React, Node.js, SQLite">
+          </div>
+          <div>
+            <label class="erp-label">Learning Outcomes (comma-separated)</label>
+            <input type="text" id="currOutcomesInput" class="erp-input" placeholder="Build full-stack apps, Deploy APIs">
+          </div>
+        </div>
+        <button type="submit" class="erp-btn erp-btn-primary" style="font-size: 12.5px; padding: 8px 16px;">Save Curriculum &amp; Tech Stack</button>
+      </form>
     </div>
   </div>
 </div>
 
-<!-- 2. KANBAN / GRID VIEW (Material 3 Cards) -->
-<div class="catalogue-kanban-view" data-catalogue="admin_courses">
-  <% if (courses && courses.length > 0) { %>
-    <% courses.forEach(c => { 
-      const catType = (c.category || c.type || 'training').toLowerCase();
-      const cStatus = (c.status || (c.is_active == 1 ? 'active' : 'draft')).toLowerCase();
-      const priceVal = Number(c.price || c.fee || 0);
-      const maxSt = c.max_students || 50;
-      const enrolledSt = c.enrolled_count || 0;
-      const percent = Math.min(100, Math.round((enrolledSt / maxSt) * 100));
-    %>
-      <div class="kanban-item-card"
-           data-search="<%= (c.title + ' ' + (c.batch_name || '') + ' ' + (c.slug || '') + ' ' + (c.description || '') + ' ' + catType).toLowerCase() %>"
-           data-category="<%= catType %>"
-           data-status="<%= cStatus %>"
-           data-title="<%= c.title.toLowerCase() %>"
-           data-price_desc="<%= priceVal %>"
-           data-price_asc="<%= priceVal %>"
-           data-enrolled_desc="<%= enrolledSt %>"
-           data-newest="<%= c.id %>">
-        <div class="kanban-card-top">
-          <div>
-            <div class="kanban-card-title"><%= c.title %></div>
-            <div class="kanban-card-subtitle">
-              <i data-lucide="<%= catType === 'internship' ? 'briefcase' : 'graduation-cap' %>" style="width: 12px; height: 12px; display: inline-block;"></i>
-              <%= catType.toUpperCase() %> • <%= c.batch_name || 'General Batch' %>
-            </div>
-          </div>
-          <span style="font-size: 10px; font-weight: 750; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; <%= cStatus === 'active' ? 'background: #DCFCE7; color: #166534;' : (cStatus === 'draft' ? 'background: #FEF3C7; color: #B45309;' : 'background: #F1F5F9; color: #000;') %>">
-            <%= cStatus %>
-          </span>
-        </div>
-
-        <div class="kanban-card-body">
-          <p style="margin: 0; font-size: 12px; color: #475569; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-            <%= c.description || 'Program curriculum, live sessions, project deliverables, and certification.' %>
-          </p>
-
-          <div class="kanban-chip-row" style="margin-top: 12px;">
-            <div class="kanban-chip" style="font-weight: 750; color: #000;">
-              ₹<%= priceVal.toLocaleString('en-IN') %>
-            </div>
-            <div class="kanban-chip">
-              <i data-lucide="clock" style="width: 11px; height: 11px;"></i>
-              <%= c.duration || 'Flexible' %>
-            </div>
-            <div class="kanban-chip">
-              <i data-lucide="calendar" style="width: 11px; height: 11px;"></i>
-              <%= c.start_date ? new Date(c.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : 'Open' %>
-            </div>
-          </div>
-
-          <!-- Capacity Bar -->
-          <div style="margin-top: 14px;">
-            <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #64748B; margin-bottom: 4px;">
-              <span>Enrolled Students</span>
-              <span style="color: #000; font-weight: 700;"><%= enrolledSt %> / <%= maxSt %> (<%= percent %>%)</span>
-            </div>
-            <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
-              <div style="height: 100%; background: #000000; transition: width 0.3s ease; width: <%= percent + '%' %>;"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="kanban-card-footer">
-          <select style="padding: 4px 8px; font-size: 11px; font-weight: 700; border-radius: 6px; border: 1px solid #CBD5E1; background: #fff; cursor: pointer;" onchange="handleCourseStatusChange('<%= c.id %>', this.value)">
-            <option value="active" <%= cStatus === 'active' ? 'selected' : '' %>>Active</option>
-            <option value="draft" <%= cStatus === 'draft' ? 'selected' : '' %>>Draft</option>
-            <option value="completed" <%= cStatus === 'completed' ? 'selected' : '' %>>Completed</option>
+<!-- Modal: Create / Edit Batch Directly -->
+<div id="batchEditorModal" onclick="if(event.target===this) closeBatchEditorModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; width: 100%; max-width: 580px; border-radius: 14px; max-height: 92vh; overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <h3 id="batchEditorTitle" style="margin: 0; font-size: 17px; font-weight: 800; color: #0F172A;">Create Batch</h3>
+      <button type="button" onclick="closeBatchEditorModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form id="batchEditorForm" onsubmit="submitBatchEditor(event)" style="display: flex; flex-direction: column; gap: 12px;">
+      <input type="hidden" id="editBatchId" value="">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Course *</label>
+          <select id="editBatchCourseId" class="erp-input" required>
+            <% safeCourses.forEach(c => { %>
+              <option value="<%= c.id %>"><%= c.title %> (<%= String(c.category || 'training').toUpperCase() %>)</option>
+            <% }) %>
           </select>
-
-          <div style="display: inline-flex; gap: 4px;">
-            <a href="/course/<%= c.slug %>" target="_blank" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #000;" title="View Public Page">
-              <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
-            </a>
-            <button type="button" onclick="openEditCourseById('<%= c.id %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #000;" title="Edit Program">
-              <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
-            </button>
-            <button type="button" onclick="deleteCourse('<%= c.id %>', '<%= c.title %>')" class="erp-btn erp-btn-ghost" style="padding: 6px; color: #DC2626;" title="Delete Program">
-              <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-            </button>
-          </div>
+        </div>
+        <div>
+          <label class="erp-label">Batch Name *</label>
+          <input type="text" id="editBatchName" class="erp-input" required placeholder="e.g. Batch Alpha Dec">
         </div>
       </div>
-    <% }) %>
-  <% } %>
-  <div class="kanban-empty-state" style="display: <%= (!courses || courses.length === 0) ? 'block' : 'none' %>;">
-    <i data-lucide="book-open" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
-    <div style="font-weight: 700; font-size: 15px; color: #000;">No Programs Found</div>
-    <div style="font-size: 12px; color: #64748B; margin-top: 4px;">No courses or internships matching selected filters.</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Mentor</label>
+          <select id="editBatchTrainerId" class="erp-input">
+            <option value="">-- Unassigned --</option>
+            <% (staffUsers || []).forEach(st => { %>
+              <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Mode</label>
+          <select id="editBatchMode" class="erp-input">
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Recurring Schedule Days</label>
+          <select id="editBatchSchedule" class="erp-input">
+            <option value="Mon-Fri">Mon - Fri</option>
+            <option value="Mon-Sat">Mon - Sat</option>
+            <option value="Sat-Sun">Sat - Sun (Weekend)</option>
+            <option value="Daily">Daily</option>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Class Timing</label>
+          <input type="text" id="editBatchTiming" class="erp-input" placeholder="10:00 AM - 12:00 PM">
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Batch Start</label>
+          <input type="date" id="editBatchStart" class="erp-input">
+        </div>
+        <div>
+          <label class="erp-label">Batch End</label>
+          <input type="date" id="editBatchEnd" class="erp-input">
+        </div>
+        <div>
+          <label class="erp-label">Max Students</label>
+          <input type="number" id="editBatchMax" class="erp-input" min="1" value="50">
+        </div>
+      </div>
+      <div>
+        <label class="erp-label">Classroom / Join Link</label>
+        <input type="text" id="editBatchLocation" class="erp-input" placeholder="Room 201 or Zoom Link">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px;">
+        <button type="button" onclick="closeBatchEditorModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" class="erp-btn erp-btn-primary">Save Batch</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Single Student Assign Batch -->
+<div id="assignBatchModal" onclick="if(event.target===this) closeAssignBatchModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; width: 100%; max-width: 520px; border-radius: 14px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <h3 id="assignModalTitle" style="margin: 0; font-size: 17px; font-weight: 800; color: #0F172A;">Assign Batch &amp; Mentor</h3>
+      <button type="button" onclick="closeAssignBatchModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form id="assignBatchForm" onsubmit="submitAssignBatch(event)" style="display: flex; flex-direction: column; gap: 12px;">
+      <input type="hidden" id="assignRegId" value="">
+      <div>
+        <label class="erp-label">Select Existing Batch (Optional)</label>
+        <select id="assignBatchId" class="erp-input"></select>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Or Assign Mentor</label>
+          <select id="assignTrainerId" class="erp-input">
+            <option value="">-- Inherit from Batch --</option>
+            <% (staffUsers || []).forEach(st => { %>
+              <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Learning Mode</label>
+          <select id="assignMode" class="erp-input">
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Confirmed Schedule Days</label>
+          <select id="assignSchedule" class="erp-input">
+            <option value="">-- Use Batch / Mon-Sat --</option>
+            <option value="Mon-Fri">Mon - Fri</option>
+            <option value="Mon-Sat">Mon - Sat</option>
+            <option value="Sat-Sun">Sat - Sun (Weekend)</option>
+            <option value="Daily">Daily</option>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Class Timing</label>
+          <input type="text" id="assignTiming" class="erp-input" placeholder="e.g. 10:00 AM - 12:00 PM">
+        </div>
+      </div>
+      <div>
+        <label class="erp-label">Classroom / Location</label>
+        <input type="text" id="assignLocation" class="erp-input" placeholder="Room 101 or Zoom Link">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px;">
+        <button type="button" onclick="closeAssignBatchModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" class="erp-btn erp-btn-primary">Confirm Assignment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Bulk Assign Selected Students to Batch -->
+<div id="bulkAssignModal" onclick="if(event.target===this) closeBulkAssignModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; width: 100%; max-width: 560px; border-radius: 14px; max-height: 92vh; overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0F172A;">Assign Selected Students to Batch</h3>
+      <button type="button" onclick="closeBulkAssignModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form id="bulkAssignForm" onsubmit="submitBulkAssign(event)" style="display: flex; flex-direction: column; gap: 12px;">
+      <div id="bulkSelectedSummary" style="padding: 10px 12px; background: #EFF6FF; border-radius: 8px; font-size: 12px; color: #1E40AF; font-weight: 600;"></div>
+      <div>
+        <label class="erp-label">Assign to Existing Batch</label>
+        <select id="bulkTargetBatchId" class="erp-input" onchange="toggleBulkNewBatchFields()">
+          <option value="">-- Create New Batch Instead --</option>
+          <% safeBatches.forEach(b => { %>
+            <option value="<%= b.id %>"><%= b.name %> (<%= b.course_title %> &bull; <%= b.class_timing || 'TBA' %>)</option>
+          <% }) %>
+        </select>
+      </div>
+      <div id="bulkNewBatchBox" style="padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="font-size: 12px; font-weight: 700; color: #0F172A;">New Batch Details</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <input type="text" id="bulkNewBatchName" class="erp-input" placeholder="Batch Name *">
+          <select id="bulkNewBatchTrainer" class="erp-input">
+            <option value="">-- Mentor --</option>
+            <% (staffUsers || []).forEach(st => { %>
+              <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
+            <% }) %>
+          </select>
+          <input type="text" id="bulkNewBatchTiming" class="erp-input" placeholder="Timing (10 AM - 12 PM)">
+          <select id="bulkNewBatchSchedule" class="erp-input">
+            <option value="Mon-Sat">Mon - Sat</option>
+            <option value="Mon-Fri">Mon - Fri</option>
+            <option value="Sat-Sun">Sat - Sun</option>
+            <option value="Daily">Daily</option>
+          </select>
+        </div>
+        <input type="date" id="bulkNewBatchStart" class="erp-input">
+      </div>
+      <div>
+        <label class="erp-label">Optional Fee for Selected Enrollments (₹ — leave blank to preserve existing individual fees)</label>
+        <input type="number" id="bulkDefaultFee" min="0" class="erp-input" placeholder="Leave blank to keep existing fee per student">
+      </div>
+      <div style="font-size: 11.5px; color: #64748B; background: #F8FAFC; padding: 8px 10px; border-radius: 6px;">
+        Each student keeps their individual Start Date, End Date, Duration, and Mode. Late joiners are automatically flagged without shrinking their course duration.
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px;">
+        <button type="button" onclick="closeBulkAssignModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" class="erp-btn erp-btn-primary">Confirm Bulk Assignment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: One-Day Schedule Override / Holiday -->
+<div id="overrideModal" onclick="if(event.target===this) closeOverrideModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; width: 100%; max-width: 500px; border-radius: 14px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0F172A;">One-Day Class Change / Holiday</h3>
+      <button type="button" onclick="closeOverrideModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form id="overrideForm" onsubmit="submitScheduleOverride(event)" style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Target Scope</label>
+          <select id="ovScopeType" class="erp-input" onchange="refreshOverrideTargets()">
+            <option value="batch">Batch</option>
+            <option value="course">Course</option>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Target *</label>
+          <select id="ovScopeId" class="erp-input" required></select>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Date *</label>
+          <input type="date" id="ovDate" class="erp-input" required value="<%= typeof todayIST !== 'undefined' ? todayIST : '' %>">
+        </div>
+        <div>
+          <label class="erp-label">Override Type *</label>
+          <select id="ovType" class="erp-input" onchange="toggleOvTimingField()">
+            <option value="holiday">Holiday (No Class)</option>
+            <option value="time_change">One-Day Time Change</option>
+            <option value="rescheduled">One-Day Rescheduled</option>
+            <option value="cancelled">Class Cancelled</option>
+          </select>
+        </div>
+      </div>
+      <div id="ovTimingGroup" style="display: none; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Temporary Timing</label>
+          <input type="text" id="ovTiming" class="erp-input" placeholder="e.g. 2:00 PM - 4:00 PM">
+        </div>
+        <div>
+          <label class="erp-label">Location (Optional)</label>
+          <input type="text" id="ovLocation" class="erp-input" placeholder="Hall B / Zoom Link">
+        </div>
+      </div>
+      <div>
+        <label class="erp-label">Note / Reason</label>
+        <input type="text" id="ovNote" class="erp-input" placeholder="e.g. Republic Day Holiday / Guest Workshop timing">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px;">
+        <button type="button" onclick="closeOverrideModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" class="erp-btn erp-btn-primary">Save Override</button>
+      </div>
+    </form>
   </div>
 </div>
 
 <!-- Add / Edit Course Modal -->
 <div id="courseModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);">
   <div style="position: relative; width: 100%; max-width: 640px; max-height: 90vh; background: #FFFFFF; border-radius: 12px; border: 1px solid #E2E8F0; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
-    
-    <!-- Modal Header -->
     <div style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;">
       <div>
         <h3 style="font-size: 16px; font-weight: 700; margin: 0; color: #000000;" id="courseModalTitle">Add New Program</h3>
-        <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Fill in the details for the training or internship curriculum.</p>
+        <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Configure program catalog info. Batches &amp; student assignments stay independent.</p>
       </div>
       <button onclick="closeCourseModal()" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #64748B; padding: 4px; line-height: 1;">&times;</button>
     </div>
 
-    <!-- Modal Form Body -->
-    <form id="courseForm" onsubmit="handleCourseSubmit(event)" style="padding: 24px; overflow-y: auto; max-height: calc(90vh - 140px); display: flex; flex-direction: column; gap: 16px;">
+    <form id="courseForm" onsubmit="handleCourseSubmit(event)" style="padding: 24px; overflow-y: auto; max-height: calc(90vh - 140px); display: flex; flex-direction: column; gap: 14px;">
       <input type="hidden" id="courseFormId" value="">
-
       <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Program Title *</label>
+        <label class="erp-label">Program Title *</label>
         <input type="text" id="courseTitle" name="title" class="erp-input" placeholder="e.g. Full Stack Web Development" required>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Program Category *</label>
+          <label class="erp-label">Program Category *</label>
           <select id="courseType" name="type" class="erp-input" required>
             <option value="training">Training Program</option>
             <option value="internship">Internship Track</option>
           </select>
         </div>
-
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Batch Name *</label>
-          <input type="text" id="courseBatch" name="batch_name" class="erp-input" placeholder="e.g. Summer 2026 Batch" required>
-        </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Duration *</label>
-          <input type="text" id="courseDuration" name="duration" class="erp-input" placeholder="e.g. 1 Month / 4 Weeks" required>
-        </div>
-
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Learning Mode *</label>
-          <select id="courseMode" name="mode" class="erp-input" required>
-            <option value="online">Online</option>
-            <option value="offline">Offline (Classroom)</option>
-            <option value="hybrid">Hybrid</option>
-          </select>
-        </div>
-
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Course Fee (₹) *</label>
-          <input type="number" id="courseFee" name="fee" class="erp-input" min="0" placeholder="e.g. 3500" required>
-        </div>
-      </div>
-
-      <!-- Offline / Live Schedule & Trainer Availability (Synced to Student Dashboard) -->
-      <div style="padding: 12px 14px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #155EEF;">
-          Live Class Schedule &amp; Trainer Availability (Visible to Enrolled Students)
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Class Timing</label>
-            <input type="text" id="courseTiming" name="class_timing" class="erp-input" placeholder="e.g. 10:00 AM - 12:30 PM">
-          </div>
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Assigned Trainer</label>
-            <input type="text" id="courseTrainerName" name="trainer_name" class="erp-input" placeholder="e.g. Karthik M">
-          </div>
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Room / Lab</label>
-            <input type="text" id="courseLocation" name="classroom_location" class="erp-input" placeholder="e.g. Campus Lab 2">
-          </div>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Class Available Today</label>
-            <select id="courseClassAvailable" name="class_available" class="erp-input">
-              <option value="1">Yes — Class Available Today</option>
-              <option value="0">No — Class Cancelled / Rescheduled</option>
-            </select>
-          </div>
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Trainer Available Today</label>
-            <select id="courseTrainerAvailable" name="trainer_available_today" class="erp-input">
-              <option value="1">Yes — Trainer Available Today</option>
-              <option value="0">No — Trainer Unavailable Today</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Today's Announcement / Trainer Note</label>
-          <input type="text" id="courseTrainerNote" name="trainer_status_note" class="erp-input" placeholder="e.g. Bring laptop for offline project review at 10 AM">
+          <label class="erp-label">Default Batch Label (Optional)</label>
+          <input type="text" id="courseBatch" name="batch_name" class="erp-input" placeholder="Leave blank until batches are created">
         </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Start Date</label>
+          <label class="erp-label">Duration *</label>
+          <input type="text" id="courseDuration" name="duration" class="erp-input" placeholder="e.g. 3 Months" required>
+        </div>
+        <div>
+          <label class="erp-label">Learning Mode *</label>
+          <select id="courseMode" name="mode" class="erp-input" required>
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Catalog Fee (₹ — Optional)</label>
+          <input type="number" id="courseFee" name="fee" class="erp-input" min="0" value="0">
+        </div>
+      </div>
+
+      <div style="padding: 12px 14px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #155EEF;">Default Schedule &amp; Availability (Overridden per Batch when assigned)</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="erp-label">Schedule Days</label>
+            <select id="courseScheduleDays" name="schedule_days" class="erp-input">
+              <option value="Mon-Sat">Mon - Sat</option>
+              <option value="Mon-Fri">Mon - Fri</option>
+              <option value="Sat-Sun">Sat - Sun (Weekend)</option>
+              <option value="Daily">Daily</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Class Timing</label>
+            <input type="text" id="courseTiming" name="class_timing" class="erp-input" placeholder="10:00 AM - 12:00 PM">
+          </div>
+          <div>
+            <label class="erp-label">Room / Lab</label>
+            <input type="text" id="courseLocation" name="classroom_location" class="erp-input" placeholder="Lab 2 / Zoom">
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="erp-label">Assigned Mentor Account</label>
+            <select id="courseTrainerId" name="trainer_id" class="erp-input" onchange="syncCourseMentorName(this)">
+              <option value="">-- Select Staff Mentor --</option>
+              <% (staffUsers || []).forEach(su => { const suName = [su.first_name, su.last_name].filter(Boolean).join(' ').trim() || su.email; %>
+                <option value="<%= su.id %>" data-name="<%= suName %>"><%= suName %> (<%= su.role_name %>)</option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Trainer Display Name</label>
+            <input type="text" id="courseTrainerName" name="trainer_name" class="erp-input" placeholder="Optional">
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="erp-label">Class Available</label>
+            <select id="courseClassAvailable" name="class_available" class="erp-input">
+              <option value="1">Yes — Class ON</option>
+              <option value="0">No — Class OFF</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Trainer Available Today</label>
+            <select id="courseTrainerAvailable" name="trainer_available_today" class="erp-input">
+              <option value="1">Yes — Trainer ON</option>
+              <option value="0">No — Trainer OFF</option>
+            </select>
+          </div>
+        </div>
+        <input type="text" id="courseTrainerNote" name="trainer_status_note" class="erp-input" placeholder="Optional announcement or room note">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+        <div>
+          <label class="erp-label">Start Date</label>
           <input type="date" id="courseStartDate" name="start_date" class="erp-input">
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">End Date</label>
+          <label class="erp-label">End Date</label>
           <input type="date" id="courseEndDate" name="end_date" class="erp-input">
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Max Students</label>
+          <label class="erp-label">Max Students</label>
           <input type="number" id="courseMaxStudents" name="max_students" class="erp-input" min="1" value="50" required>
         </div>
       </div>
 
       <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Program Description *</label>
-        <textarea id="courseDescription" name="description" class="erp-input" rows="3" placeholder="Key skills learned, curriculum highlights, and prerequisites..." required></textarea>
+        <label class="erp-label">Program Description</label>
+        <textarea id="courseDescription" name="description" class="erp-input" rows="2"></textarea>
       </div>
 
       <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Publish Status</label>
+        <label class="erp-label">Publish Status</label>
         <select id="courseStatus" name="status" class="erp-input">
-          <option value="active">Active (Visible & Open for Enrollment)</option>
-          <option value="draft">Draft (Internal Only)</option>
-          <option value="completed">Completed (Archived)</option>
+          <option value="active">Active</option>
+          <option value="draft">Draft</option>
+          <option value="archived">Archived</option>
+          <option value="completed">Completed</option>
         </select>
       </div>
 
-      <!-- Modal Footer -->
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
-        <button type="button" onclick="closeCourseModal()" class="erp-btn erp-btn-ghost" style="color: #64748B; font-size: 13px;">Cancel</button>
-        <button type="submit" id="btnCourseSubmit" class="erp-btn erp-btn-primary" style="background: #000000; color: #FFFFFF; font-weight: 600; padding: 8px 18px; border-radius: 6px;">
-          Save Program
-        </button>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #E2E8F0;">
+        <button type="button" onclick="closeCourseModal()" class="erp-btn erp-btn-ghost" style="color: #64748B;">Cancel</button>
+        <button type="submit" id="btnCourseSubmit" class="erp-btn erp-btn-primary" style="font-weight: 600; padding: 8px 18px; border-radius: 6px;">Save Program</button>
       </div>
     </form>
   </div>
 </div>
 
 <script>
+  const ALL_COURSES = <%- JSON.stringify(safeCourses) %>;
+  const allCoursesMap = ALL_COURSES.reduce((acc, c) => Object.assign(acc, { [c.id]: c }), {});
+  const ALL_BATCHES = <%- JSON.stringify(safeBatches) %>;
+  let activeHierCourseId = 0;
+
+  function switchAdminCoursesTab(tab) {
+    ['courses', 'batches', 'students'].forEach(t => {
+      const panel = document.getElementById('adminCoursesPanel-' + t);
+      if (panel) panel.style.display = (t === tab) ? 'block' : 'none';
+      const btn = document.querySelector(`.admin-course-main-tab[data-main-tab="${t}"]`);
+      if (btn) {
+        btn.style.background = (t === tab) ? 'var(--erp-primary, #0066FF)' : '#FFFFFF';
+        btn.style.color = (t === tab) ? '#FFFFFF' : '#334155';
+        btn.style.borderColor = (t === tab) ? 'var(--erp-primary, #0066FF)' : '#CBD5E1';
+      }
+    });
+    try { sessionStorage.setItem('adminCoursesMainTab', tab); } catch (_) {}
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      const saved = sessionStorage.getItem('adminCoursesMainTab');
+      if (saved && ['courses', 'batches', 'students'].includes(saved)) {
+        switchAdminCoursesTab(saved);
+      }
+    } catch (_) {}
+    filterStudentRoster();
+  });
+
+  function syncCourseMentorName(sel) {
+    const opt = sel && sel.options ? sel.options[sel.selectedIndex] : null;
+    const nameInput = document.getElementById('courseTrainerName');
+    if (opt && opt.dataset && opt.dataset.name && nameInput) nameInput.value = opt.dataset.name;
+  }
+
   function openAddCourseModal() {
     document.getElementById('courseModalTitle').textContent = 'Add New Program';
     document.getElementById('courseFormId').value = '';
     document.getElementById('courseForm').reset();
+    document.getElementById('courseFee').value = '0';
+    if (document.getElementById('courseTrainerId')) document.getElementById('courseTrainerId').value = '';
     document.getElementById('courseModal').style.display = 'flex';
   }
 
-  const allCoursesMap = <%- JSON.stringify((courses || []).reduce((acc, c) => Object.assign(acc, { [c.id]: c }), {})) %>;
-
   function openEditCourseById(id) {
     const course = allCoursesMap[id];
-    if (course) openEditCourseModal(course);
-  }
-
-  function openEditCourseModal(course) {
+    if (!course) return;
     document.getElementById('courseModalTitle').textContent = 'Edit Program: ' + course.title;
     document.getElementById('courseFormId').value = course.id;
     document.getElementById('courseTitle').value = course.title || '';
@@ -477,52 +1037,43 @@
     document.getElementById('courseDuration').value = course.duration || '';
     document.getElementById('courseMode').value = course.mode || 'online';
     document.getElementById('courseFee').value = course.price || course.fee || 0;
+    document.getElementById('courseScheduleDays').value = course.schedule_days || 'Mon-Sat';
     document.getElementById('courseTiming').value = course.class_timing || '';
+    if (document.getElementById('courseTrainerId')) {
+      document.getElementById('courseTrainerId').value = course.trainer_id ? String(course.trainer_id) : '';
+    }
     document.getElementById('courseTrainerName').value = course.trainer_name || '';
     document.getElementById('courseLocation').value = course.classroom_location || '';
     document.getElementById('courseClassAvailable').value = (course.class_available === 0 || course.class_available === '0') ? '0' : '1';
     document.getElementById('courseTrainerAvailable').value = (course.trainer_available_today === 0 || course.trainer_available_today === '0') ? '0' : '1';
     document.getElementById('courseTrainerNote').value = course.trainer_status_note || '';
-    
-    if (course.start_date) {
-      document.getElementById('courseStartDate').value = new Date(course.start_date).toISOString().split('T')[0];
-    } else {
-      document.getElementById('courseStartDate').value = '';
-    }
-
-    if (course.end_date) {
-      document.getElementById('courseEndDate').value = new Date(course.end_date).toISOString().split('T')[0];
-    } else {
-      document.getElementById('courseEndDate').value = '';
-    }
-
+    document.getElementById('courseStartDate').value = course.start_date ? String(course.start_date).slice(0, 10) : '';
+    document.getElementById('courseEndDate').value = course.end_date ? String(course.end_date).slice(0, 10) : '';
     document.getElementById('courseMaxStudents').value = course.max_students || 50;
     document.getElementById('courseDescription').value = course.description || '';
     document.getElementById('courseStatus').value = course.status || (course.is_active == 1 ? 'active' : 'draft');
-    
     document.getElementById('courseModal').style.display = 'flex';
   }
 
-  function closeCourseModal() {
-    document.getElementById('courseModal').style.display = 'none';
-  }
+  function closeCourseModal() { document.getElementById('courseModal').style.display = 'none'; }
 
   async function handleCourseSubmit(e) {
     e.preventDefault();
     const courseId = document.getElementById('courseFormId').value;
     const btn = document.getElementById('btnCourseSubmit');
-    const origText = btn.innerHTML;
+    const orig = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = 'Saving...';
-
     const payload = {
       title: document.getElementById('courseTitle').value,
       type: document.getElementById('courseType').value,
-      batch_name: document.getElementById('courseBatch').value,
+      batch_name: document.getElementById('courseBatch').value.trim() || null,
       duration: document.getElementById('courseDuration').value,
       mode: document.getElementById('courseMode').value,
-      fee: document.getElementById('courseFee').value,
+      fee: document.getElementById('courseFee').value || 0,
+      schedule_days: document.getElementById('courseScheduleDays').value,
       class_timing: document.getElementById('courseTiming').value,
+      trainer_id: document.getElementById('courseTrainerId').value,
       trainer_name: document.getElementById('courseTrainerName').value,
       classroom_location: document.getElementById('courseLocation').value,
       class_available: document.getElementById('courseClassAvailable').value,
@@ -534,83 +1085,423 @@
       description: document.getElementById('courseDescription').value,
       status: document.getElementById('courseStatus').value
     };
-
     try {
-      const url = courseId ? `/admin/courses/${courseId}` : '/admin/courses';
-      const method = courseId ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch(courseId ? `/admin/courses/${courseId}` : '/admin/courses', {
+        method: courseId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
         body: JSON.stringify(payload)
       });
-
       const data = await res.json();
-      if (res.ok && data.success) {
-        alert(courseId ? 'Program updated successfully!' : 'Program created successfully!');
-        window.location.reload();
-      } else {
-        alert(data.error || 'Failed to save course.');
-        btn.disabled = false;
-        btn.innerHTML = origText;
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Network error.');
-      btn.disabled = false;
-      btn.innerHTML = origText;
-    }
+      if (res.ok && data.success) window.location.reload();
+      else { alert(data.error || data.message || 'Failed to save course.'); btn.disabled = false; btn.innerHTML = orig; }
+    } catch (_) { alert('Network error.'); btn.disabled = false; btn.innerHTML = orig; }
   }
 
   async function handleCourseStatusChange(courseId, status) {
-    try {
-      const res = await fetch(`/admin/courses/${courseId}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        // Success
-      } else {
-        alert('Failed to update status.');
-        window.location.reload();
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Network error.');
-      window.location.reload();
-    }
+    const res = await fetch(`/admin/courses/${courseId}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ status })
+    });
+    if (!res.ok) window.location.reload();
+  }
+
+  async function archiveCourse(courseId, title) {
+    if (!confirm(`Archive "${title}"? Existing students, batches, and certificates remain intact.`)) return;
+    const res = await fetch(`/admin/courses/${courseId}/archive`, { method: 'POST', headers: { 'X-Role': 'admin' } });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Archive failed.');
+    window.location.reload();
   }
 
   async function deleteCourse(courseId, title) {
-    if (!confirm(`Are you sure you want to delete the program "${title}"?`)) return;
+    if (!confirm(`Permanently delete "${title}"? (Blocked automatically if enrollments/batches/certificates exist.)`)) return;
+    const res = await fetch(`/admin/courses/${courseId}`, { method: 'DELETE', headers: { 'X-Role': 'admin' } });
+    const data = await res.json();
+    if (res.ok && data.success) window.location.reload();
+    else alert(data.message || data.error || 'Cannot delete course.');
+  }
 
-    try {
-      const res = await fetch(`/admin/courses/${courseId}`, {
-        method: 'DELETE'
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        alert('Program deleted successfully.');
-        window.location.reload();
-      } else {
-        alert(data.error || 'Failed to delete program.');
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Network error.');
+  async function handleTodayClassChange(courseId, val, selectEl) {
+    if (selectEl) selectEl.disabled = true;
+    const res = await fetch(`/admin/courses/${courseId}/today-class`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ class_available: val === '1' ? 1 : 0 })
+    });
+    if (res.ok) window.location.reload();
+    else if (selectEl) selectEl.disabled = false;
+  }
+
+  async function handleBatchTodayClassChange(batchId, val, selectEl) {
+    if (selectEl) selectEl.disabled = true;
+    const res = await fetch(`/admin/batches/${batchId}/today-class`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ class_available: val === '1' ? 1 : 0 })
+    });
+    if (res.ok) window.location.reload();
+    else if (selectEl) selectEl.disabled = false;
+  }
+
+  /* -------- Course Hierarchy Modal -------- */
+  function switchHierTab(tab) {
+    ['batches', 'tracks', 'curriculum'].forEach(t => {
+      const p = document.getElementById('hierPanel-' + t);
+      if (p) p.style.display = t === tab ? 'block' : 'none';
+      const b = document.querySelector(`.hier-tab-btn[data-hier-tab="${t}"]`);
+      if (b) { b.style.background = t === tab ? '#0066FF' : 'transparent'; b.style.color = t === tab ? '#FFFFFF' : '#475569'; }
+    });
+  }
+
+  async function openCourseHierarchyModal(courseId) {
+    activeHierCourseId = courseId;
+    switchHierTab('batches');
+    document.getElementById('courseHierarchyModal').style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.lock();
+    await loadCourseHierarchyData(courseId);
+  }
+  function closeCourseHierarchyModal() {
+    document.getElementById('courseHierarchyModal').style.display = 'none';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.unlock();
+  }
+
+  async function loadCourseHierarchyData(courseId) {
+    const res = await fetch('/admin/courses/' + courseId + '/hierarchy');
+    const json = await res.json();
+    if (!json.success) return alert(json.message || 'Could not load course hierarchy.');
+    const { course, tracks, batches } = json.data;
+    document.getElementById('hierCourseHeading').textContent = course.title;
+
+    document.getElementById('newBatchTrackId').innerHTML = '<option value="">-- Duration Track --</option>' +
+      (tracks || []).map(t => `<option value="${t.id}">${t.label} (${t.duration_days}d)</option>`).join('');
+
+    const bList = document.getElementById('hierBatchesList');
+    bList.innerHTML = (batches && batches.length > 0)
+      ? batches.map(b => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid #E2E8F0;border-radius:8px;margin-bottom:8px;font-size:12.5px;">
+            <div>
+              <strong>${b.name}</strong> <span style="font-family:monospace;color:#64748B;">(${b.batch_code})</span>
+              <div style="font-size:11.5px;color:#475569;margin-top:2px;">Mentor: ${b.trainer_name || 'Unassigned'} &bull; ${b.class_timing || 'TBA'} &bull; ${b.schedule_days || 'Mon-Sat'} &bull; ${b.student_count || 0}/${b.max_students || 50} students</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" onclick='closeCourseHierarchyModal();openBatchEditorModal(${JSON.stringify(b).replace(/'/g, "&#39;")})' style="padding:4px 9px;font-size:11px;font-weight:700;background:#F1F5F9;color:#0F172A;border:none;border-radius:6px;cursor:pointer;">Edit</button>
+              <button type="button" onclick="deleteBatchItem(${b.id})" style="padding:4px 9px;font-size:11px;font-weight:700;background:#FEE2E2;color:#B91C1C;border:none;border-radius:6px;cursor:pointer;">Delete</button>
+            </div>
+          </div>`).join('')
+      : '<div style="padding:14px;background:#F8FAFC;border-radius:8px;font-size:12.5px;color:#64748B;">No batches created yet.</div>';
+
+    const tList = document.getElementById('hierTracksList');
+    tList.innerHTML = (tracks && tracks.length > 0)
+      ? tracks.map(t => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid #E2E8F0;border-radius:8px;margin-bottom:6px;font-size:12.5px;">
+            <span><strong>${t.label}</strong> &bull; ${t.duration_days} days ${t.fee ? ('• ₹' + Number(t.fee).toLocaleString('en-IN')) : ''}</span>
+            <button type="button" onclick="deleteTrackItem(${t.id})" style="padding:3px 8px;font-size:11px;font-weight:700;background:#FEE2E2;color:#B91C1C;border:none;border-radius:5px;cursor:pointer;">Remove</button>
+          </div>`).join('')
+      : '<div style="padding:12px;background:#F8FAFC;border-radius:8px;font-size:12px;color:#64748B;">No duration tracks defined.</div>';
+
+    document.getElementById('currJsonInput').value = course.curriculum || '[]';
+    try { const tsArr = JSON.parse(course.tech_stack || '[]'); document.getElementById('currTechStackInput').value = Array.isArray(tsArr) ? tsArr.join(', ') : ''; } catch (_) { document.getElementById('currTechStackInput').value = ''; }
+    try { const outArr = JSON.parse(course.learning_outcomes || '[]'); document.getElementById('currOutcomesInput').value = Array.isArray(outArr) ? outArr.join(', ') : ''; } catch (_) { document.getElementById('currOutcomesInput').value = ''; }
+  }
+
+  async function submitCreateBatch(e) {
+    e.preventDefault();
+    const res = await fetch('/admin/courses/' + activeHierCourseId + '/batches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({
+        name: document.getElementById('newBatchName').value.trim(),
+        duration_track_id: document.getElementById('newBatchTrackId').value || null,
+        trainer_id: document.getElementById('newBatchTrainerId').value || null,
+        class_timing: document.getElementById('newBatchTiming').value.trim() || null,
+        schedule_days: document.getElementById('newBatchSchedule').value,
+        mode: document.getElementById('newBatchMode').value,
+        classroom_location: document.getElementById('newBatchLocation').value.trim() || null,
+        start_date: document.getElementById('newBatchStart').value || null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Error creating batch.');
+    document.getElementById('createBatchForm').reset();
+    window.location.reload();
+  }
+
+  async function deleteBatchItem(batchId, reloadPage = false) {
+    if (!confirm('Remove this batch? (Blocked if active students are assigned.)')) return;
+    const res = await fetch('/admin/batches/' + batchId, { method: 'DELETE', headers: { 'X-Role': 'admin' } });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Cannot delete batch.');
+    if (reloadPage) window.location.reload();
+    else await loadCourseHierarchyData(activeHierCourseId);
+  }
+
+  async function submitCreateTrack(e) {
+    e.preventDefault();
+    const res = await fetch('/admin/courses/' + activeHierCourseId + '/tracks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({
+        label: document.getElementById('newTrackLabel').value.trim(),
+        duration_days: parseInt(document.getElementById('newTrackDays').value, 10),
+        fee: document.getElementById('newTrackFee').value || 0
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Error adding track.');
+    document.getElementById('createTrackForm').reset();
+    await loadCourseHierarchyData(activeHierCourseId);
+  }
+
+  async function deleteTrackItem(trackId) {
+    const res = await fetch('/admin/courses/tracks/' + trackId, { method: 'DELETE', headers: { 'X-Role': 'admin' } });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Error deleting track.');
+    await loadCourseHierarchyData(activeHierCourseId);
+  }
+
+  async function submitCourseCurriculum(e) {
+    e.preventDefault();
+    const res = await fetch('/admin/courses/' + activeHierCourseId + '/curriculum', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({
+        curriculum: document.getElementById('currJsonInput').value.trim(),
+        tech_stack: document.getElementById('currTechStackInput').value.split(',').map(s => s.trim()).filter(Boolean),
+        learning_outcomes: document.getElementById('currOutcomesInput').value.split(',').map(s => s.trim()).filter(Boolean)
+      })
+    });
+    if (!res.ok) return alert('Failed to update curriculum.');
+    alert('Curriculum & outcomes saved!');
+  }
+
+  /* -------- Batch Create / Edit Modal -------- */
+  function openBatchEditorModal(batch) {
+    document.getElementById('editBatchId').value = batch ? batch.id : '';
+    document.getElementById('batchEditorTitle').textContent = batch ? ('Edit Batch: ' + batch.name) : 'Create Batch';
+    document.getElementById('editBatchCourseId').disabled = Boolean(batch);
+    if (batch) {
+      document.getElementById('editBatchCourseId').value = batch.course_id;
+      document.getElementById('editBatchName').value = batch.name || '';
+      document.getElementById('editBatchTrainerId').value = batch.trainer_id ? String(batch.trainer_id) : '';
+      document.getElementById('editBatchMode').value = batch.mode || 'online';
+      document.getElementById('editBatchSchedule').value = batch.schedule_days || 'Mon-Sat';
+      document.getElementById('editBatchTiming').value = batch.class_timing || '';
+      document.getElementById('editBatchStart').value = batch.start_date ? String(batch.start_date).slice(0, 10) : '';
+      document.getElementById('editBatchEnd').value = batch.end_date ? String(batch.end_date).slice(0, 10) : '';
+      document.getElementById('editBatchMax').value = batch.max_students || 50;
+      document.getElementById('editBatchLocation').value = batch.classroom_location || '';
+    } else {
+      document.getElementById('batchEditorForm').reset();
+      document.getElementById('editBatchMax').value = 50;
+    }
+    document.getElementById('batchEditorModal').style.display = 'flex';
+  }
+  function closeBatchEditorModal() { document.getElementById('batchEditorModal').style.display = 'none'; }
+
+  async function submitBatchEditor(e) {
+    e.preventDefault();
+    const bId = document.getElementById('editBatchId').value;
+    const cId = document.getElementById('editBatchCourseId').value;
+    const payload = {
+      name: document.getElementById('editBatchName').value.trim(),
+      trainer_id: document.getElementById('editBatchTrainerId').value || null,
+      mode: document.getElementById('editBatchMode').value,
+      schedule_days: document.getElementById('editBatchSchedule').value,
+      class_timing: document.getElementById('editBatchTiming').value.trim() || null,
+      start_date: document.getElementById('editBatchStart').value || null,
+      end_date: document.getElementById('editBatchEnd').value || null,
+      max_students: parseInt(document.getElementById('editBatchMax').value, 10) || 50,
+      classroom_location: document.getElementById('editBatchLocation').value.trim() || null
+    };
+    const res = await fetch(bId ? ('/admin/batches/' + bId) : ('/admin/courses/' + cId + '/batches'), {
+      method: bId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Could not save batch.');
+    window.location.reload();
+  }
+
+  /* -------- Student Single & Bulk Assignment -------- */
+  function openAssignBatchModal(reg) {
+    document.getElementById('assignRegId').value = reg.id;
+    document.getElementById('assignModalTitle').textContent = 'Assign Batch — ' + (reg.first_name || '') + ' (' + reg.course_title + ')';
+    const sel = document.getElementById('assignBatchId');
+    const courseBatches = ALL_BATCHES.filter(b => Number(b.course_id) === Number(reg.course_id));
+    sel.innerHTML = '<option value="">-- Direct Timing / Mentor Assignment --</option>' +
+      courseBatches.map(b => `<option value="${b.id}" ${Number(reg.batch_id) === Number(b.id) ? 'selected' : ''}>${b.name} (${b.class_timing || 'TBA'} • ${b.trainer_name || 'Mentor TBA'})</option>`).join('');
+    document.getElementById('assignMode').value = reg.mode || 'online';
+    document.getElementById('assignSchedule').value = reg.confirmed_schedule_days || '';
+    document.getElementById('assignTiming').value = reg.class_timing || '';
+    document.getElementById('assignLocation').value = reg.classroom_location || '';
+    document.getElementById('assignBatchModal').style.display = 'flex';
+  }
+  function closeAssignBatchModal() { document.getElementById('assignBatchModal').style.display = 'none'; }
+
+  async function submitAssignBatch(e) {
+    e.preventDefault();
+    const regId = document.getElementById('assignRegId').value;
+    const res = await fetch('/admin/registrations/' + regId + '/assign-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({
+        batch_id: document.getElementById('assignBatchId').value || null,
+        trainer_id: document.getElementById('assignTrainerId').value || null,
+        mode: document.getElementById('assignMode').value,
+        schedule_days: document.getElementById('assignSchedule').value || undefined,
+        class_timing: document.getElementById('assignTiming').value.trim() || undefined,
+        classroom_location: document.getElementById('assignLocation').value.trim() || undefined
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Failed to assign batch.');
+    alert(data.message || 'Assigned!');
+    window.location.reload();
+  }
+
+  function filterStudentRoster() {
+    const mode = document.getElementById('stuTabFilter') ? document.getElementById('stuTabFilter').value : 'all';
+    document.querySelectorAll('.stu-roster-row').forEach(tr => {
+      const state = tr.getAttribute('data-assign-state');
+      tr.style.display = (mode === 'all' || state === mode) ? '' : 'none';
+    });
+  }
+
+  function getSelectedRegIds() {
+    return Array.from(document.querySelectorAll('.reg-bulk-cb:checked')).map(cb => parseInt(cb.value, 10)).filter(n => n > 0);
+  }
+
+  function updateBulkSelectionUi() {
+    const selected = getSelectedRegIds();
+    const cntEl = document.getElementById('selectedRegCount');
+    const btn = document.getElementById('btnBulkAssignOpen');
+    if (cntEl) cntEl.textContent = selected.length;
+    if (btn) {
+      btn.disabled = selected.length === 0;
+      btn.style.opacity = selected.length === 0 ? '0.55' : '1';
     }
   }
 
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeCourseModal();
-  });
-
-  const modalEl = document.getElementById('courseModal');
-  if (modalEl) {
-    modalEl.addEventListener('click', (e) => {
-      if (e.target.id === 'courseModal') closeCourseModal();
+  function toggleAllStudentCheckboxes(masterCb) {
+    document.querySelectorAll('.stu-roster-row').forEach(tr => {
+      if (tr.style.display === 'none') return;
+      const cb = tr.querySelector('.reg-bulk-cb');
+      if (cb) cb.checked = masterCb.checked;
     });
+    updateBulkSelectionUi();
+  }
+
+  function toggleBulkNewBatchFields() {
+    const val = document.getElementById('bulkTargetBatchId').value;
+    document.getElementById('bulkNewBatchBox').style.display = val ? 'none' : 'flex';
+  }
+
+  function openBulkAssignModal() {
+    const ids = getSelectedRegIds();
+    if (!ids.length) return;
+    document.getElementById('bulkSelectedSummary').textContent = `${ids.length} student enrollment(s) selected for batch confirmation.`;
+    toggleBulkNewBatchFields();
+    document.getElementById('bulkAssignModal').style.display = 'flex';
+  }
+  function closeBulkAssignModal() { document.getElementById('bulkAssignModal').style.display = 'none'; }
+
+  async function submitBulkAssign(e) {
+    e.preventDefault();
+    const ids = getSelectedRegIds();
+    if (!ids.length) return;
+    const batchId = document.getElementById('bulkTargetBatchId').value;
+    const payload = { registration_ids: ids };
+    const feeRaw = document.getElementById('bulkDefaultFee').value;
+    if (feeRaw !== '' && !isNaN(Number(feeRaw))) payload.default_fee = Number(feeRaw);
+    if (batchId) {
+      payload.batch_id = parseInt(batchId, 10);
+    } else {
+      const bName = document.getElementById('bulkNewBatchName').value.trim();
+      if (!bName) return alert('Select an existing batch or enter a Batch Name.');
+      payload.create_batch = {
+        name: bName,
+        trainer_id: document.getElementById('bulkNewBatchTrainer').value || null,
+        class_timing: document.getElementById('bulkNewBatchTiming').value.trim() || null,
+        schedule_days: document.getElementById('bulkNewBatchSchedule').value,
+        start_date: document.getElementById('bulkNewBatchStart').value || null
+      };
+    }
+    const res = await fetch('/admin/batches/assign-bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Bulk assign failed.');
+    alert(data.message || 'Assigned!');
+    window.location.reload();
+  }
+
+  /* -------- Schedule Override / Holiday Modal -------- */
+  function refreshOverrideTargets(preselectedId = null) {
+    const scopeType = document.getElementById('ovScopeType').value;
+    const sel = document.getElementById('ovScopeId');
+    if (scopeType === 'batch') {
+      sel.innerHTML = ALL_BATCHES.map(b => `<option value="${b.id}">${b.name} (${b.course_title})</option>`).join('') || '<option value="">No batches created yet</option>';
+    } else {
+      sel.innerHTML = ALL_COURSES.map(c => `<option value="${c.id}">${c.title} (${String(c.category || 'training').toUpperCase()})</option>`).join('') || '<option value="">No courses available</option>';
+    }
+    if (preselectedId) sel.value = String(preselectedId);
+  }
+
+  function toggleOvTimingField() {
+    const t = document.getElementById('ovType').value;
+    document.getElementById('ovTimingGroup').style.display = (t === 'time_change' || t === 'rescheduled') ? 'grid' : 'none';
+  }
+
+  function openOverrideModal(scopeType = 'batch', scopeId = null) {
+    document.getElementById('ovScopeType').value = scopeType;
+    refreshOverrideTargets(scopeId);
+    toggleOvTimingField();
+    document.getElementById('overrideModal').style.display = 'flex';
+  }
+  function closeOverrideModal() { document.getElementById('overrideModal').style.display = 'none'; }
+
+  async function submitScheduleOverride(e) {
+    e.preventDefault();
+    const res = await fetch('/admin/schedule-overrides', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({
+        scope_type: document.getElementById('ovScopeType').value,
+        scope_id: parseInt(document.getElementById('ovScopeId').value, 10),
+        override_date: document.getElementById('ovDate').value,
+        override_type: document.getElementById('ovType').value,
+        class_timing: document.getElementById('ovTiming').value.trim() || null,
+        classroom_location: document.getElementById('ovLocation').value.trim() || null,
+        note: document.getElementById('ovNote').value.trim() || null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.message || 'Failed to save override.');
+    alert(data.message || 'Saved!');
+    window.location.reload();
+  }
+
+  async function deleteScheduleOverride(id) {
+    if (!confirm('Remove this one-day override?')) return;
+    const res = await fetch('/admin/schedule-overrides/' + id, { method: 'DELETE', headers: { 'X-Role': 'admin' } });
+    if (res.ok) window.location.reload();
+  }
+
+  async function reviewProjectSub(submissionId, status) {
+    const marks = status === 'approved' ? prompt('Enter marks (0-100):', '95') : null;
+    if (status === 'approved' && marks === null) return;
+    const feedback = prompt('Feedback note:', status === 'approved' ? 'Approved!' : 'Needs refinement.');
+    if (feedback === null) return;
+    const res = await fetch('/api/admin/projects/' + submissionId + '/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ status, marks: marks ? parseInt(marks, 10) : 0, feedback })
+    });
+    if (res.ok) window.location.reload();
+    else alert('Review failed.');
   }
 </script>

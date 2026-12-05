@@ -21,53 +21,53 @@
 
 <!-- Summary Metric Cards -->
 <%
-  const totalStudents = students ? students.length : 0;
-  const activeStudents = students ? students.filter(s => (s.status || 'active').toLowerCase() === 'active').length : 0;
-  const withCourse = students ? students.filter(s => s.course_title).length : 0;
-  const collegesCount = students ? new Set(students.map(s => (s.college || '').trim()).filter(Boolean)).size : 0;
+  const totalStudents = typeof totalReferredCount !== 'undefined' ? totalReferredCount : (students ? students.length : 0);
+  const enrolledStudentsCount = typeof enrolledCount !== 'undefined' ? enrolledCount : (students ? students.filter(s => s.is_enrolled || (s.program_count && s.program_count > 0)).length : 0);
+  const notEnrolledStudentsCount = typeof notEnrolledCount !== 'undefined' ? notEnrolledCount : Math.max(0, totalStudents - enrolledStudentsCount);
+  const collegesTotal = typeof collegesCount !== 'undefined' ? collegesCount : (students ? new Set(students.map(s => (s.college || '').trim()).filter(Boolean)).size : 0);
 %>
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="users"></i>
       </div>
-      <div class="erp-card-title" style="color: #64748B;">Total Students</div>
+      <div class="erp-card-title" style="color: #64748B;">Total Referred Students</div>
     </div>
     <div class="erp-card-value" style="color: #000000;"><%= totalStudents %></div>
-    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;">Enrolled cohort</div>
+    <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;">Unique permanent Student IDs</div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="user-check"></i>
       </div>
-      <div class="erp-card-title" style="color: #64748B;">Active Students</div>
+      <div class="erp-card-title" style="color: #64748B;">Enrolled Students</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= activeStudents %></div>
-    <div class="erp-p" style="margin-top: 6px; color: #16A34A; font-weight: 600; font-size: 12px;">In good standing</div>
+    <div class="erp-card-value" style="color: #000000;"><%= enrolledStudentsCount %></div>
+    <div class="erp-p" style="margin-top: 6px; color: #16A34A; font-weight: 600; font-size: 12px;">Active course or internship</div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
-        <i data-lucide="graduation-cap"></i>
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+        <i data-lucide="clock"></i>
       </div>
-      <div class="erp-card-title" style="color: #64748B;">Assigned Programs</div>
+      <div class="erp-card-title" style="color: #64748B;">Not Enrolled Students</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= withCourse %></div>
-    <div class="erp-p" style="margin-top: 6px; color: #2563EB; font-weight: 600; font-size: 12px;">Course batches</div>
+    <div class="erp-card-value" style="color: #000000;"><%= notEnrolledStudentsCount %></div>
+    <div class="erp-p" style="margin-top: 6px; color: #D97706; font-weight: 600; font-size: 12px;">Account registered only</div>
   </div>
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="building-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Colleges Represented</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= collegesCount %></div>
+    <div class="erp-card-value" style="color: #000000;"><%= collegesTotal %></div>
     <div class="erp-p" style="margin-top: 6px; color: #000000; font-weight: 600; font-size: 12px;">Partner institutions</div>
   </div>
 </div>
@@ -78,32 +78,22 @@
     <!-- Search Input -->
     <div class="catalogue-search-wrap">
       <i data-lucide="search"></i>
-      <input type="text" class="catalogue-search-input" placeholder="Search by name, ID, email, college, course...">
+      <input type="text" class="catalogue-search-input" placeholder="Search by name, ID, email, college, program...">
     </div>
 
-    <!-- Status Filter -->
-    <select class="catalogue-select" data-filter="status" title="Filter by Status">
+    <!-- Enrollment Status Filter -->
+    <select class="catalogue-select" data-filter="status" title="Filter by Enrollment Status">
       <option value="all">All Statuses</option>
-      <option value="active">Active</option>
-      <option value="inactive">Inactive</option>
-      <option value="pending">Pending</option>
+      <option value="enrolled">Enrolled</option>
+      <option value="not_enrolled">Not Enrolled</option>
     </select>
 
     <!-- Sort Dropdown -->
     <select class="catalogue-select" data-filter="sort" title="Sort records">
+      <option value="newest">Newest First</option>
       <option value="name">Student Name (A - Z)</option>
       <option value="name_desc">Student Name (Z - A)</option>
-      <option value="newest">Newest First</option>
     </select>
-
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
-
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= students ? students.length : 0 %> students</span>
   </div>
 </div>
 
@@ -115,53 +105,83 @@
           <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700;">
             <th style="padding: 12px 16px;">Student ID</th>
             <th style="padding: 12px 16px;">Student Name</th>
-            <th style="padding: 12px 16px;">College & Department</th>
-            <th style="padding: 12px 16px;">Assigned Program</th>
+            <th style="padding: 12px 16px;">College &amp; Department</th>
+            <th style="padding: 12px 16px;">Enrolled Programs</th>
             <th style="padding: 12px 16px;">Referral Code</th>
+            <th style="padding: 12px 16px;">Registered On</th>
             <th style="padding: 12px 16px;">Contact</th>
-            <th style="padding: 12px 16px;">Status</th>
+            <th style="padding: 12px 16px;">Enrollment Status</th>
+            <th style="padding: 12px 16px; text-align: right;">Actions</th>
           </tr>
         </thead>
         <tbody>
           <% if (students && students.length > 0) { %>
             <% students.forEach(s => { 
               const fullName = (s.first_name + ' ' + (s.last_name || '')).trim();
-              const sStatus = (s.status || 'active').toLowerCase();
+              const activePrograms = Array.isArray(s.active_programs) ? s.active_programs : [];
+              const isEnrolled = activePrograms.length > 0 || !!s.is_enrolled;
+              const enrollStatusKey = isEnrolled ? 'enrolled' : 'not_enrolled';
+              const refCodeDisp = s.effective_referral_code || s.referral_code || '';
+              const programSearchText = activePrograms.map(p => `${p.course_title || ''} ${p.registration_id || ''} ${p.program_type || ''}`).join(' ');
+              const regDateDisp = s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
             %>
-              <tr data-search="<%= (fullName + ' ' + (s.student_id || '') + ' ' + (s.email || '') + ' ' + (s.college || '') + ' ' + (s.department || '') + ' ' + (s.course_title || '')).toLowerCase() %>"
-                  data-status="<%= sStatus %>"
+              <tr data-search="<%= (fullName + ' ' + (s.student_id || '') + ' ' + (s.email || '') + ' ' + (s.phone || '') + ' ' + (s.college || '') + ' ' + (s.department || '') + ' ' + refCodeDisp + ' ' + programSearchText).toLowerCase() %>"
+                  data-status="<%= enrollStatusKey %>"
                   data-name="<%= fullName.toLowerCase() %>"
                   data-newest="<%= s.id %>">
-                <td style="padding: 12px 16px; font-weight: 600; color: #64748B;"><%= s.student_id %></td>
+                <td style="padding: 12px 16px; font-weight: 600; font-family: monospace; font-size: 12px; color: #334155;"><%= s.student_id %></td>
                 <td style="padding: 12px 16px; font-weight: 650; color: #000;"><%= fullName %></td>
                 <td style="padding: 12px 16px; color: #334155;">
-                  <div><%= s.college || 'Anna University' %></div>
-                  <div style="font-size: 11px; color: #64748B;"><%= s.department || 'CSE' %></div>
+                  <div><%= s.college || '—' %></div>
+                  <div style="font-size: 11px; color: #64748B;"><%= s.department || '—' %></div>
                 </td>
                 <td style="padding: 12px 16px; color: #334155;">
-                  <%= s.course_title || 'Registered Account' %>
+                  <% if (activePrograms.length === 0) { %>
+                    <span style="color: #64748B; font-size: 12px;">Not Enrolled Yet</span>
+                  <% } else if (activePrograms.length === 1) { %>
+                    <div style="font-weight: 600; color: #0F172A; font-size: 12.5px;"><%= activePrograms[0].course_title %></div>
+                    <div style="font-size: 11px; color: #64748B; text-transform: capitalize;"><%= activePrograms[0].program_type || 'training' %></div>
+                  <% } else { %>
+                    <div style="font-weight: 600; color: #0F172A; font-size: 12.5px;">
+                      <%= activePrograms[0].course_title %>
+                      <span style="display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">+<%= activePrograms.length - 1 %> more</span>
+                    </div>
+                    <div style="font-size: 11px; color: #64748B;"><%= activePrograms.length %> programs enrolled</div>
+                  <% } %>
                 </td>
                 <td style="padding: 12px 16px;">
-                  <% if (s.referral_code) { %>
-                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; padding: 2px 7px; border-radius: 5px;"><%= s.referral_code %></span>
+                  <% if (refCodeDisp) { %>
+                    <span style="font-family: monospace; font-size: 11px; font-weight: 700; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; padding: 2px 7px; border-radius: 5px;"><%= refCodeDisp %></span>
                   <% } else { %>
                     <span style="color: #94A3B8; font-size: 12px;">Matched</span>
                   <% } %>
                 </td>
+                <td style="padding: 12px 16px; color: #475569; font-size: 12px; white-space: nowrap;"><%= regDateDisp %></td>
                 <td style="padding: 12px 16px; color: #475569; font-size: 12px;">
                   <div><%= s.email %></div>
                   <div><%= s.phone %></div>
                 </td>
                 <td style="padding: 12px 16px;">
-                  <span style="font-size: 11px; font-weight: 700; padding: 2px 7px; background: #000; color: #fff; border-radius: 4px; text-transform: uppercase;">
-                    <%= s.status || 'Active' %>
-                  </span>
+                  <% if (isEnrolled) { %>
+                    <span style="font-size: 11px; font-weight: 700; padding: 3px 8px; background: #DCFCE7; color: #15803D; border-radius: 99px;">Enrolled</span>
+                  <% } else { %>
+                    <span style="font-size: 11px; font-weight: 700; padding: 3px 8px; background: #FEF3C7; color: #B45309; border-radius: 99px;">Not Enrolled</span>
+                  <% } %>
+                </td>
+                <td style="padding: 12px 16px; text-align: right;">
+                  <button type="button"
+                    onclick="openViewStudentModal(<%= s.id %>)"
+                    class="erp-btn erp-btn-secondary"
+                    style="padding: 4px 10px; font-size: 12px; font-weight: 600; color: #000; border: 1px solid #CBD5E1; cursor: pointer;">
+                    <i data-lucide="eye" style="width: 13px; height: 13px; display: inline-block; vertical-align: middle;"></i>
+                    View
+                  </button>
                 </td>
               </tr>
             <% }) %>
           <% } else { %>
             <tr>
-              <td colspan="6" style="padding: 32px; text-align: center; color: #64748B;">No students registered.</td>
+              <td colspan="9" style="padding: 32px; text-align: center; color: #64748B;">No referred students found.</td>
             </tr>
           <% } %>
         </tbody>
@@ -169,3 +189,120 @@
     </div>
   </div>
 </div>
+
+<!-- Read-Only View Student Modal -->
+<div id="studentViewModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+  <div style="background: #FFFFFF; border-radius: 12px; max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 16px;">
+      <div>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 700; color: #000;" id="svModalTitle">Student Details</h3>
+        <div style="font-size: 12px; color: #64748B; margin-top: 2px;" id="svModalSubtitle"></div>
+      </div>
+      <button type="button" onclick="closeViewStudentModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer; color: #64748B;">&times;</button>
+    </div>
+
+    <div id="svModalBody" style="font-size: 13px; color: #334155;">
+      <div style="padding: 24px; text-align: center; color: #64748B;">Loading student details...</div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px; margin-top: 18px;">
+      <span style="font-size: 11px; font-weight: 700; color: #92400E; background: #FEF3C7; padding: 5px 10px; border-radius: 6px;">Show Only Access</span>
+      <button type="button" onclick="closeViewStudentModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function closeViewStudentModal() {
+    document.getElementById('studentViewModal').style.display = 'none';
+  }
+
+  async function openViewStudentModal(studentDbId) {
+    const modal = document.getElementById('studentViewModal');
+    const titleEl = document.getElementById('svModalTitle');
+    const subEl = document.getElementById('svModalSubtitle');
+    const bodyEl = document.getElementById('svModalBody');
+    titleEl.textContent = 'Student Details';
+    subEl.textContent = '';
+    bodyEl.innerHTML = '<div style="padding: 24px; text-align: center; color: #64748B;">Loading student details...</div>';
+    modal.style.display = 'flex';
+
+    try {
+      const res = await fetch(`/api/employee/students/${encodeURIComponent(studentDbId)}`, {
+        credentials: 'same-origin',
+        headers: { 'X-Role': 'employee' }
+      });
+      const json = await res.json();
+      if (!res.ok || !json || !json.success || !json.data || !json.data.student) {
+        bodyEl.innerHTML = `<div style="padding: 20px; color: #B91C1C; background: #FEE2E2; border-radius: 8px;">${escHtml((json && json.message) || 'Failed to load student details.')}</div>`;
+        return;
+      }
+
+      const st = json.data.student;
+      const fullName = `${st.first_name || ''} ${st.last_name || ''}`.trim();
+      const programs = Array.isArray(st.programs) ? st.programs : [];
+      const isEnrolled = !!st.is_enrolled;
+      const regDate = st.created_at ? new Date(st.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+      titleEl.textContent = fullName || 'Student Details';
+      subEl.textContent = `Student ID: ${st.student_id || '—'} • Registered: ${regDate}`;
+
+      const programsHtml = programs.length === 0
+        ? '<div style="padding: 14px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; color: #64748B; text-align: center;">This referred student has created an account but has not enrolled in any program yet.</div>'
+        : `<div style="display: flex; flex-direction: column; gap: 10px;">
+            ${programs.map(p => {
+              const pDate = p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+              const isInt = String(p.program_type || '').toLowerCase() === 'internship';
+              const pStat = String(p.status || 'confirmed').toLowerCase();
+              const statStyle = pStat === 'cancelled'
+                ? 'background:#FEE2E2;color:#B91C1C;'
+                : (pStat === 'completed' ? 'background:#000;color:#fff;' : 'background:#DCFCE7;color:#15803D;');
+              return `
+                <div style="border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; background: #F8FAFC; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                  <div>
+                    <div style="font-weight: 700; color: #0F172A; font-size: 13px;">${escHtml(p.course_title)}</div>
+                    <div style="font-size: 11.5px; color: #64748B; margin-top: 3px;">
+                      <span style="font-family: monospace; font-weight: 700;">${escHtml(p.registration_id)}</span>
+                      &bull; ${escHtml(p.batch_name || 'Default Batch')}
+                      &bull; ${escHtml(String(p.mode || 'online').toUpperCase())}
+                      &bull; Enrolled: ${escHtml(pDate)}
+                    </div>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: ${isInt ? '#EFF6FF' : '#F1F5F9'}; color: ${isInt ? '#1D4ED8' : '#334155'}; text-transform: uppercase;">
+                      ${isInt ? 'Internship' : 'Training'}
+                    </span>
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; ${statStyle}">
+                      ${escHtml(p.status || 'confirmed')}
+                    </span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>`;
+
+      bodyEl.innerHTML = `
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 16px;">
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Student ID</div><div style="font-family: monospace; font-weight: 700; color: #0F172A; margin-top: 2px;">${escHtml(st.student_id)}</div></div>
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Enrollment Status</div><div style="font-weight: 700; color: ${isEnrolled ? '#15803D' : '#B45309'}; margin-top: 2px;">${isEnrolled ? `Enrolled (${programs.filter(x => String(x.status || '').toLowerCase() !== 'cancelled').length})` : 'Not Enrolled Yet'}</div></div>
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Email</div><div style="color: #0F172A; margin-top: 2px;">${escHtml(st.email)}</div></div>
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Phone</div><div style="color: #0F172A; margin-top: 2px;">${escHtml(st.phone || '—')}</div></div>
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">College &amp; Department</div><div style="color: #0F172A; margin-top: 2px;">${escHtml(st.college || '—')} ${st.department ? `(${escHtml(st.department)})` : ''}</div></div>
+          <div><div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Referral Code</div><div style="font-family: monospace; font-weight: 700; color: #1E40AF; margin-top: 2px;">${escHtml(st.effective_referral_code || st.referral_code || '—')}</div></div>
+        </div>
+        <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #0F172A; margin-bottom: 10px; letter-spacing: 0.04em;">Enrolled Programs (${programs.length})</div>
+        ${programsHtml}
+      `;
+    } catch (err) {
+      bodyEl.innerHTML = '<div style="padding: 20px; color: #B91C1C; background: #FEE2E2; border-radius: 8px;">Network error loading student details.</div>';
+    }
+  }
+</script>

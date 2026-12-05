@@ -25,7 +25,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="book-open"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Fee Owed</div>
@@ -43,7 +43,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Paid & Verified</div>
@@ -56,7 +56,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="clock"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Outstanding Balance</div>
@@ -69,7 +69,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="receipt"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Payment Records</div>
@@ -79,277 +79,104 @@
   </div>
 </div>
 
-<!-- Main 2-Column Balanced Layout -->
-<div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; align-items: flex-start;" class="payments-grid-wrapper">
-  
-  <!-- Left: Transaction & Verification History with Catalogue System -->
-  <div>
-    <!-- Interactive Catalogue Filter Toolbar (Apple + Google Material 3) -->
-    <div class="catalogue-toolbar" data-catalogue="st_payments" style="margin-bottom: 16px;">
-      <div class="catalogue-filters-group">
-        <!-- Search Input -->
-        <div class="catalogue-search-wrap">
-          <i data-lucide="search"></i>
-          <input type="text" class="catalogue-search-input" placeholder="Search payment ID, course, method...">
-        </div>
-
-        <!-- Status Filter -->
-        <select class="catalogue-select" data-filter="status" title="Filter by Status">
-          <option value="all">All Statuses</option>
-          <option value="verified">Verified</option>
-          <option value="pending">Pending</option>
-          <option value="rejected">Rejected</option>
-        </select>
-
-        <!-- Sort Dropdown -->
-        <select class="catalogue-select" data-filter="sort" title="Sort records">
-          <option value="newest">Newest First</option>
-          <option value="amount_desc">Highest Amount</option>
-          <option value="amount_asc">Lowest Amount</option>
-        </select>
-
-        <!-- Reset Button -->
-        <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-          <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-          <span>Reset</span>
-        </button>
-
-        <!-- Result Counter -->
-        <span class="catalogue-count-badge">Showing <%= payments ? payments.length : 0 %> payments</span>
-      </div>
-
-      <!-- Segmented View Switcher: List vs Kanban/Grid -->
-      <div class="catalogue-view-switcher">
-        <button type="button" class="view-btn active" data-view="list" title="Table List View">
-          <i data-lucide="list"></i>
-          <span>List</span>
-        </button>
-        <button type="button" class="view-btn" data-view="kanban" title="Kanban Card Grid View">
-          <i data-lucide="layout-grid"></i>
-          <span>Kanban</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 1. LIST VIEW (Data Table) -->
-    <div class="catalogue-list-view" data-catalogue="st_payments">
-      <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; overflow-x: auto; padding: 0;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
-          <thead>
-            <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700;">
-              <th style="padding: 12px 16px;">Date & Reference</th>
-              <th style="padding: 12px 16px;">Course</th>
-              <th style="padding: 12px 16px;">Method</th>
-              <th style="padding: 12px 16px;">Amount</th>
-              <th style="padding: 12px 16px;">Verified By</th>
-              <th style="padding: 12px 16px; text-align: center;">Receipt</th>
-              <th style="padding: 12px 16px; text-align: right;">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% if (payments && payments.length > 0) { %>
-              <% payments.forEach(payment => { 
-                const rawStatus = (payment.status || 'pending').toLowerCase();
-                const normStatus = (rawStatus === 'completed' || rawStatus === 'confirmed' || rawStatus === 'verified') ? 'verified' : (rawStatus === 'failed' || rawStatus === 'rejected') ? 'rejected' : 'pending';
-                const amt = Number(payment.total_amount || payment.amount || 0);
-              %>
-                <tr style="border-bottom: 1px solid #E2E8F0;"
-                    data-search="<%= ((payment.transaction_id || payment.payment_id || '') + ' ' + (payment.course_title || '') + ' ' + (payment.payment_method || '')).toLowerCase() %>"
-                    data-status="<%= normStatus %>"
-                    data-amount="<%= amt %>"
-                    data-newest="<%= payment.id %>">
-                  <td style="padding: 12px 16px;">
-                    <div style="font-weight: 600; font-size: 13px; color: #000000;">
-                      <%= new Date(payment.paid_at || payment.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %>
-                    </div>
-                    <div style="font-family: monospace; font-size: 11px; color: #64748B;"><%= payment.transaction_id || payment.payment_id %></div>
-                  </td>
-                  <td style="padding: 12px 16px;">
-                    <div style="font-weight: 600; font-size: 13px; color: #000000;"><%= payment.course_title %></div>
-                  </td>
-                  <td style="padding: 12px 16px;">
-                    <span style="text-transform: uppercase; font-size: 11px; font-weight: 600; background: #F1F5F9; color: #000000; padding: 2px 7px; border-radius: 4px; border: 1px solid #E2E8F0;">
-                      <%= payment.payment_method || 'UPI' %>
-                    </span>
-                  </td>
-                  <td style="padding: 12px 16px; font-weight: 700; font-size: 13px; color: #000000;">
-                    ₹<%= amt.toLocaleString('en-IN') %>
-                  </td>
-                  <td style="padding: 12px 16px;">
-                    <% if (payment.verified_by_name) { %>
-                      <span style="font-size: 12px; font-weight: 600; color: #16A34A; display: inline-flex; align-items: center; gap: 4px;">
-                        <i data-lucide="shield-check" style="width: 13px; height: 13px;"></i> <%= payment.verified_by_name %>
-                      </span>
-                      <div style="font-size: 10px; color: #64748B;"><%= payment.verified_at ? new Date(payment.verified_at).toLocaleDateString('en-IN') : '' %></div>
-                    <% } else { %>
-                      <span style="color: #94A3B8; font-size: 12px;">Staff Review</span>
-                    <% } %>
-                  </td>
-                  <td style="padding: 12px 16px; text-align: center;">
-                    <% if (payment.receipt_path) { %>
-                      <a href="<%= payment.receipt_path %>" target="_blank" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1; text-decoration: none; border-radius: 4px;">
-                        <i data-lucide="file-text" style="width: 12px; height: 12px;"></i> View
-                      </a>
-                    <% } else { %>
-                      <span style="color: #94A3B8; font-size: 12px;">-</span>
-                    <% } %>
-                  </td>
-                  <td style="padding: 12px 16px; text-align: right;">
-                    <% if (normStatus === 'verified') { %>
-                      <span style="display: inline-block; padding: 3px 8px; background: #000000; color: #FFFFFF; border-radius: 99px; font-size: 11px; font-weight: 600;">Verified</span>
-                    <% } else if (normStatus === 'rejected') { %>
-                      <span style="display: inline-block; padding: 3px 8px; background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; border-radius: 99px; font-size: 11px; font-weight: 600;">Rejected</span>
-                    <% } else { %>
-                      <span style="display: inline-block; padding: 3px 8px; background: #F1F5F9; color: #000000; border: 1px solid #000000; border-radius: 99px; font-size: 11px; font-weight: 600;">Pending</span>
-                    <% } %>
-                  </td>
-                </tr>
-              <% }); %>
-            <% } %>
-            <tr class="empty-state-row" style="display: <%= (!payments || payments.length === 0) ? '' : 'none' %>;">
-              <td colspan="7" style="padding: 32px; text-align: center; color: #64748B;">No payment records matching current filters.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- 2. KANBAN / GRID VIEW (Material 3 Cards) -->
-    <div class="catalogue-kanban-view" data-catalogue="st_payments">
-      <% if (payments && payments.length > 0) { %>
-        <% payments.forEach(payment => { 
-          const rawStatus = (payment.status || 'pending').toLowerCase();
-          const normStatus = (rawStatus === 'completed' || rawStatus === 'confirmed' || rawStatus === 'verified') ? 'verified' : (rawStatus === 'failed' || rawStatus === 'rejected') ? 'rejected' : 'pending';
-          const amt = Number(payment.total_amount || payment.amount || 0);
-        %>
-          <div class="kanban-item-card"
-               data-search="<%= ((payment.transaction_id || payment.payment_id || '') + ' ' + (payment.course_title || '') + ' ' + (payment.payment_method || '')).toLowerCase() %>"
-               data-status="<%= normStatus %>"
-               data-amount="<%= amt %>"
-               data-newest="<%= payment.id %>">
-            <div class="kanban-card-top">
-              <div>
-                <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; background: #F1F5F9; color: #000; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-bottom: 4px;">
-                  <%= payment.payment_method || 'UPI' %>
-                </span>
-                <div class="kanban-card-title"><%= payment.course_title %></div>
-                <div class="kanban-card-subtitle" style="font-family: monospace;"><%= payment.transaction_id || payment.payment_id %></div>
-              </div>
-              <% if (normStatus === 'verified') { %>
-                <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #000000; color: #FFFFFF; border-radius: 4px; text-transform: uppercase;">Verified</span>
-              <% } else if (normStatus === 'rejected') { %>
-                <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; border-radius: 4px; text-transform: uppercase;">Rejected</span>
-              <% } else { %>
-                <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #F1F5F9; color: #000000; border: 1px solid #000; border-radius: 4px; text-transform: uppercase;">Pending</span>
-              <% } %>
-            </div>
-
-            <div class="kanban-card-body">
-              <div style="font-size: 18px; font-weight: 800; color: #000;">
-                ₹<%= amt.toLocaleString('en-IN') %>
-              </div>
-
-              <div class="kanban-chip-row" style="margin-top: 8px;">
-                <span class="kanban-chip">
-                  <i data-lucide="calendar"></i> <%= new Date(payment.paid_at || payment.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) %>
-                </span>
-                <% if (payment.verified_by_name) { %>
-                  <span class="kanban-chip" style="background: #DCFCE7; color: #15803D;">
-                    <i data-lucide="shield-check"></i> <%= payment.verified_by_name %>
-                  </span>
-                <% } else { %>
-                  <span class="kanban-chip">
-                    <i data-lucide="clock"></i> Under Verification
-                  </span>
-                <% } %>
-              </div>
-            </div>
-
-            <div class="kanban-card-footer">
-              <span style="font-size: 11px; color: #64748B;">
-                <%= payment.receipt_path ? 'Receipt on file' : 'No receipt' %>
-              </span>
-              <% if (payment.receipt_path) { %>
-                <a href="<%= payment.receipt_path %>" target="_blank" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; color: #000; border: 1px solid #CBD5E1; text-decoration: none; border-radius: 6px;">
-                  <i data-lucide="file-text" style="width: 12px; height: 12px;"></i> View Receipt
-                </a>
-              <% } %>
-            </div>
-          </div>
-        <% }); %>
-      <% } %>
-      <div class="kanban-empty-state" style="display: <%= (!payments || payments.length === 0) ? 'block' : 'none' %>;">
-        <i data-lucide="receipt" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
-        <div style="font-weight: 700; font-size: 15px; color: #000;">No Payment Records</div>
-        <div style="font-size: 12px; color: #64748B; margin-top: 4px;">Submit a payment proof after scanning the QR code on the right.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Right: Scan & Pay UPI & Submit Proof Form -->
-  <div style="display: flex; flex-direction: column; gap: 20px;">
-
+<!-- Step 1: Side-by-Side QR Pay & Payment Proof Submission -->
+<div class="payments-action-grid" style="display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: start; margin-bottom: 28px;">
+  <!-- Left Column: Scan & Pay via UPI -->
+  <div style="display: flex; flex-direction: column; gap: 18px;">
     <% if (grandTotal <= 0) { %>
-      <!-- Pending Fee Setup Notice -->
-      <div class="erp-card" style="background: #FFFBEB; border: 1px solid #FCD34D; padding: 20px 22px; border-radius: 14px; text-align: center;">
-        <div style="width: 44px; height: 44px; border-radius: 50%; background: #FEF3C7; color: #D97706; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;">
-          <i data-lucide="help-circle" style="width: 24px; height: 24px;"></i>
+      <div class="erp-card" style="background: #FFFBEB; border: 1px solid #FCD34D; padding: 18px 20px; border-radius: 14px;">
+        <div style="display: flex; align-items: flex-start; gap: 12px;">
+          <div style="width: 36px; height: 36px; border-radius: 50%; background: #FEF3C7; color: #D97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <i data-lucide="help-circle" style="width: 19px; height: 19px;"></i>
+          </div>
+          <div>
+            <h3 style="margin: 0 0 4px 0; font-size: 14.5px; font-weight: 700; color: #92400E;">Fee Structure Under Assignment</h3>
+            <p style="margin: 0; font-size: 12.5px; color: #B45309; line-height: 1.5;">
+              Once your exact fee is assigned by Admin, your balance updates automatically. You can still pay via the official UPI QR anytime.
+            </p>
+          </div>
         </div>
-        <h3 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #92400E;">Fee Structure Under Assignment</h3>
-        <p style="margin: 0; font-size: 12.5px; color: #B45309; line-height: 1.55;">
-          Once your exact fee is assigned by an Admin, you can submit your payment proof below or pay immediately using the official UPI QR below.
-        </p>
       </div>
     <% } %>
 
-    <!-- QR & UPI Payment Card (Always visible so UPI QR & ID are accessible anywhere) -->
     <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 14px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h3 class="erp-h3" style="margin: 0; color: #000000; font-size: 16px;">Scan & Pay via UPI</h3>
-        <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; background: #000000; color: #FFFFFF; border-radius: 99px;">Official QR</span>
-      </div>
-
-      <!-- QR Code Display -->
-      <% const stuPayUpi = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_id) ? paymentConfig.upi_id : '6379000598@amazonpay'; %>
-      <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 16px;">
-        <img src="/api/payments/qr?note=<%= encodeURIComponent('AROX Tech Fee Payment') %>" alt="AROX UPI QR Code" style="width: 155px; height: 155px; margin: 0 auto; display: block; border-radius: 8px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 4px;">
-        <div style="font-weight: 700; font-size: 13px; color: #000000; margin-top: 10px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
-        <div style="font-size: 11px; color: #64748B; margin-top: 2px;">Scan with GPay, PhonePe, Paytm, Amazon Pay, BHIM</div>
-        <a href="upi://pay?pa=<%= encodeURIComponent(stuPayUpi) %>&pn=<%= encodeURIComponent('AROX Tech') %>&cu=INR" class="erp-btn erp-btn-sm erp-btn-primary" style="margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
-          <i data-lucide="smartphone" style="width: 13px; height: 13px;"></i> Pay via UPI App
-        </a>
-      </div>
-
-      <!-- UPI ID Copy Box -->
-      <div style="padding: 10px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
         <div>
-          <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; color: #64748B;">UPI ID</div>
-          <div style="font-family: monospace; font-weight: 700; font-size: 13px; color: #000000;"><%= stuPayUpi %></div>
+          <h3 class="erp-h3" style="margin: 0; color: #000000; font-size: 16px;">Scan &amp; Pay via UPI</h3>
+          <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Instant fee transfer to AROX Tech official account</div>
         </div>
-        <button type="button" onclick="copyUpiText('<%= stuPayUpi %>', this)" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 12px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1; cursor: pointer;">
-          <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
-        </button>
+        <span style="font-size: 11px; font-weight: 700; padding: 3px 10px; background: #000000; color: #FFFFFF; border-radius: 99px;">Official QR</span>
       </div>
-    </div>
 
-    <!-- Submit Payment Proof Form Card -->
+      <% const stuPayUpi = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_id) ? String(paymentConfig.upi_id).trim() : ''; %>
+      <% if (stuPayUpi) { %>
+        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 16px;">
+          <img src="/api/payments/qr?note=<%= encodeURIComponent('AROX Tech Fee Payment') %>" alt="AROX UPI QR Code" style="width: 168px; height: 168px; margin: 0 auto; display: block; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 6px;">
+          <div style="font-weight: 750; font-size: 14px; color: #000000; margin-top: 12px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
+          <div style="font-size: 11.5px; color: #64748B; margin-top: 3px;">Scan with GPay, PhonePe, Paytm, or BHIM</div>
+          <a href="upi://pay?pa=<%= encodeURIComponent(stuPayUpi) %>&pn=<%= encodeURIComponent('AROX Tech') %>&cu=INR" class="erp-btn erp-btn-sm erp-btn-primary" style="margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; background: #155EEF; color: #FFFFFF;">
+            <i data-lucide="smartphone" style="width: 13px; height: 13px;"></i> Pay via UPI App
+          </a>
+        </div>
+
+        <div style="padding: 12px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div>
+            <div style="font-size: 10.5px; text-transform: uppercase; font-weight: 700; color: #64748B;">Official UPI ID</div>
+            <div style="font-family: monospace; font-weight: 700; font-size: 13.5px; color: #000000;"><%= stuPayUpi %></div>
+          </div>
+          <button type="button" onclick="copyUpiText('<%= stuPayUpi %>', this)" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1; cursor: pointer;">
+            <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
+          </button>
+        </div>
+      <% } else { %>
+        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 28px 18px; text-align: center; color: #64748B; font-size: 13px;">
+          Official UPI payment details are not configured yet. Please contact the administration office.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Right Column: Submit Payment Proof & Verification -->
+  <div>
     <% if (registrations && registrations.length > 0) { %>
       <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 14px;">
         <h3 class="erp-h3" style="margin: 0 0 4px 0; color: #000000; display: flex; align-items: center; gap: 8px; font-size: 16px;">
-          <i data-lucide="file-up" style="width: 18px; height: 18px; color: #000000;"></i>
-          Submit Payment Proof & Verification
+          <i data-lucide="file-up" style="width: 18px; height: 18px; color: #155EEF;"></i>
+          Submit Payment Proof &amp; Verification
         </h3>
-        <p style="margin: 0 0 16px 0; font-size: 12px; color: #64748B;">Upload your transaction screenshot with 12-digit UTR reference for admin verification.</p>
+        <p style="margin: 0 0 18px 0; font-size: 12.5px; color: #64748B;">Upload your transaction screenshot along with 12-digit UTR reference for Admin approval.</p>
 
         <form id="globalProofForm" onsubmit="submitGlobalProof(event)" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 14px;">
-          <div>
-            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Select Program</label>
-            <select name="registration_id" required class="erp-input" style="font-size: 13px; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px; background: #fff;">
+          <% if (registrations.length > 1) { %>
+            <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;font-size:12px;font-weight:700;color:#1E40AF;cursor:pointer;">
+              <input type="checkbox" id="stuSplitToggle" onchange="toggleStudentSplitMode(this.checked)">
+              <span>Split this single payment / UTR across multiple courses</span>
+            </label>
+          <% } %>
+
+          <div id="stuSingleCourseWrap">
+            <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Select Program *</label>
+            <select name="registration_id" id="stuSingleRegSelect" required class="erp-input" style="font-size: 13px; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px; background: #fff;">
               <% registrations.forEach(reg => { %>
                 <option value="<%= reg.id %>"><%= reg.course_title %> (Due: ₹<%= reg.balance_amount %>)</option>
               <% }); %>
             </select>
           </div>
+
+          <% if (registrations.length > 1) { %>
+            <div id="stuSplitCoursesWrap" style="display:none;border:1px solid #CBD5E1;border-radius:8px;padding:10px;background:#F8FAFC;">
+              <div style="font-size:11.5px;font-weight:700;color:#0F172A;margin-bottom:6px;">Allocate Amount Per Course (₹)</div>
+              <% registrations.forEach(reg => { %>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #E2E8F0;">
+                  <div style="font-size:12px;">
+                    <strong><%= reg.course_title %></strong>
+                    <div style="font-size:11px;color:#64748B;">Due: ₹<%= reg.balance_amount %></div>
+                  </div>
+                  <input type="number" min="0" step="0.01" class="erp-input stu-split-amt" data-reg="<%= reg.id %>" placeholder="₹ 0" oninput="syncStudentSplitTotal()" style="width:105px;height:32px;font-size:12.5px;">
+                </div>
+              <% }); %>
+            </div>
+          <% } %>
 
           <div>
             <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Select Proof Document Category *</label>
@@ -366,11 +193,11 @@
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
-              <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Amount Paid (₹)</label>
-              <input type="number" name="amount" required min="1" placeholder="Amount" class="erp-input" style="font-size: 13px; font-weight: 700; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px;">
+              <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Amount Paid (₹) *</label>
+              <input type="number" id="stuPayTotalAmount" name="amount" required min="1" placeholder="Amount" class="erp-input" style="font-size: 13px; font-weight: 700; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px;">
             </div>
             <div>
-              <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Payment Method</label>
+              <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Payment Method *</label>
               <select name="payment_method" required class="erp-input" style="font-size: 13px; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px; background: #fff;">
                 <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
                 <option value="netbanking">Net Banking (IMPS / NEFT)</option>
@@ -395,20 +222,264 @@
             <input type="file" id="receiptFileInput" name="receipt" required accept="image/*,.pdf,.pptx,.xlsx,.docx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display: none;" onchange="handleReceiptSelected(this)">
           </div>
 
-          <button type="submit" id="btnSubmitGlobalProof" class="erp-btn erp-btn-primary" style="width: 100%; padding: 10px; font-size: 13px; font-weight: 600; background: #000000; color: #FFFFFF; border-radius: 8px; margin-top: 4px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+          <button type="submit" id="btnSubmitGlobalProof" class="erp-btn erp-btn-primary" style="width: 100%; padding: 11px; font-size: 13px; font-weight: 700; border-radius: 8px; margin-top: 4px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
             <i data-lucide="send" style="width: 14px; height: 14px;"></i>
             <span>Upload for Admin Verification</span>
           </button>
         </form>
       </div>
+    <% } else { %>
+      <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 28px; border-radius: 14px; text-align: center;">
+        <i data-lucide="wallet" style="width: 32px; height: 32px; color: #94A3B8; margin: 0 auto 10px;"></i>
+        <h3 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 750; color: #0F172A;">No Active Program Enrollments</h3>
+        <p style="margin: 0 0 16px 0; font-size: 12.5px; color: #64748B;">Enroll in a training or internship cohort first to submit fee proofs and track invoices.</p>
+        <a href="/training.html" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; background: #155EEF; color: #FFFFFF; border-radius: 8px; font-weight: 700; font-size: 12.5px; text-decoration: none;">
+          <i data-lucide="compass" style="width: 14px; height: 14px;"></i> Browse Courses
+        </a>
+      </div>
     <% } %>
   </div>
+</div>
 
+<!-- Step 2 (Bottom Full-Width): Payment Records & Verification History -->
+<div style="margin-bottom: 24px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+    <div>
+      <h2 style="font-size: 18px; font-weight: 750; color: #0F172A; margin: 0;">Payment Records &amp; Transaction History</h2>
+      <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">Complete ledger of submitted proofs, verified installments, receipts, and Admin verification remarks</div>
+    </div>
+  </div>
+
+  <!-- Interactive Catalogue Filter Toolbar (Apple + Google Material 3) -->
+  <div class="catalogue-toolbar" data-catalogue="st_payments" data-default-view="kanban" style="margin-bottom: 16px;">
+    <div class="catalogue-filters-group">
+      <div class="catalogue-search-wrap">
+        <i data-lucide="search"></i>
+        <input type="text" class="catalogue-search-input" placeholder="Search payment ID, course, cash/upi...">
+      </div>
+
+      <select class="catalogue-select" data-filter="category" title="Filter by Payment Type">
+        <option value="all">All Payment Types</option>
+        <option value="upi">UPI</option>
+        <option value="cash">Cash</option>
+        <option value="netbanking">Net Banking</option>
+        <option value="card">Card</option>
+      </select>
+
+      <select class="catalogue-select" data-filter="status" title="Filter by Status">
+        <option value="all">All Statuses</option>
+        <option value="verified">Verified</option>
+        <option value="pending">Pending</option>
+        <option value="rejected">Rejected</option>
+      </select>
+
+      <select class="catalogue-select" data-filter="sort" title="Sort records">
+        <option value="newest">Newest First</option>
+        <option value="amount_desc">Highest Amount</option>
+        <option value="amount_asc">Lowest Amount</option>
+      </select>
+    </div>
+
+    <div class="catalogue-view-switcher">
+      <button type="button" class="view-btn active" data-view="kanban" title="Kanban Card Grid View">
+        <i data-lucide="layout-grid"></i>
+        <span>Kanban</span>
+      </button>
+      <button type="button" class="view-btn" data-view="list" title="Table List View">
+        <i data-lucide="list"></i>
+        <span>List</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 1. LIST VIEW (Full-Width Table) -->
+  <div class="catalogue-list-view" data-catalogue="st_payments" style="display: none;">
+    <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; overflow-x: auto; padding: 0;">
+      <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
+        <thead>
+          <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700;">
+            <th style="padding: 12px 16px;">Date &amp; Reference</th>
+            <th style="padding: 12px 16px;">Course</th>
+            <th style="padding: 12px 16px;">Payment Types</th>
+            <th style="padding: 12px 16px;">Amount</th>
+            <th style="padding: 12px 16px;">Verification &amp; Remarks</th>
+            <th style="padding: 12px 16px; text-align: center;">Receipt</th>
+            <th style="padding: 12px 16px; text-align: right;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (payments && payments.length > 0) { %>
+            <% payments.forEach(payment => { 
+              const rawStatus = (payment.status || 'pending').toLowerCase();
+              const normStatus = (rawStatus === 'completed' || rawStatus === 'confirmed' || rawStatus === 'verified') ? 'verified' : (rawStatus === 'failed' || rawStatus === 'rejected') ? 'rejected' : 'pending';
+              const amt = Number(payment.total_amount || payment.amount || 0);
+              const remarkText = payment.rejection_reason || payment.notes || '';
+              const payMethodNorm = (payment.payment_method || 'upi').toLowerCase();
+            %>
+              <tr style="border-bottom: 1px solid #E2E8F0;"
+                  data-search="<%= ((payment.transaction_id || payment.payment_id || '') + ' ' + (payment.course_title || '') + ' ' + payMethodNorm + ' ' + (payment.payment_type || '') + ' ' + remarkText).toLowerCase() %>"
+                  data-category="<%= payMethodNorm %>"
+                  data-status="<%= normStatus %>"
+                  data-amount="<%= amt %>"
+                  data-newest="<%= payment.id %>">
+                <td style="padding: 12px 16px;">
+                  <div style="font-weight: 600; font-size: 13px; color: #000000;">
+                    <%= new Date(payment.paid_at || payment.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %>
+                  </div>
+                  <div style="font-family: monospace; font-size: 11px; color: #64748B;"><%= payment.transaction_id || payment.payment_id || '—' %></div>
+                </td>
+                <td style="padding: 12px 16px;">
+                  <div style="font-weight: 600; font-size: 13px; color: #000000;"><%= payment.course_title %></div>
+                  <% if (payment.reg_display_id) { %>
+                    <div style="font-size: 11px; color: #64748B;"><%= payment.reg_display_id %></div>
+                  <% } %>
+                </td>
+                <td style="padding: 12px 16px;">
+                  <span style="text-transform: uppercase; font-size: 11px; font-weight: 600; background: #F1F5F9; color: #000000; padding: 2px 7px; border-radius: 4px; border: 1px solid #E2E8F0;">
+                    <%= payment.payment_method || 'UPI' %>
+                  </span>
+                  <% if (payment.payment_type) { %>
+                    <div style="font-size: 11px; color: #64748B; margin-top: 3px; text-transform: capitalize;"><%= payment.payment_type %></div>
+                  <% } %>
+                </td>
+                <td style="padding: 12px 16px; font-weight: 700; font-size: 13px; color: #000000;">
+                  ₹<%= amt.toLocaleString('en-IN') %>
+                </td>
+                <td style="padding: 12px 16px;">
+                  <% if (payment.verified_by_name) { %>
+                    <span style="font-size: 12px; font-weight: 600; color: #16A34A; display: inline-flex; align-items: center; gap: 4px;">
+                      <i data-lucide="shield-check" style="width: 13px; height: 13px;"></i> <%= payment.verified_by_name %>
+                    </span>
+                    <div style="font-size: 10.5px; color: #64748B;"><%= payment.verified_at ? new Date(payment.verified_at).toLocaleDateString('en-IN') : '' %></div>
+                  <% } else { %>
+                    <span style="color: #64748B; font-size: 12px;">Awaiting Admin Check</span>
+                  <% } %>
+                  <% if (remarkText) { %>
+                    <div style="font-size: 11px; color: <%= normStatus === 'rejected' ? '#DC2626' : '#475569' %>; margin-top: 2px;"><%= remarkText %></div>
+                  <% } %>
+                </td>
+                <td style="padding: 12px 16px; text-align: center;">
+                  <% if (payment.receipt_path) { %>
+                    <a href="<%= payment.receipt_path %>" target="_blank" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1; text-decoration: none; border-radius: 4px;">
+                      <i data-lucide="file-text" style="width: 12px; height: 12px;"></i> View
+                    </a>
+                  <% } else { %>
+                    <span style="color: #94A3B8; font-size: 12px;">-</span>
+                  <% } %>
+                </td>
+                <td style="padding: 12px 16px; text-align: right;">
+                  <% if (normStatus === 'verified') { %>
+                    <span style="display: inline-block; padding: 3px 8px; background: #DCFCE7; color: #166534; border-radius: 99px; font-size: 11px; font-weight: 700;">Verified</span>
+                  <% } else if (normStatus === 'rejected') { %>
+                    <span style="display: inline-block; padding: 3px 8px; background: #FEE2E2; color: #B91C1C; border-radius: 99px; font-size: 11px; font-weight: 700;">Rejected</span>
+                  <% } else { %>
+                    <span style="display: inline-block; padding: 3px 8px; background: #FEF3C7; color: #92400E; border-radius: 99px; font-size: 11px; font-weight: 700;">Pending</span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }); %>
+          <% } %>
+          <tr class="empty-state-row" style="display: <%= (!payments || payments.length === 0) ? '' : 'none' %>;">
+            <td colspan="7" style="padding: 32px; text-align: center; color: #64748B;">No payment records matching current filters.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. KANBAN / GRID VIEW (Default Active Payment History Cards) -->
+  <div class="catalogue-kanban-view active" data-catalogue="st_payments" style="display: grid;">
+    <% if (payments && payments.length > 0) { %>
+      <% payments.forEach(payment => { 
+        const rawStatus = (payment.status || 'pending').toLowerCase();
+        const normStatus = (rawStatus === 'completed' || rawStatus === 'confirmed' || rawStatus === 'verified') ? 'verified' : (rawStatus === 'failed' || rawStatus === 'rejected') ? 'rejected' : 'pending';
+        const amt = Number(payment.total_amount || payment.amount || 0);
+        const remarkText = payment.rejection_reason || payment.notes || '';
+        const payMethodNorm = (payment.payment_method || 'upi').toLowerCase();
+        const payTypeLabel = payment.payment_type === 'full' ? 'Full Fee' : (payment.payment_type === 'balance' ? 'Balance Due' : (payment.payment_type === 'advance' ? 'Installment / Advance' : (payment.payment_type || 'Fee Payment')));
+        const payDateFormatted = new Date(payment.paid_at || payment.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      %>
+        <div class="kanban-item-card"
+             data-search="<%= ((payment.transaction_id || payment.payment_id || '') + ' ' + (payment.course_title || '') + ' ' + payMethodNorm + ' ' + payTypeLabel + ' ' + remarkText).toLowerCase() %>"
+             data-category="<%= payMethodNorm %>"
+             data-status="<%= normStatus %>"
+             data-amount="<%= amt %>"
+             data-newest="<%= payment.id %>">
+          <div class="kanban-card-top">
+            <div>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
+                <span style="font-size: 10.5px; font-weight: 800; text-transform: uppercase; background: <%= payMethodNorm === 'cash' ? '#FEF3C7' : '#EFF6FF' %>; color: <%= payMethodNorm === 'cash' ? '#92400E' : '#1D4ED8' %>; padding: 2px 8px; border-radius: 99px;">
+                  <%= payMethodNorm.toUpperCase() %>
+                </span>
+                <span style="font-size: 10.5px; font-weight: 700; text-transform: capitalize; background: #F1F5F9; color: #334155; padding: 2px 8px; border-radius: 99px;">
+                  <%= payTypeLabel %>
+                </span>
+              </div>
+              <div class="kanban-card-title"><%= payment.course_title %></div>
+              <div class="kanban-card-subtitle" style="font-family: monospace;">
+                <%= payment.transaction_id || payment.payment_id || '—' %><%= payment.reg_display_id ? (' • ' + payment.reg_display_id) : '' %>
+              </div>
+            </div>
+            <% if (normStatus === 'verified') { %>
+              <span style="font-size: 10.5px; font-weight: 700; padding: 3px 9px; background: #DCFCE7; color: #166534; border-radius: 99px; text-transform: uppercase;">Verified</span>
+            <% } else if (normStatus === 'rejected') { %>
+              <span style="font-size: 10.5px; font-weight: 700; padding: 3px 9px; background: #FEE2E2; color: #B91C1C; border-radius: 99px; text-transform: uppercase;">Rejected</span>
+            <% } else { %>
+              <span style="font-size: 10.5px; font-weight: 700; padding: 3px 9px; background: #FEF3C7; color: #92400E; border-radius: 99px; text-transform: uppercase;">Pending</span>
+            <% } %>
+          </div>
+
+          <div class="kanban-card-body">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+              <div style="font-size: 20px; font-weight: 800; color: #0F172A;">
+                ₹<%= amt.toLocaleString('en-IN') %>
+              </div>
+              <div style="font-size: 11.5px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 4px;">
+                <i data-lucide="calendar" style="width: 12px; height: 12px;"></i> <%= payDateFormatted %>
+              </div>
+            </div>
+
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 9px 11px; font-size: 11.5px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; justify-content: space-between; gap: 8px;">
+                <span style="color: #64748B;">Payment Type:</span>
+                <strong style="color: #0F172A; text-transform: uppercase;"><%= payMethodNorm %> (<%= payTypeLabel %>)</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; gap: 8px;">
+                <span style="color: #64748B;">Verified By:</span>
+                <strong style="color: <%= payment.verified_by_name ? '#166534' : '#64748B' %>;"><%= payment.verified_by_name || 'Awaiting Admin Review' %></strong>
+              </div>
+              <% if (remarkText) { %>
+                <div style="color: <%= normStatus === 'rejected' ? '#DC2626' : '#475569' %>; margin-top: 2px; border-top: 1px dashed #E2E8F0; padding-top: 4px;">
+                  <%= remarkText %>
+                </div>
+              <% } %>
+            </div>
+          </div>
+
+          <div class="kanban-card-footer">
+            <span style="font-size: 11px; color: #64748B;">
+              <%= payment.receipt_path ? 'Receipt available' : (payMethodNorm === 'cash' ? 'Direct Cash / Admin Entry' : 'UPI / Portal Entry') %>
+            </span>
+            <% if (payment.receipt_path) { %>
+              <a href="<%= payment.receipt_path %>" target="_blank" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; color: #000; border: 1px solid #CBD5E1; text-decoration: none; border-radius: 6px;">
+                <i data-lucide="file-text" style="width: 12px; height: 12px;"></i> View Receipt
+              </a>
+            <% } %>
+          </div>
+        </div>
+      <% }); %>
+    <% } %>
+    <div class="kanban-empty-state" style="display: <%= (!payments || payments.length === 0) ? 'block' : 'none' %>;">
+      <i data-lucide="receipt" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
+      <div style="font-weight: 700; font-size: 15px; color: #000;">No Payment Records</div>
+      <div style="font-size: 12px; color: #64748B; margin-top: 4px;">Payments recorded by Admin or submitted via proof upload above appear here automatically.</div>
+    </div>
+  </div>
 </div>
 
 <style>
   @media (max-width: 900px) {
-    .payments-grid-wrapper {
+    .payments-action-grid {
       grid-template-columns: 1fr !important;
     }
   }
@@ -486,6 +557,28 @@
     }
   });
 
+  function toggleStudentSplitMode(isSplit) {
+    const singleWrap = document.getElementById('stuSingleCourseWrap');
+    const splitWrap = document.getElementById('stuSplitCoursesWrap');
+    const singleSel = document.getElementById('stuSingleRegSelect');
+    const totalInput = document.getElementById('stuPayTotalAmount');
+    if (singleWrap) singleWrap.style.display = isSplit ? 'none' : 'block';
+    if (splitWrap) splitWrap.style.display = isSplit ? 'block' : 'none';
+    if (singleSel) singleSel.required = !isSplit;
+    if (totalInput) totalInput.readOnly = isSplit;
+    if (isSplit) syncStudentSplitTotal();
+  }
+
+  function syncStudentSplitTotal() {
+    let sum = 0;
+    document.querySelectorAll('.stu-split-amt').forEach(el => {
+      const v = parseFloat(el.value || '0');
+      if (v > 0) sum += v;
+    });
+    const totalInput = document.getElementById('stuPayTotalAmount');
+    if (totalInput) totalInput.value = sum > 0 ? sum : '';
+  }
+
   async function submitGlobalProof(e) {
     e.preventDefault();
     const form = document.getElementById('globalProofForm');
@@ -495,14 +588,34 @@
     btn.innerHTML = 'Submitting Proof...';
 
     try {
+      const splitCb = document.getElementById('stuSplitToggle');
+      const isSplit = Boolean(splitCb && splitCb.checked);
       const formData = new FormData(form);
-      const res = await fetch('/api/payments/submit-proof', {
+      let endpoint = '/api/payments/submit-proof';
+
+      if (isSplit) {
+        const allocations = Array.from(document.querySelectorAll('.stu-split-amt')).map(el => ({
+          registration_id: parseInt(el.dataset.reg, 10),
+          amount: parseFloat(el.value || '0')
+        })).filter(a => a.amount > 0);
+        if (allocations.length === 0) {
+          alert('Enter positive allocation amounts for at least one course.');
+          btn.disabled = false;
+          btn.innerHTML = origText;
+          return;
+        }
+        formData.append('allocations', JSON.stringify(allocations));
+        endpoint = '/api/payments/submit-proof-split';
+      }
+
+      const res = await fetch(endpoint, {
         method: 'POST',
+        headers: { 'X-Role': 'student' },
         body: formData
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert("Payment screenshot submitted successfully! ✅\n\nOur Admin team will review and verify your payment shortly.");
+        alert(data.message || "Payment screenshot submitted successfully! ✅\n\nOur Admin team will review and verify your payment shortly.");
         window.location.reload();
       } else {
         alert(data.message || "Failed to submit payment proof.");

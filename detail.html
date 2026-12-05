@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <base href="/">
     <style id="arox-critical-theme">
         html { background-color: #000000; }
         html.theme-light, html.theme-light body, html:not(.dark) { background-color: #FFFFFF !important; color-scheme: light; }
@@ -674,7 +675,7 @@
                     <div class="google-form-container">
                         <div class="google-form-header">
                             <h3 class="google-form-title">Course Information</h3>
-                            <p class="google-form-subtitle">Step 3 of 4: Select schedule &amp; learning mode</p>
+                            <p class="google-form-subtitle">Step 3 of 4: Select learning mode &amp; requirements</p>
                         </div>
                         <form id="google-form-3" onsubmit="return false;">
                             <div class="arox-field-group">
@@ -690,11 +691,9 @@
                                     <label class="arox-field-label" for="form-learning-mode">Learning Mode *</label>
                                     <select class="arox-select" id="form-learning-mode" required>
                                         <option value="" disabled selected>Select learning mode...</option>
-                                        <option value="Online Live Mentored">Online Live Mentored</option>
-                                        <option value="In-Person Classroom">In-Person Classroom</option>
-                                        <option value="Fast-Track Hybrid">Fast-Track Hybrid</option>
-                                        <option value="Weekend Professional">Weekend Professional</option>
-                                        <option value="Self-Paced with Mentorship">Self-Paced with Mentorship</option>
+                                        <option value="Online">Online</option>
+                                        <option value="Offline">Offline</option>
+                                        <option value="Hybrid">Hybrid</option>
                                     </select>
                                 </div>
                                 <div class="arox-field-group">

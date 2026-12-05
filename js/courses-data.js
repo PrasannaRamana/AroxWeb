@@ -799,11 +799,9 @@
       nextBtn.textContent = 'Submitting...';
 
       const fullName = document.getElementById('reg-name').value.trim();
-      const nameParts = fullName.split(' ');
+      const nameParts = fullName.split(/\s+/);
       const firstName = nameParts[0] || fullName;
-      const lastName = nameParts.slice(1).join(' ') || firstName;
-
-      const randomId = 'AROX-2026-' + Math.floor(10000 + Math.random() * 90000);
+      const lastName = nameParts.slice(1).join(' ');
 
       try {
         const payload = new FormData();
@@ -819,17 +817,41 @@
         payload.append('course', selectedCourseName);
         payload.append('course_duration', document.getElementById('reg-duration').value);
         payload.append('course_start_date', document.getElementById('reg-start-date').value);
+        const refInputEl = document.getElementById('reg-referral-code');
+        if (refInputEl && refInputEl.value.trim()) {
+          payload.append('referral_code', refInputEl.value.trim());
+        }
 
         const res = await fetch('/api/registrations/apply', {
           method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Role': 'student' },
           body: payload
         });
         const data = await res.json();
-        const studentId = (data && data.data && data.data.studentId) ? data.data.studentId : randomId;
-
+        if (!res.ok || !data || !data.success) {
+          const errAgree = document.getElementById('err-agree');
+          if (errAgree) {
+            errAgree.innerHTML = (window.AroxEnrollForm && typeof window.AroxEnrollForm.renderApplyErrorHtml === 'function')
+              ? window.AroxEnrollForm.renderApplyErrorHtml(data)
+              : ((data && data.message) || 'Could not submit application.');
+            errAgree.classList.remove('hidden');
+          }
+          nextBtn.disabled = false;
+          nextBtn.textContent = 'Submit Application';
+          return;
+        }
+        const studentId = (data.data && data.data.studentId) ? data.data.studentId : '';
         document.getElementById('success-reg-id').textContent = studentId;
       } catch (err) {
-        document.getElementById('success-reg-id').textContent = randomId;
+        const errAgree = document.getElementById('err-agree');
+        if (errAgree) {
+          errAgree.textContent = 'Network error submitting application. Please try again.';
+          errAgree.classList.remove('hidden');
+        }
+        nextBtn.disabled = false;
+        nextBtn.textContent = 'Submit Application';
+        return;
       }
 
       // Show success screen

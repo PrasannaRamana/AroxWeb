@@ -10,7 +10,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="star"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Average Rating</div>
@@ -21,7 +21,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="message-square"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Reviews</div>
@@ -32,7 +32,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="clock"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Pending Action</div>
@@ -43,7 +43,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Acknowledged</div>
@@ -55,12 +55,12 @@
 
 <!-- Unified Catalogue Toolbar with View Switcher & Multi-Filters -->
 <div class="catalogue-toolbar" data-catalogue="admin_reviews">
-  <div class="catalogue-search-wrap">
-    <i data-lucide="search" class="catalogue-search-icon"></i>
-    <input type="text" class="catalogue-search-input" placeholder="Search reviews, reviewer, email, comments...">
-  </div>
-
   <div class="catalogue-filters-group">
+    <div class="catalogue-search-wrap">
+      <i data-lucide="search" class="catalogue-search-icon"></i>
+      <input type="text" class="catalogue-search-input" placeholder="Search reviews, reviewer, email, comments...">
+    </div>
+
     <select class="catalogue-select" data-filter="status" title="Filter by Status">
       <option value="all">All Statuses (<%= reviews ? reviews.length : 0 %>)</option>
       <option value="pending">Pending Review</option>
@@ -89,9 +89,6 @@
       <option value="name">Sort: Name (A-Z)</option>
     </select>
 
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw"></i> Reset
-    </button>
   </div>
 
   <div class="catalogue-view-switcher">
@@ -101,10 +98,6 @@
     <button type="button" class="view-btn" data-view="kanban" title="Kanban / Grid View">
       <i data-lucide="layout-grid"></i> Kanban
     </button>
-  </div>
-
-  <div class="catalogue-count-badge">
-    Showing <%= reviews ? reviews.length : 0 %> reviews
   </div>
 </div>
 
@@ -185,7 +178,7 @@
                 <td style="text-align: right;">
                   <div style="display: inline-flex; gap: 6px; justify-content: flex-end;">
                     <% if (revStatus !== 'acknowledged') { %>
-                      <button onclick="acknowledgeReview('<%= rev.id %>')" class="erp-btn" style="padding: 4px 10px; background: #000; color: #fff; font-size: 11px; font-weight: 600; border-radius: 6px; border: none; cursor: pointer;">
+                      <button onclick="acknowledgeReview('<%= rev.id %>')" class="erp-btn erp-btn-primary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border-radius: 6px; border: none; cursor: pointer;">
                         Acknowledge
                       </button>
                     <% } %>
@@ -274,7 +267,7 @@
 
           <div style="display: inline-flex; gap: 6px;">
             <% if (revStatus !== 'acknowledged') { %>
-              <button onclick="acknowledgeReview('<%= rev.id %>')" class="erp-btn" style="padding: 4px 10px; background: #000; color: #fff; font-size: 11px; font-weight: 600; border-radius: 6px; border: none; cursor: pointer;">
+              <button onclick="acknowledgeReview('<%= rev.id %>')" class="erp-btn erp-btn-primary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border-radius: 6px; border: none; cursor: pointer;">
                 Acknowledge
               </button>
             <% } %>
@@ -310,7 +303,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" onclick="closeReplyModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="replySubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Post Response</button>
+        <button type="submit" id="replySubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Post Response</button>
       </div>
     </form>
   </div>

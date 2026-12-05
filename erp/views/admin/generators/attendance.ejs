@@ -193,8 +193,12 @@
       try {
         var res = await fetch('/api/admin/attendance/full-100', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ student_id: parseInt(studentId, 10), session_count: days })
+          headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+          body: JSON.stringify({
+            student_id: parseInt(studentId, 10),
+            session_count: days,
+            reason: 'Attendance Sheet Generator 100% Verification'
+          })
         });
         var json = await res.json();
         if (res.ok && json.success) {

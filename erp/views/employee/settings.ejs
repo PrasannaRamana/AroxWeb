@@ -4,37 +4,61 @@
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 32px;">
-  <!-- Profile Summary Card -->
+  <!-- Profile Summary & Photo Edit Card -->
   <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
-    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px;">
-      <div style="width: 56px; height: 56px; border-radius: 12px; background: #000; color: #fff; font-size: 22px; font-weight: 750; display: flex; align-items: center; justify-content: center;">
-        <%= (user.first_name || 'E').charAt(0).toUpperCase() %>
+    <% const empAvatarUrl = (profile && profile.photo) || (user && user.photo) || ''; %>
+    <% const empShowName = formatDisplayName((profile && profile.first_name) || user.first_name, (profile && profile.last_name) !== undefined ? profile.last_name : user.last_name, user.email); %>
+    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+      <div id="empSettingsAvatarBox" style="width: 64px; height: 64px; border-radius: 50%; background: #000; color: #fff; font-size: 22px; font-weight: 750; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid #E2E8F0; flex-shrink: 0;">
+        <% if (empAvatarUrl) { %>
+          <img id="empSettingsAvatarPreview" src="<%= empAvatarUrl %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">
+        <% } else { %>
+          <span id="empSettingsAvatarLetter"><%= (empShowName || 'E').charAt(0).toUpperCase() %></span>
+        <% } %>
       </div>
       <div>
-        <h3 style="font-size: 18px; font-weight: 750; color: #000; margin: 0;"><%= user.first_name %> <%= user.last_name %></h3>
+        <h3 style="font-size: 18px; font-weight: 750; color: #000; margin: 0;"><%= empShowName %></h3>
         <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; background: #000; color: #fff; border-radius: 4px; text-transform: uppercase;">
           <%= user.role || 'Employee' %>
         </span>
       </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
+    <form id="employeeProfileUpdateForm" onsubmit="handleEmployeeProfileUpdate(event)" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 12px;">
       <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">EMAIL ADDRESS</span>
-        <span style="font-weight: 600; color: #000;"><%= user.email %></span>
+        <input type="file" name="photo" id="empPhotoInput" accept="image/*" style="display: none;" onchange="previewEmpAvatar(this)">
+        <button type="button" onclick="document.getElementById('empPhotoInput').click()" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight: 600;">
+          Change Profile Photo
+        </button>
       </div>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">DEPARTMENT</span>
-        <span style="font-weight: 600; color: #000;"><%= user.department || 'Corporate Operations' %></span>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">First Name *</label>
+          <input type="text" id="empFirstNameInput" name="first_name" required value="<%= (profile && profile.first_name) || user.first_name || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Last Name</label>
+          <input type="text" id="empLastNameInput" name="last_name" value="<%= (profile && profile.last_name) !== undefined ? (profile.last_name || '') : (user.last_name || '') %>" placeholder="Optional" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
       </div>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">PHONE NUMBER</span>
-        <span style="font-weight: 600; color: #000;"><%= user.phone || '—' %></span>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Phone</label>
+          <input type="tel" id="empPhoneInput" name="phone" value="<%= (profile && profile.phone) || user.phone || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Department</label>
+          <input type="text" id="empDeptInput" name="department" value="<%= (profile && profile.department) || user.department || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
       </div>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">ACCOUNT STATUS</span>
-        <span style="font-weight: 600; color: #16A34A;">● Active & Verified</span>
-      </div>
+      <button type="submit" id="empProfileSaveBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+        Save Profile
+      </button>
+    </form>
+
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748B; margin-top: 14px; padding-top: 12px; border-top: 1px solid #F1F5F9;">
+      <span><%= user.email %></span>
+      <span style="font-weight: 600; color: #16A34A;">● Active</span>
     </div>
   </div>
 
@@ -54,7 +78,7 @@
         <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Confirm New Password *</label>
         <input type="password" id="empConfirmPassword" required minlength="6" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
       </div>
-      <button type="submit" id="empPassBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+      <button type="submit" id="empPassBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
         Update Password
       </button>
     </form>
@@ -85,6 +109,40 @@
 </div>
 
 <script>
+  function previewEmpAvatar(input) {
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const box = document.getElementById('empSettingsAvatarBox');
+        if (box) box.innerHTML = `<img id="empSettingsAvatarPreview" src="${ev.target.result}" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">`;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
+  async function handleEmployeeProfileUpdate(e) {
+    e.preventDefault();
+    const btn = document.getElementById('empProfileSaveBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      const fd = new FormData(document.getElementById('employeeProfileUpdateForm'));
+      const res = await fetch('/api/employee/profile/update', {
+        method: 'POST',
+        headers: { 'X-Role': 'employee' },
+        body: fd
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update profile');
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
   async function handleEmployeePasswordChange(e) {
     e.preventDefault();
     const cur = document.getElementById('empCurrentPassword').value;

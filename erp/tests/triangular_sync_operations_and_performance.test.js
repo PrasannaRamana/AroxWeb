@@ -116,7 +116,10 @@ async function runTests() {
 
   try {
     // 1. Authenticate All 3 Roles
-    const adminSession = await loginUser('admin@aroxtech.com', 'Admin@123');
+    let adminSession = await loginUser('admin@arox.com', 'admin');
+    if (!adminSession.cookieHeader.includes('admin_token')) {
+      adminSession = await loginUser('admin@aroxtech.com', 'Admin@123');
+    }
     const empSession = await loginUser('employee@arox.com', 'employee123');
     const studentSession = await loginUser('student@arox.com', 'student123');
 
@@ -224,9 +227,20 @@ async function runTests() {
     // Operation B: Student Attendance Marking (Today only, no duplicates, server validated)
     const localDate = new Date();
     const todayStr = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, '0')}-${String(localDate.getDate()).padStart(2, '0')}`;
-    
+    const tomorrowStr = new Date(localDate.getTime() + 86400000).toISOString().split('T')[0];
+
+    const stuDbRow = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(studentSession.user?.id || 0) || { id: 1 };
+    const stuDbId = stuDbRow.id;
+
+    const stuRegRow = db.prepare('SELECT course_id FROM registrations WHERE student_id = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1').get(stuDbId);
+    const stuCourseId = stuRegRow ? stuRegRow.course_id : 1;
+
+    // Ensure student's active registration and course window cover today cleanly
+    db.prepare(`UPDATE registrations SET start_date = ?, end_date = ?, assignment_confirmed = 1, confirmed_schedule_days = COALESCE(confirmed_schedule_days, 'Mon-Sun') WHERE student_id = ? AND course_id = ? AND deleted_at IS NULL`).run(todayStr, tomorrowStr, stuDbId, stuCourseId);
+    db.prepare(`UPDATE courses SET class_available = 1, class_timing = '00:01 AM - 11:59 PM', schedule_days = 'Mon-Sun' WHERE id = ?`).run(stuCourseId);
+
     // Check if attendance already marked in previous tests; if so, verify it's recorded
-    const existingAtt = db.prepare('SELECT id FROM attendance WHERE student_id = 1 AND date = ?').get(todayStr);
+    const existingAtt = db.prepare('SELECT id FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?').get(stuDbId, stuCourseId, todayStr);
     if (existingAtt) {
       assert(true, `Student attendance for today (${todayStr}) is recorded & validated in SQLite`, `Record ID: ${existingAtt.id}`);
       // Duplicate marking attempt must be blocked
@@ -234,14 +248,14 @@ async function runTests() {
         path: '/api/student/attendance/mark',
         method: 'POST',
         headers: { Cookie: studentSession.cookieHeader, 'X-Role': 'student' }
-      }, { course_id: 1 });
+      }, { course_id: stuCourseId });
       assert(dupMark.status === 400, 'Duplicate attendance on the same day blocked (HTTP 400)', dupMark.json?.message);
     } else {
       const attMark = await request({
         path: '/api/student/attendance/mark',
         method: 'POST',
         headers: { Cookie: studentSession.cookieHeader, 'X-Role': 'student' }
-      }, { course_id: 1 });
+      }, { course_id: stuCourseId });
       assert(attMark.status === 200, 'Student marks attendance for today successfully (HTTP 200)');
     }
 

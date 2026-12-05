@@ -1,13 +1,16 @@
 const { Client, Lead, FollowUp, EmployeeTask, EmployeeTarget, User, Student, Course } = require('../models');
 const EmployeeProof = require('../models/EmployeeProof');
 const logger = require('../utils/logger');
-const { getDb } = require('../config/database');
+const { getDb, flushDbToDisk } = require('../config/database');
+const { splitFullName, formatDisplayName } = require('../utils/helpers');
 const fs = require('fs');
 const path = require('path');
 
+const PROGRAM_TYPE_SQL = "LOWER(COALESCE(NULLIF(TRIM(r.program_type), ''), CASE WHEN r.internship_id IS NOT NULL THEN 'internship' ELSE COALESCE(c.category, 'training') END))";
+
 /**
- * Resolve the employee's unique referral code and build a SQL scope filter
- * so employees only ever see students referred by their own code.
+ * Resolve the employee's unique referral code and build SQL scope filters
+ * so employees only ever see students and internship enrollments attributed to their own code.
  */
 function getEmployeeReferralScope(db, reqUser) {
   const roleLower = String((reqUser && reqUser.role) || '').toLowerCase();
@@ -20,27 +23,115 @@ function getEmployeeReferralScope(db, reqUser) {
   }
 
   const refParam = referralCode || '';
+  // Students page: strictly students whose NEW account registration used this employee's referral code.
+  const whereClause = isAdmin
+    ? 's.deleted_at IS NULL'
+    : `s.deleted_at IS NULL AND (
+         s.referred_by = @empId
+         ${refParam ? "OR UPPER(TRIM(COALESCE(s.referral_code, ''))) = UPPER(@empRefCode)" : ''}
+         OR EXISTS (
+           SELECT 1 FROM referrals rfs
+           WHERE LOWER(TRIM(rfs.code)) = LOWER(TRIM(COALESCE(s.referral_code, '')))
+             AND rfs.employee_id = @empId
+         )
+       )`;
+
+  // Referred Enrollments page: strictly course enrollments (Training/Internship) submitted with this employee's referral code,
+  // regardless of whether the student account was new or already existing. Never auto-inherit from student registration referral.
+  const internshipWhereClause = isAdmin
+    ? 's.deleted_at IS NULL AND r.deleted_at IS NULL'
+    : `s.deleted_at IS NULL AND r.deleted_at IS NULL AND (
+         r.referred_by = @empId
+         OR (
+           COALESCE(NULLIF(TRIM(r.referral_code), ''), '') != ''
+           AND (
+             ${refParam ? "UPPER(TRIM(r.referral_code)) = UPPER(@empRefCode) OR " : ''}
+             EXISTS (SELECT 1 FROM referrals rf WHERE LOWER(TRIM(rf.code)) = LOWER(TRIM(r.referral_code)) AND rf.employee_id = @empId)
+           )
+         )
+       )`;
+
   return {
     isAdmin,
     employeeId: reqUser.id,
     referralCode,
-    whereClause: isAdmin
-      ? 's.deleted_at IS NULL'
-      : `s.deleted_at IS NULL AND (
-           s.referred_by = @empId
-           ${refParam ? "OR UPPER(COALESCE(s.referral_code, '')) = UPPER(@empRefCode)" : ''}
-           OR EXISTS (
-             SELECT 1 FROM registrations rx
-             LEFT JOIN referrals rf ON LOWER(rx.referral_code) = LOWER(rf.code)
-             WHERE rx.student_id = s.id
-               AND (
-                 rf.employee_id = @empId
-                 ${refParam ? "OR UPPER(COALESCE(rx.referral_code, '')) = UPPER(@empRefCode)" : ''}
-               )
-           )
-         )`,
+    whereClause,
+    internshipWhereClause,
     params: { empId: reqUser.id, empRefCode: refParam }
   };
+}
+
+/**
+ * Attach all enrolled courses and internships onto each unique student row without multiplying rows.
+ */
+function hydrateReferredStudents(db, studentRows, scope) {
+  if (!studentRows || studentRows.length === 0) return [];
+  const ids = studentRows.map(s => s.id);
+  const placeholders = ids.map(() => '?').join(', ');
+  const regRows = db.prepare(`
+    SELECT
+      r.id,
+      r.registration_id,
+      r.student_id,
+      r.course_id,
+      r.internship_id,
+      c.title as course_title,
+      ${PROGRAM_TYPE_SQL} as program_type,
+      COALESCE(r.batch_name, c.batch_name) as batch_name,
+      COALESCE(r.mode, c.mode, 'online') as mode,
+      r.start_date,
+      r.end_date,
+      r.status,
+      r.referral_code,
+      r.created_at
+    FROM registrations r
+    JOIN courses c ON r.course_id = c.id
+    WHERE r.student_id IN (${placeholders})
+      AND r.deleted_at IS NULL
+    ORDER BY r.created_at DESC, r.id DESC
+  `).all(...ids);
+
+  const byStudent = new Map();
+  for (const reg of regRows) {
+    if (!byStudent.has(reg.student_id)) byStudent.set(reg.student_id, []);
+    byStudent.get(reg.student_id).push({
+      id: reg.id,
+      registration_id: reg.registration_id,
+      course_id: reg.course_id,
+      course_title: reg.course_title,
+      program_type: reg.program_type === 'internship' ? 'internship' : 'training',
+      batch_name: reg.batch_name || 'Default Batch',
+      mode: reg.mode || 'online',
+      start_date: reg.start_date || null,
+      end_date: reg.end_date || null,
+      status: reg.status || 'confirmed',
+      referral_code: reg.referral_code || null,
+      created_at: reg.created_at
+    });
+  }
+
+  return studentRows.map(s => {
+    const programs = byStudent.get(s.id) || [];
+    const activePrograms = programs.filter(p => String(p.status || '').toLowerCase() !== 'cancelled');
+    const latestActive = activePrograms[0] || null;
+    const isEnrolled = activePrograms.length > 0;
+    const effectiveReferralCode = (s.referral_code && String(s.referral_code).trim()) || (!scope.isAdmin ? scope.referralCode : null);
+
+    return {
+      ...s,
+      programs,
+      active_programs: activePrograms,
+      program_count: activePrograms.length,
+      internship_count: activePrograms.filter(p => p.program_type === 'internship').length,
+      training_count: activePrograms.filter(p => p.program_type !== 'internship').length,
+      is_enrolled: isEnrolled,
+      enrollment_status: isEnrolled ? 'enrolled' : 'not_enrolled',
+      effective_referral_code: effectiveReferralCode,
+      course_title: latestActive ? latestActive.course_title : null,
+      batch_name: latestActive ? latestActive.batch_name : null,
+      reg_status: latestActive ? latestActive.status : null
+    };
+  });
 }
 
 const employeeController = {
@@ -64,20 +155,57 @@ const employeeController = {
       const performance = EmployeeTarget.getPerformanceMetrics(employeeId);
 
       // Strictly only students referred by this employee's unique referral code
+      const totalRefRow = db.prepare(`SELECT COUNT(*) as cnt FROM students s WHERE ${scope.whereClause}`).get(scope.params);
+      const referredStudentsCount = totalRefRow ? parseInt(totalRefRow.cnt, 10) || 0 : 0;
+
       const referredStudents = db.prepare(`
         SELECT s.id, s.student_id, s.first_name, s.last_name, s.email, s.phone, s.college,
                s.referral_code, s.created_at,
-               (SELECT c.title FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as course_title,
-               (SELECT r.status FROM registrations r WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as reg_status
+               (SELECT c.title FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id AND r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 1) as course_title,
+               (SELECT r.status FROM registrations r WHERE r.student_id = s.id AND r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 1) as reg_status
         FROM students s
         WHERE ${scope.whereClause}
         ORDER BY s.created_at DESC
-        LIMIT 20
+        LIMIT 25
       `).all(scope.params);
 
-      // Uploaded work proofs + assigned tasks for proof dropdown
+      // Assigned mentor courses for this employee (course-level or batch-level trainer assignment)
+      const mentorFullName = formatDisplayName(req.user.first_name, req.user.last_name, '');
+      const mentorCourses = db.prepare(`
+        SELECT DISTINCT c.*,
+               COALESCE(
+                 (SELECT b.name FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
+                 c.batch_name
+               ) as effective_batch_name,
+               COALESCE(
+                 (SELECT b.class_timing FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
+                 c.class_timing
+               ) as effective_class_timing,
+               COALESCE(
+                 (SELECT b.classroom_location FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
+                 c.classroom_location
+               ) as effective_classroom_location,
+               (SELECT COUNT(DISTINCT r.student_id) FROM registrations r WHERE r.course_id = c.id AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled') as enrolled_count
+        FROM courses c
+        WHERE c.is_active = 1 AND c.deleted_at IS NULL
+          AND (
+            c.trainer_id = ?
+            OR EXISTS (
+              SELECT 1 FROM batches b
+              WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ?
+            )
+            OR (c.trainer_id IS NULL AND ? != '' AND LOWER(TRIM(COALESCE(c.trainer_name, ''))) = LOWER(TRIM(?)))
+          )
+        ORDER BY c.id DESC
+      `).all(employeeId, employeeId, employeeId, employeeId, employeeId, mentorFullName, mentorFullName).map(mc => ({
+        ...mc,
+        batch_name: mc.effective_batch_name || mc.batch_name,
+        class_timing: mc.effective_class_timing || mc.class_timing,
+        classroom_location: mc.effective_classroom_location || mc.classroom_location
+      })) || [];
+
+      // Assigned tasks for priority queue
       const myTasks = EmployeeTask.findAll({ assigned_to: employeeId });
-      const uploadedProofs = EmployeeProof.getByEmployee(employeeId);
 
       // Today's Follow-ups
       const todayFollowUps = FollowUp.findAll({
@@ -106,9 +234,9 @@ const employeeController = {
         user: req.user,
         referralCode: scope.referralCode,
         referredStudents,
-        referredStudentsCount: referredStudents.length,
+        referredStudentsCount,
+        mentorCourses,
         myTasks,
-        uploadedProofs,
         clientStats,
         pipelineStats,
         followUpStats,
@@ -138,16 +266,19 @@ const employeeController = {
   async clients(req, res) {
     try {
       const employeeId = req.user.id;
+      const roleLower = String((req.user && req.user.role) || '').toLowerCase();
+      const isAdmin = ['admin', 'super_admin'].includes(roleLower);
       const { search, industry, location, status } = req.query;
 
       const clients = Client.findAll({
         search,
         industry,
         location,
-        status
+        status,
+        ...(isAdmin ? {} : { assigned_or_unassigned: employeeId })
       });
 
-      const stats = Client.getStats();
+      const stats = Client.getStats(isAdmin ? null : employeeId);
 
       res.render('employee/clients', {
         layout: 'layouts/employee',
@@ -370,20 +501,20 @@ const employeeController = {
         params.q = `%${search}%`;
       }
 
-      const students = db.prepare(`
+      const rawStudents = db.prepare(`
         SELECT 
           s.id, s.student_id, s.first_name, s.last_name, s.email, s.phone,
-          s.college, s.department, s.year_of_study, s.status, s.referral_code, s.created_at,
-          (SELECT c.title FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as course_title,
-          (SELECT COALESCE(r.batch_name, c.batch_name) FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as batch_name,
-          (SELECT r.status FROM registrations r WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as reg_status,
-          (SELECT r.total_amount FROM registrations r WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as total_amount,
-          (SELECT r.paid_amount FROM registrations r WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as paid_amount,
-          (SELECT r.balance_amount FROM registrations r WHERE r.student_id = s.id ORDER BY r.created_at DESC LIMIT 1) as balance_amount
+          s.college, s.department, s.degree, s.year_of_study, s.status, s.referral_code, s.referred_by, s.created_at
         FROM students s
         WHERE ${scope.whereClause}${extraWhere}
-        ORDER BY s.created_at DESC
+        ORDER BY s.created_at DESC, s.id DESC
       `).all(params) || [];
+
+      const students = hydrateReferredStudents(db, rawStudents, scope);
+      const totalReferredCount = students.length;
+      const enrolledCount = students.filter(s => s.is_enrolled).length;
+      const notEnrolledCount = totalReferredCount - enrolledCount;
+      const collegesCount = new Set(students.map(s => (s.college || '').trim()).filter(Boolean)).size;
 
       res.render('employee/students', {
         layout: 'layouts/employee',
@@ -394,6 +525,10 @@ const employeeController = {
         referralCode: scope.referralCode,
         isAdminView: scope.isAdmin,
         students,
+        totalReferredCount,
+        enrolledCount,
+        notEnrolledCount,
+        collegesCount,
         search
       });
     } catch (error) {
@@ -405,6 +540,44 @@ const employeeController = {
         message: 'Failed to load student directory.',
         user: req.user
       });
+    }
+  },
+
+  /**
+   * GET /api/employee/students/:id
+   * Read-only student details with all enrolled courses & internships (scoped to authorized employee)
+   */
+  async studentDetail(req, res) {
+    try {
+      const db = getDb();
+      const scope = getEmployeeReferralScope(db, req.user);
+      const rawId = String(req.params.id || '').trim();
+      const isNumeric = /^\d+$/.test(rawId);
+
+      const exists = isNumeric
+        ? db.prepare('SELECT id FROM students WHERE id = ? AND deleted_at IS NULL').get(parseInt(rawId, 10))
+        : db.prepare('SELECT id FROM students WHERE student_id = ? AND deleted_at IS NULL').get(rawId);
+
+      if (!exists) {
+        return res.status(404).json({ success: false, message: 'Student not found.' });
+      }
+
+      const authorizedRow = db.prepare(`
+        SELECT s.id, s.student_id, s.first_name, s.last_name, s.email, s.phone,
+               s.college, s.department, s.degree, s.year_of_study, s.status, s.referral_code, s.referred_by, s.created_at
+        FROM students s
+        WHERE s.id = @targetId AND (${scope.whereClause})
+      `).get({ ...scope.params, targetId: exists.id });
+
+      if (!authorizedRow) {
+        return res.status(403).json({ success: false, message: 'Access denied: you are not authorized to view this student.' });
+      }
+
+      const [student] = hydrateReferredStudents(db, [authorizedRow], scope);
+      return res.json({ success: true, data: { student } });
+    } catch (error) {
+      logger.error('Employee studentDetail error:', error);
+      return res.status(500).json({ success: false, message: 'Failed to load student details.' });
     }
   },
 
@@ -438,6 +611,58 @@ const employeeController = {
         message: 'Failed to load employee profile.',
         user: req.user
       });
+    }
+  },
+
+  /**
+   * POST /api/employee/profile
+   * POST /api/employee/profile/update
+   */
+  async updateProfile(req, res) {
+    try {
+      const db = getDb();
+      const { first_name, last_name, phone, department, designation } = req.body;
+      if (!first_name || !String(first_name).trim()) {
+        return res.status(400).json({ success: false, message: 'First name is required.' });
+      }
+      const { normalizeNamePair } = require('../utils/helpers');
+      const parsed = normalizeNamePair(first_name, last_name);
+      const current = db.prepare('SELECT id, photo FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id);
+      if (!current) {
+        return res.status(404).json({ success: false, message: 'Employee user not found.' });
+      }
+      const photoPath = req.file ? `/uploads/photos/${req.file.filename}` : current.photo;
+
+      db.prepare(`
+        UPDATE users
+        SET first_name = ?,
+            last_name = ?,
+            phone = COALESCE(?, phone),
+            department = COALESCE(?, department),
+            designation = COALESCE(?, designation),
+            photo = COALESCE(?, photo),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(
+        parsed.first_name,
+        parsed.last_name,
+        phone !== undefined ? String(phone).trim() : null,
+        department !== undefined ? String(department).trim() : null,
+        designation !== undefined ? String(designation).trim() : null,
+        photoPath || null,
+        req.user.id
+      );
+
+      flushDbToDisk();
+      res.json({
+        success: true,
+        message: 'Profile updated successfully!',
+        photo: photoPath || null,
+        name: formatDisplayName(parsed.first_name, parsed.last_name, req.user.email)
+      });
+    } catch (error) {
+      logger.error('Employee updateProfile error:', error);
+      res.status(500).json({ success: false, message: 'Failed to update profile.' });
     }
   },
 
@@ -861,6 +1086,23 @@ const employeeController = {
         assigned_by: req.user.id,
         assigned_by_name: assignerName
       };
+      if (taskPayload.status === 'pending') taskPayload.status = 'todo';
+      if (req.body.link_url && String(req.body.link_url).trim()) {
+        const rawUrl = String(req.body.link_url).trim();
+        let parsedUrl = null;
+        try { parsedUrl = new URL(rawUrl); } catch (_) {}
+        if (!parsedUrl || !['http:', 'https:'].includes(parsedUrl.protocol)) {
+          if (req.file && req.file.path) { try { require('fs').unlinkSync(req.file.path); } catch (e) {} }
+          return res.status(400).json({ success: false, message: 'Task link URL must be a valid http(s) URL (e.g. Google Doc / Form / Sheet link).' });
+        }
+        taskPayload.link_url = rawUrl;
+        taskPayload.link_title = req.body.link_title ? String(req.body.link_title).trim() : null;
+        taskPayload.link_type = req.body.link_type ? String(req.body.link_type).trim() : 'Google Doc';
+      } else {
+        taskPayload.link_url = null;
+        taskPayload.link_title = null;
+        taskPayload.link_type = null;
+      }
       if (req.file) {
         const ext = path.extname(req.file.originalname || req.file.filename).toLowerCase().replace('.', '');
         taskPayload.attachment_name = req.file.filename;
@@ -874,6 +1116,7 @@ const employeeController = {
         ? EmployeeTask.createMany(assigneeIds, taskPayload)
         : [EmployeeTask.create({ ...taskPayload, assigned_to: assigneeIds[0] })];
       const task = createdTasks[0];
+      flushDbToDisk();
 
       try {
         logAudit(req, {
@@ -1031,6 +1274,25 @@ const employeeController = {
 
       const path = require('path');
       const updateData = { ...req.body };
+      if (updateData.status === 'pending') updateData.status = 'todo';
+      if (req.body.link_url !== undefined) {
+        const rawUrl = String(req.body.link_url || '').trim();
+        if (rawUrl) {
+          let parsedUrl = null;
+          try { parsedUrl = new URL(rawUrl); } catch (_) {}
+          if (!parsedUrl || !['http:', 'https:'].includes(parsedUrl.protocol)) {
+            if (req.file && req.file.path) { try { require('fs').unlinkSync(req.file.path); } catch (e) {} }
+            return res.status(400).json({ success: false, message: 'Task link URL must be a valid http(s) URL.' });
+          }
+          updateData.link_url = rawUrl;
+          updateData.link_title = req.body.link_title ? String(req.body.link_title).trim() : null;
+          updateData.link_type = req.body.link_type ? String(req.body.link_type).trim() : 'Google Doc';
+        } else {
+          updateData.link_url = null;
+          updateData.link_title = null;
+          updateData.link_type = null;
+        }
+      }
       if (req.file) {
         const ext = path.extname(req.file.originalname || req.file.filename).toLowerCase().replace('.', '');
         updateData.attachment_name = req.file.filename;
@@ -1041,6 +1303,7 @@ const employeeController = {
       }
 
       const task = EmployeeTask.update(req.params.id, updateData);
+      flushDbToDisk();
 
       try {
         logAudit(req, {
@@ -1233,36 +1496,148 @@ const employeeController = {
   },
 
   /**
-   * GET /employee/internships (Leads > Internships)
-   * Student internship details, editable same as admin
+   * GET /api/employee/proofs/:id/attachment
+   * Download or view uploaded work proof document
+   */
+  async downloadProof(req, res) {
+    try {
+      const os = require('os');
+      const proof = EmployeeProof.findById(req.params.id);
+      if (!proof) return res.status(404).json({ success: false, message: 'Proof document not found.' });
+      const roleLower = String((req.user && req.user.role) || '').toLowerCase();
+      const isAdmin = ['admin', 'super_admin'].includes(roleLower);
+      if (!isAdmin && proof.employee_id !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'Access denied for this proof document.' });
+      }
+      const fileName = proof.file_name || path.basename(proof.file_path || '');
+      const candidates = [
+        path.join(__dirname, '..', 'public', 'uploads', 'proofs', fileName),
+        path.join(os.tmpdir(), 'uploads', 'proofs', fileName)
+      ];
+      const filePath = candidates.find(p => fs.existsSync(p));
+      if (!filePath) return res.status(404).json({ success: false, message: 'Proof file not found on disk.' });
+
+      const mimeMap = {
+        pdf: 'application/pdf',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+      };
+      const ext = String(proof.file_ext || path.extname(fileName).slice(1)).toLowerCase();
+      const dlName = String(proof.original_name || fileName).replace(/["\r\n]/g, '_');
+      const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+      res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${dlName}"`);
+      return res.sendFile(path.resolve(filePath));
+    } catch (e) {
+      logger.error('downloadProof error:', e);
+      return res.status(500).json({ success: false, message: e.message });
+    }
+  },
+
+  /**
+   * GET /api/employee/proofs/:id/attachment/preview
+   */
+  async previewProof(req, res) {
+    try {
+      const os = require('os');
+      const { buildDocumentPreview } = require('../utils/docPreview');
+      const proof = EmployeeProof.findById(req.params.id);
+      if (!proof) return res.status(404).json({ success: false, message: 'Proof document not found.' });
+      const roleLower = String((req.user && req.user.role) || '').toLowerCase();
+      const isAdmin = ['admin', 'super_admin'].includes(roleLower);
+      if (!isAdmin && proof.employee_id !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'Access denied for this proof document.' });
+      }
+      const fileName = proof.file_name || path.basename(proof.file_path || '');
+      const candidates = [
+        path.join(__dirname, '..', 'public', 'uploads', 'proofs', fileName),
+        path.join(os.tmpdir(), 'uploads', 'proofs', fileName)
+      ];
+      const filePath = candidates.find(p => fs.existsSync(p));
+      if (!filePath) return res.status(404).json({ success: false, message: 'Proof file not found on disk.' });
+
+      const ext = String(proof.file_ext || path.extname(fileName).slice(1)).toLowerCase();
+      const rawUrl = `/api/employee/proofs/${proof.id}/attachment`;
+      const buffer = ext === 'pdf' ? null : fs.readFileSync(filePath);
+      const preview = buildDocumentPreview(buffer, ext, proof.original_name || fileName, rawUrl);
+      return res.json({ success: true, preview });
+    } catch (e) {
+      logger.error('previewProof error:', e);
+      return res.status(500).json({ success: false, message: e.message || 'Could not generate preview.' });
+    }
+  },
+
+  /**
+   * GET /employee/internships (Referred Courses & Internships)
+   * Displays unique enrollments (training + internship) attributed to the logged-in employee without financial/fee data.
    */
   async internships(req, res) {
     try {
       const db = getDb();
       const scope = getEmployeeReferralScope(db, req.user);
-      const internships = db.prepare(`
+      const batchService = require('../services/batchService');
+      const todayStr = batchService.getTodayIST();
+      const typeParam = String(req.query.type || req.query.program_type || 'all').trim().toLowerCase();
+      const typeSql = typeParam === 'training'
+        ? ` AND ${PROGRAM_TYPE_SQL} = 'training'`
+        : (typeParam === 'internship' ? ` AND ${PROGRAM_TYPE_SQL} = 'internship'` : '');
+
+      const rawRows = db.prepare(`
         SELECT 
-          r.*,
+          r.id, r.registration_id, r.student_id, r.course_id, r.internship_id,
+          r.duration_track_id, r.duration_days, r.duration_unit, r.assignment_confirmed,
+          r.batch_id, r.batch_name as reg_batch_name,
+          r.trainer_id as reg_trainer_id, r.trainer_name as reg_trainer_name,
+          r.class_timing as reg_class_timing, r.classroom_location as reg_classroom_location,
+          r.start_date, r.end_date, r.mode, r.status, r.notes, r.requirements, r.created_at,
+          ${PROGRAM_TYPE_SQL} as program_type,
+          s.student_id as student_code,
           s.first_name, s.last_name, s.email, s.phone, s.college, s.department, s.degree, s.year_of_study,
-          c.title as course_title, c.batch_name as course_batch, c.duration as course_duration, c.price as course_price,
-          c.mode as course_mode
+          s.referral_code as student_referral_code,
+          c.title as course_title, c.batch_name as course_batch, c.duration as course_duration,
+          c.trainer_name as course_trainer_name, c.class_timing as course_class_timing, c.classroom_location as course_classroom_location,
+          b.name as b_name, b.batch_code, b.trainer_name as batch_trainer_name, b.class_timing as batch_class_timing, b.classroom_location as batch_classroom_location,
+          dt.label as track_label, dt.duration_days as track_duration_days,
+          COALESCE(r.mode, b.mode, c.mode, 'online') as course_mode, c.category,
+          r.referral_code,
+          NULLIF(TRIM(r.referral_code), '') as effective_referral_code
         FROM registrations r
         JOIN students s ON r.student_id = s.id
         JOIN courses c ON r.course_id = c.id
-        WHERE r.deleted_at IS NULL AND (${scope.whereClause})
-        ORDER BY r.created_at DESC
+        LEFT JOIN batches b ON r.batch_id = b.id
+        LEFT JOIN duration_tracks dt ON r.duration_track_id = dt.id
+        WHERE (${scope.internshipWhereClause})${typeSql}
+        ORDER BY r.created_at DESC, r.id DESC
       `).all(scope.params) || [];
 
-      const courses = db.prepare('SELECT id, title, duration, mode, batch_name, price FROM courses WHERE is_active = 1').all() || [];
+      const internships = rawRows.map(item => {
+        const tl = batchService.computeEnrollmentTimeline(item, todayStr);
+        return {
+          ...item,
+          program_type: item.program_type === 'internship' ? 'internship' : 'training',
+          isPendingAssignment: tl.isPendingAssignment,
+          batch_name: tl.isPendingAssignment ? 'Pending Batch Assignment' : tl.effectiveBatchName,
+          trainer_name: tl.isPendingAssignment ? 'Trainer Pending Assignment' : tl.effectiveTrainerName,
+          class_timing: tl.isPendingAssignment ? 'Timing TBA' : tl.effectiveTiming,
+          classroom_location: tl.isPendingAssignment ? 'Location TBA' : tl.effectiveLocation,
+          start_date: tl.startDate,
+          end_date: tl.endDate,
+          course_duration: tl.durationLabel
+        };
+      });
+
+      const courses = db.prepare('SELECT id, title, duration, mode, batch_name, category FROM courses WHERE is_active = 1 AND deleted_at IS NULL').all() || [];
 
       res.render('employee/internships', {
         layout: 'layouts/employee',
-        title: 'Referred Internships - Employee Portal',
-        pageTitle: 'Referred Student Internships',
+        title: 'Referred Enrollments - Employee Portal',
+        pageTitle: 'Referred Enrollments',
         currentPath: '/employee/internships',
         user: req.user,
         referralCode: scope.referralCode,
-        isAdminView: scope.isAdmin,
+        isAdminView: false,
+        initialTypeFilter: typeParam,
         internships,
         courses
       });
@@ -1272,9 +1647,84 @@ const employeeController = {
         layout: 'layouts/employee',
         title: 'Error - AROX ERP',
         code: 500,
-        message: 'Failed to load internships.',
+        message: 'Failed to load referred courses and internships.',
         user: req.user
       });
+    }
+  },
+
+  /**
+   * GET /api/employee/internships/:id
+   * Read-only enrollment detail (scoped to authorized employee, strictly excludes financial/fee fields)
+   */
+  async internshipDetail(req, res) {
+    try {
+      const db = getDb();
+      const scope = getEmployeeReferralScope(db, req.user);
+      const batchService = require('../services/batchService');
+      const rawId = String(req.params.id || '').trim();
+      const isNumeric = /^\d+$/.test(rawId);
+
+      const exists = db.prepare(`
+        SELECT r.id
+        FROM registrations r
+        JOIN students s ON r.student_id = s.id
+        JOIN courses c ON r.course_id = c.id
+        WHERE ${isNumeric ? 'r.id = ?' : 'r.registration_id = ?'}
+          AND r.deleted_at IS NULL
+          AND s.deleted_at IS NULL
+      `).get(isNumeric ? parseInt(rawId, 10) : rawId);
+
+      if (!exists) {
+        return res.status(404).json({ success: false, message: 'Enrollment record not found.' });
+      }
+
+      const rawItem = db.prepare(`
+        SELECT
+          r.id, r.registration_id, r.student_id, r.course_id, r.internship_id,
+          r.duration_track_id, r.duration_days, r.duration_unit, r.assignment_confirmed,
+          r.batch_id, r.batch_name as reg_batch_name,
+          r.trainer_name as reg_trainer_name, r.class_timing as reg_class_timing, r.classroom_location as reg_classroom_location,
+          r.start_date, r.end_date, r.mode, r.status, r.notes, r.requirements, r.created_at,
+          ${PROGRAM_TYPE_SQL} as program_type,
+          s.student_id as student_code,
+          s.first_name, s.last_name, s.email, s.phone, s.college, s.department, s.degree, s.year_of_study,
+          c.title as course_title, c.batch_name as course_batch, c.duration as course_duration,
+          b.name as b_name, b.batch_code, b.trainer_name as batch_trainer_name, b.class_timing as batch_class_timing, b.classroom_location as batch_classroom_location,
+          dt.label as track_label, dt.duration_days as track_duration_days,
+          COALESCE(r.mode, b.mode, c.mode, 'online') as course_mode,
+          r.referral_code,
+          NULLIF(TRIM(r.referral_code), '') as effective_referral_code
+        FROM registrations r
+        JOIN students s ON r.student_id = s.id
+        JOIN courses c ON r.course_id = c.id
+        LEFT JOIN batches b ON r.batch_id = b.id
+        LEFT JOIN duration_tracks dt ON r.duration_track_id = dt.id
+        WHERE r.id = @regId AND (${scope.internshipWhereClause})
+      `).get({ ...scope.params, regId: exists.id });
+
+      if (!rawItem) {
+        return res.status(403).json({ success: false, message: 'Access denied: you are not authorized to view this enrollment.' });
+      }
+
+      const tl = batchService.computeEnrollmentTimeline(rawItem, batchService.getTodayIST());
+      const internship = {
+        ...rawItem,
+        program_type: rawItem.program_type === 'internship' ? 'internship' : 'training',
+        isPendingAssignment: tl.isPendingAssignment,
+        batch_name: tl.isPendingAssignment ? 'Pending Batch Assignment' : tl.effectiveBatchName,
+        trainer_name: tl.isPendingAssignment ? 'Trainer Pending Assignment' : tl.effectiveTrainerName,
+        class_timing: tl.isPendingAssignment ? 'Timing TBA' : tl.effectiveTiming,
+        classroom_location: tl.isPendingAssignment ? 'Location TBA' : tl.effectiveLocation,
+        start_date: tl.startDate,
+        end_date: tl.endDate,
+        course_duration: tl.durationLabel
+      };
+
+      return res.json({ success: true, data: { internship } });
+    } catch (error) {
+      logger.error('Employee internshipDetail error:', error);
+      return res.status(500).json({ success: false, message: 'Failed to load enrollment details.' });
     }
   },
 
@@ -1373,6 +1823,10 @@ const employeeController = {
           WHERE c.deleted_at IS NULL
         `;
         const cliParams = [];
+        if (!scope.isAdmin) {
+          cliSql += ' AND (c.assigned_to = ? OR c.assigned_to IS NULL)';
+          cliParams.push(req.user.id);
+        }
         if (search) {
           cliSql += ' AND (c.contact_person LIKE ? OR c.company_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)';
           const term = `%${search}%`;
@@ -1514,6 +1968,7 @@ const employeeController = {
         file_ext: ext,
         file_size: req.file.size || 0
       });
+      flushDbToDisk();
 
       const syncService = require('../services/syncService');
       const empName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || req.user.email;
@@ -1562,6 +2017,7 @@ const employeeController = {
       }
 
       EmployeeProof.deleteById(id);
+      flushDbToDisk();
       if (existing.file_name) {
         const diskPath = path.join(__dirname, '..', 'public', 'uploads', 'proofs', existing.file_name);
         try { if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath); } catch (e) {}

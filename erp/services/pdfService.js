@@ -83,7 +83,7 @@ class PDFService {
           ['Program', course.title],
           ['Duration', course.duration || 'N/A'],
           ['Mode', (registration.mode || course.mode || 'Online').charAt(0).toUpperCase() + (registration.mode || course.mode || 'online').slice(1)],
-          ['Batch', registration.batch_name || course.batch_name || 'N/A'],
+          ['Batch', registration.batch_name || 'Awaiting Allocation'],
           ['Start Date', registration.start_date ? formatDate(registration.start_date) : 'TBD'],
           ['End Date', registration.end_date ? formatDate(registration.end_date) : 'TBD'],
         ];

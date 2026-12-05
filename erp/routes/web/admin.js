@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../../middleware/auth');
 const roleGuard = require('../../middleware/roleGuard');
+const upload = require('../../middleware/upload');
+const { getDb } = require('../../config/database');
 
 // Controllers
 const dashboardController = require('../../controllers/admin/dashboardController');
@@ -21,7 +23,7 @@ const employeeController = require('../../controllers/employeeController');
 router.use(authenticate);
 router.use(roleGuard('admin', 'super_admin'));
 
-// Helper: load students list for generators
+// Helper: load deduplicated students list for generators (1 entry per permanent student_id)
 function loadStudentsList() {
   try {
     const { getDb } = require('../../config/database');
@@ -29,11 +31,28 @@ function loadStudentsList() {
     return db.prepare(`
       SELECT 
         s.id, s.student_id, s.first_name, s.last_name, s.email, s.college, s.department,
-        r.batch_name, r.status as reg_status, c.title as course_title, c.start_date, c.end_date
+        (SELECT COALESCE(NULLIF(TRIM(r2.batch_name), ''), b2.name, c2.batch_name)
+         FROM registrations r2
+         LEFT JOIN batches b2 ON r2.batch_id = b2.id
+         LEFT JOIN courses c2 ON r2.course_id = c2.id
+         WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled'
+         ORDER BY r2.id DESC LIMIT 1) as batch_name,
+        (SELECT r2.status FROM registrations r2
+         WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled'
+         ORDER BY r2.id DESC LIMIT 1) as reg_status,
+        (SELECT c2.title FROM registrations r2 JOIN courses c2 ON r2.course_id = c2.id
+         WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled'
+         ORDER BY r2.id DESC LIMIT 1) as course_title,
+        (SELECT COALESCE(r2.start_date, c2.start_date) FROM registrations r2 LEFT JOIN courses c2 ON r2.course_id = c2.id
+         WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled'
+         ORDER BY r2.id DESC LIMIT 1) as start_date,
+        (SELECT COALESCE(r2.end_date, c2.end_date) FROM registrations r2 LEFT JOIN courses c2 ON r2.course_id = c2.id
+         WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled'
+         ORDER BY r2.id DESC LIMIT 1) as end_date
       FROM students s
-      LEFT JOIN registrations r ON r.student_id = s.id
-      LEFT JOIN courses c ON r.course_id = c.id
-      ORDER BY s.first_name ASC
+      WHERE s.deleted_at IS NULL
+      GROUP BY s.id
+      ORDER BY s.first_name ASC, s.id ASC
     `).all();
   } catch (e) {
     console.error('loadStudentsList error:', e);
@@ -49,10 +68,11 @@ router.get('/reports', crmController.reports);
 router.get('/students', studentsController.index);
 router.get('/students/:id', studentsController.show);
 router.post('/students', studentsController.create);
+router.post('/students/:id/reset-password', studentsController.resetPassword);
 router.put('/students/:id', studentsController.update);
 router.post('/students/:id', studentsController.update);
 router.delete('/students/:id', studentsController.delete);
-router.get(['/internships', '/registrations'], registrationsController.internshipsIndex);
+router.get(['/enrollments', '/internships', '/registrations'], registrationsController.internshipsIndex);
 
 // --- Referrals ---
 router.get('/referrals', referralsController.index);
@@ -60,17 +80,38 @@ router.get('/referrals', referralsController.index);
 // --- Reviews ---
 router.get('/reviews', reviewsController.index);
 
-// --- Courses ---
-router.get('/courses', coursesController.index);
-router.get('/courses/new', (req, res) => res.redirect('/admin/courses'));
-router.get('/courses/:id/edit', (req, res) => res.redirect('/admin/courses'));
+// --- Courses page removed from Admin panel -> redirect to unified Enrollments & Batches hub ---
+router.get('/courses', (req, res) => res.redirect('/admin/enrollments'));
+router.get('/courses/new', (req, res) => res.redirect('/admin/enrollments'));
+router.get('/courses/:id/edit', (req, res) => res.redirect('/admin/enrollments'));
+router.get('/courses/:id/hierarchy', coursesController.listCourseHierarchy);
 router.post('/courses', coursesController.create);
 router.put('/courses/:id', coursesController.update);
+router.put('/courses/:id/curriculum', coursesController.updateCurriculum);
+router.post('/courses/:id/tracks', coursesController.createTrack);
+router.delete('/courses/tracks/:trackId', coursesController.deleteTrack);
+router.post('/courses/:id/batches', coursesController.createBatch);
+router.get('/batches/:batchId/students', coursesController.listBatchStudents);
+router.post('/batches/:batchId/students', coursesController.addStudentsToBatch);
+router.delete('/batches/:batchId/students/:registrationId', coursesController.removeStudentFromBatch);
+router.post('/batches/:batchId/remove-student/:registrationId', coursesController.removeStudentFromBatch);
+router.put('/batches/:batchId', coursesController.updateBatch);
+router.put('/batches/:batchId/today-class', coursesController.updateBatchTodayClass);
+router.post('/batches/:batchId/today-class', coursesController.updateBatchTodayClass);
+router.post('/batches/assign-bulk', coursesController.assignBulkBatch);
+router.delete('/batches/:batchId', coursesController.deleteBatch);
+router.get('/schedule-overrides', coursesController.listScheduleOverrides);
+router.post('/schedule-overrides', coursesController.upsertScheduleOverride);
+router.delete('/schedule-overrides/:id', coursesController.deleteScheduleOverride);
 router.put('/courses/:id/status', coursesController.updateStatus);
+router.post('/courses/:id/archive', coursesController.archive);
+router.put('/courses/:id/today-class', coursesController.updateTodayClass);
+router.post('/courses/:id/today-class', coursesController.updateTodayClass);
 router.delete('/courses/:id', coursesController.delete);
 
 // --- Registrations (Legacy view & details) ---
 router.get('/registrations/:id', registrationsController.show);
+router.post('/registrations/:id/assign-batch', coursesController.assignRegistrationBatch);
 router.put('/registrations/:id/status', registrationsController.updateStatus);
 router.post('/registrations/:id/status', registrationsController.updateStatus);
 router.put('/registrations/:id', registrationController.update);
@@ -87,13 +128,47 @@ router.post('/attendance/full-100', adminAttendanceController.markFull100);
 // GENERATORS - Individual Pages
 // ============================================================
 
-// Certificate Generator
+// Certificate Generator & Approval Queue
 router.get('/generators/certificate', (req, res) => {
+  const Certificate = require('../../models/Certificate');
+  const certificateService = require('../../services/certificateService');
+  const db = getDb();
+  let certificateQueue = [];
+  let eligibleCandidates = [];
+  try {
+    certificateQueue = Certificate.listAll() || [];
+    const existingRegIds = new Set(certificateQueue.map(c => c.registration_id).filter(Boolean));
+    const regs = db.prepare(`
+      SELECT r.id
+      FROM registrations r
+      JOIN students s ON r.student_id = s.id
+      LEFT JOIN batches b ON r.batch_id = b.id
+      WHERE r.deleted_at IS NULL AND s.deleted_at IS NULL
+        AND (
+          LOWER(COALESCE(r.status, '')) = 'completed'
+          OR (COALESCE(r.end_date, b.end_date) IS NOT NULL AND DATE(COALESCE(r.end_date, b.end_date)) <= DATE('now') AND LOWER(COALESCE(r.status, '')) IN ('confirmed', 'active'))
+        )
+      ORDER BY r.id DESC
+      LIMIT 60
+    `).all() || [];
+    regs.forEach(r => {
+      if (!existingRegIds.has(r.id)) {
+        const ev = certificateService.evaluateRegistrationEligibility(r.id);
+        if (ev.eligible && ev.registration) {
+          eligibleCandidates.push(ev);
+        }
+      }
+    });
+  } catch (_) {}
+
   res.render('admin/generators/certificate', {
     layout: 'layouts/admin',
-    pageTitle: 'Certificate Generator',
+    pageTitle: 'Certificate Generator & Approvals',
+    currentPath: '/admin/generators/certificate',
     user: req.user,
-    students: loadStudentsList()
+    students: loadStudentsList(),
+    certificateQueue,
+    eligibleCandidates
   });
 });
 
@@ -102,6 +177,7 @@ router.get(['/generators/offer-letter', '/generators/offerletter'], (req, res) =
   res.render('admin/generators/offerletter', {
     layout: 'layouts/admin',
     pageTitle: 'Offer Letter Generator',
+    currentPath: '/admin/generators/offer-letter',
     user: req.user,
     students: loadStudentsList()
   });
@@ -112,6 +188,7 @@ router.get('/generators/attendance', (req, res) => {
   res.render('admin/generators/attendance', {
     layout: 'layouts/admin',
     pageTitle: 'Attendance Generator',
+    currentPath: '/admin/generators/attendance',
     user: req.user,
     students: loadStudentsList()
   });
@@ -122,6 +199,7 @@ router.get('/generators/project', (req, res) => {
   res.render('admin/generators/project', {
     layout: 'layouts/admin',
     pageTitle: 'Project Generator',
+    currentPath: '/admin/generators/project',
     user: req.user,
     students: loadStudentsList()
   });
@@ -139,7 +217,9 @@ router.get('/coupons', (req, res) => res.redirect('/admin/settings'));
 // ============================================
 router.get('/employees', usersController.employeesIndex);
 router.post('/employees', roleGuard('admin', 'super_admin'), usersController.create);
+router.post('/employees/:id/reset-password', roleGuard('admin', 'super_admin'), usersController.resetPassword);
 router.put('/employees/:id', roleGuard('admin', 'super_admin'), usersController.update);
+router.post('/employees/:id', roleGuard('admin', 'super_admin'), usersController.update);
 router.delete('/employees/:id', roleGuard('admin', 'super_admin'), usersController.delete);
 router.get('/staff', (req, res) => res.redirect('/admin/employees'));
 
@@ -164,7 +244,9 @@ router.post('/performance/targets', crmController.setTarget);
 // ============================================================
 router.get('/users', roleGuard('admin', 'super_admin'), usersController.index);
 router.post('/users', roleGuard('admin', 'super_admin'), usersController.create);
+router.post('/users/:id/reset-password', roleGuard('admin', 'super_admin'), usersController.resetPassword);
 router.put('/users/:id', roleGuard('admin', 'super_admin'), usersController.update);
+router.post('/users/:id', roleGuard('admin', 'super_admin'), usersController.update);
 router.put('/users/:id/status', roleGuard('admin', 'super_admin'), usersController.updateStatus);
 router.delete('/users/:id', roleGuard('admin', 'super_admin'), usersController.delete);
 
@@ -175,7 +257,7 @@ router.post('/settings', roleGuard('admin', 'super_admin'), crmController.update
 router.put('/settings', roleGuard('admin', 'super_admin'), crmController.updateSettings);
 
 router.get('/profile', crmController.profile);
-router.post('/profile', crmController.updateProfile);
-router.put('/profile', crmController.updateProfile);
+router.post('/profile', upload.single('photo'), crmController.updateProfile);
+router.put('/profile', upload.single('photo'), crmController.updateProfile);
 
 module.exports = router;

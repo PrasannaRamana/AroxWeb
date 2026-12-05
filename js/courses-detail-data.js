@@ -5731,6 +5731,8 @@ const coursesData = [
 const courseSlugAliases = {
     'full-stack-web-engineering': 'full-stack-web-development',
     'python-backend-microservices': 'python-dev',
+    'python-full-stack-development': 'python-dev',
+    'ai-agent-engineering': 'ai-agent-internship',
     'python-full-stack': 'python-dev',
     'java-full-stack': 'java-fsd',
     'aws-cloud-computing': 'cloud-aws',
@@ -5788,8 +5790,8 @@ function getCourseBySlug(slug) {
     // Dynamic Generator for all course IDs (e.g. power-bi, salesforce, vlsi-design, etc.)
     const titleWords = spaced.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
     return {
-        slug: hyphenated || cleanSlug,
-        id: hyphenated || cleanSlug,
+        slug: hyphenated || raw || 'course',
+        id: hyphenated || raw || 'course',
         title: titleWords,
         category: 'Professional Track',
         badge: 'CERTIFIED PROGRAM',

@@ -1,9 +1,10 @@
 const jwt = require('jsonwebtoken');
 const authConfig = require('../config/auth');
 const { getDb } = require('../config/database');
+const { formatDisplayName } = require('../utils/helpers');
 
 /**
- * Safely verify JWT and retrieve fresh active user record
+ * Safely verify JWT and retrieve fresh active user record in a single query
  */
 function verifyAndGetUser(token) {
   if (!token) return null;
@@ -12,17 +13,34 @@ function verifyAndGetUser(token) {
     if (!decoded || !decoded.id) return null;
 
     const db = getDb();
-    const user = db.prepare('SELECT id, email, role_id, status, first_name, last_name FROM users WHERE id = ?').get(decoded.id);
+    const user = db.prepare(`
+      SELECT u.id, u.email, u.role_id, u.status, u.first_name, u.last_name,
+             u.photo, u.token_version, r.name as role_name,
+             (SELECT s.photo FROM students s WHERE s.user_id = u.id AND s.deleted_at IS NULL LIMIT 1) as student_photo
+      FROM users u
+      LEFT JOIN roles r ON u.role_id = r.id
+      WHERE u.id = ? AND u.deleted_at IS NULL
+    `).get(decoded.id);
     if (!user || user.status !== 'active') return null;
 
-    const role = db.prepare('SELECT name FROM roles WHERE id = ?').get(user.role_id);
+    const currentTokenVer = Number(user.token_version || 0);
+    if (decoded.tv !== undefined) {
+      if (Number(decoded.tv) !== currentTokenVer) return null;
+    } else if (currentTokenVer > 0) {
+      return null;
+    }
+
+    const effectivePhoto = user.photo || user.student_photo || null;
     return {
       id: user.id,
       email: user.email,
       roleId: user.role_id,
-      role: role ? role.name : 'student',
+      role: user.role_name || 'student',
       first_name: user.first_name || '',
-      last_name: user.last_name || ''
+      last_name: user.last_name || '',
+      name: formatDisplayName(user.first_name, user.last_name, user.email ? user.email.split('@')[0] : 'AROX User'),
+      photo: effectivePhoto,
+      token_version: currentTokenVer
     };
   } catch (e) {
     return null;
@@ -52,19 +70,32 @@ function extractContextualToken(req) {
   const referer = req.headers.referer || req.headers.referrer || '';
   const xRole = (req.headers['x-role'] || '').toLowerCase();
 
-  // 2. Admin context
-  if (fullPath.startsWith('/admin') || fullPath.startsWith('/api/admin') || referer.includes('/admin') || ['admin', 'super_admin'].includes(xRole)) {
+  const hasSegmentPrefix = (pathStr, prefix) => pathStr === prefix || pathStr.startsWith(prefix + '/') || pathStr.startsWith(prefix + '?');
+
+  // 2. Admin context (including /api/students used by Admin Generators)
+  const isAdminPath = hasSegmentPrefix(fullPath, '/admin') || hasSegmentPrefix(fullPath, '/api/admin') || hasSegmentPrefix(fullPath, '/api/students');
+  if (isAdminPath || referer.includes('/admin') || ['admin', 'super_admin'].includes(xRole)) {
     if (req.cookies.admin_token) return req.cookies.admin_token;
+    if (isAdminPath || ['admin', 'super_admin'].includes(xRole)) {
+      if (hasSegmentPrefix(fullPath, '/api/students')) {
+        return req.cookies.employee_token || req.cookies.student_token || req.cookies.token || null;
+      }
+      return null;
+    }
   }
 
   // 3. Employee context
-  if (fullPath.startsWith('/employee') || fullPath.startsWith('/api/employee') || referer.includes('/employee') || ['employee', 'trainer', 'staff'].includes(xRole)) {
+  const isEmpPath = hasSegmentPrefix(fullPath, '/employee') || hasSegmentPrefix(fullPath, '/api/employee');
+  if (isEmpPath || referer.includes('/employee') || ['employee', 'trainer', 'staff'].includes(xRole)) {
     if (req.cookies.employee_token) return req.cookies.employee_token;
+    if (isEmpPath || ['employee', 'trainer', 'staff'].includes(xRole)) return null;
   }
 
   // 4. Student context
-  if (fullPath.startsWith('/student') || fullPath.startsWith('/api/student') || referer.includes('/student') || xRole === 'student') {
+  const isStuPath = hasSegmentPrefix(fullPath, '/student') || hasSegmentPrefix(fullPath, '/api/student');
+  if (isStuPath || referer.includes('/student') || xRole === 'student') {
     if (req.cookies.student_token) return req.cookies.student_token;
+    if (isStuPath || xRole === 'student') return null;
   }
 
   // 5. Contextual fallbacks based on target path

@@ -21,9 +21,9 @@ function validate(req, res, next) {
 // Registration - Step 1: Personal Info
 const personalInfoRules = [
   body('first_name').trim().notEmpty().withMessage('First name is required')
-    .isLength({ min: 2, max: 50 }).withMessage('First name must be 2-50 characters'),
-  body('last_name').trim().notEmpty().withMessage('Last name is required')
-    .isLength({ min: 1, max: 50 }).withMessage('Last name must be 1-50 characters'),
+    .isLength({ min: 1, max: 50 }).withMessage('First name must be 1-50 characters'),
+  body('last_name').optional({ checkFalsy: true }).trim()
+    .isLength({ max: 50 }).withMessage('Last name must be at most 50 characters'),
   body('email').trim().isEmail().withMessage('Valid email is required')
     .normalizeEmail({ gmail_remove_dots: false }),
   body('phone').trim().notEmpty().withMessage('Phone number is required')

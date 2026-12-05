@@ -1,7 +1,8 @@
 const { Client, Lead, FollowUp, EmployeeTask, EmployeeTarget, User, Student, Course } = require('../../models');
 const EmployeeProof = require('../../models/EmployeeProof');
 const logger = require('../../utils/logger');
-const { getDb } = require('../../config/database');
+const { getDb, flushDbToDisk } = require('../../config/database');
+const { normalizeNamePair, formatDisplayName } = require('../../utils/helpers');
 
 const crmController = {
   /**
@@ -431,17 +432,27 @@ const crmController = {
   async updateProfile(req, res) {
     try {
       const { first_name, last_name, phone } = req.body;
-      if (!first_name) {
+      if (!first_name || !String(first_name).trim()) {
         return res.status(400).json({ success: false, message: 'First name is required.' });
       }
+      const parsed = normalizeNamePair(first_name, last_name);
       const db = getDb();
+      const current = db.prepare('SELECT id, photo FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id);
+      const photoPath = req.file ? `/uploads/photos/${req.file.filename}` : (current ? current.photo : null);
+
       db.prepare(`
         UPDATE users 
-        SET first_name = ?, last_name = ?, phone = ?, updated_at = CURRENT_TIMESTAMP
+        SET first_name = ?, last_name = ?, phone = ?, photo = COALESCE(?, photo), updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
-      `).run(first_name.trim(), (last_name || '').trim(), (phone || '').trim(), req.user.id);
+      `).run(parsed.first_name, parsed.last_name, (phone || '').trim(), photoPath || null, req.user.id);
 
-      res.json({ success: true, message: 'Profile updated successfully!' });
+      flushDbToDisk();
+      res.json({
+        success: true,
+        message: 'Profile updated successfully!',
+        photo: photoPath || null,
+        name: formatDisplayName(parsed.first_name, parsed.last_name, req.user.email)
+      });
     } catch (error) {
       logger.error('Admin update profile error:', error);
       res.status(500).json({ success: false, message: 'Failed to update profile.' });

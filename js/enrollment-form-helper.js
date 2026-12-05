@@ -279,6 +279,17 @@
       if (sel) sel.selectedIndex = 0;
     });
 
+    const schedCustomWrap = document.getElementById('form-schedule-custom-wrap');
+    if (schedCustomWrap) schedCustomWrap.style.display = 'none';
+    document.querySelectorAll('input[name="customScheduleDay"]').forEach((cb) => {
+      cb.checked = false;
+    });
+    const endPreviewEl = document.getElementById('form-expected-end-preview');
+    if (endPreviewEl) {
+      endPreviewEl.style.display = 'none';
+      endPreviewEl.textContent = '';
+    }
+
     populateSpecializations('');
 
     ['university-other-wrap', 'degree-other-wrap', 'spec-other-wrap'].forEach((id) => {
@@ -384,13 +395,415 @@
     `;
   }
 
+  const PENDING_ENROLL_KEY = 'arox_pending_enrollment_v1';
+
+  function savePendingEnrollment(extra = {}) {
+    try {
+      const acad = getAcademicValues();
+      const draft = {
+        fullName: document.getElementById('form-name')?.value?.trim() || '',
+        email: document.getElementById('form-email')?.value?.trim() || '',
+        phone: document.getElementById('form-phone')?.value?.trim() || '',
+        gender: document.getElementById('form-gender')?.value || '',
+        college: document.getElementById('form-college')?.value?.trim() || '',
+        university: document.getElementById('form-university')?.value || '',
+        universityOther: document.getElementById('form-university-other')?.value?.trim() || '',
+        degree: document.getElementById('form-degree')?.value || '',
+        degreeOther: document.getElementById('form-degree-other')?.value?.trim() || '',
+        specialization: document.getElementById('form-spec')?.value || '',
+        specializationOther: document.getElementById('form-spec-other')?.value?.trim() || '',
+        gradYear: acad.gradYear || '',
+        startDate: document.getElementById('form-start-date')?.value || '',
+        learningMode: document.getElementById('form-learning-mode')?.value || '',
+        duration: document.getElementById('form-duration')?.value || '',
+        customScheduleDays: Array.from(document.querySelectorAll('input[name="customScheduleDay"]:checked')).map(c => c.value),
+        referralCode: document.getElementById('form-referral-code')?.value?.trim() || '',
+        ...extra,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(PENDING_ENROLL_KEY, JSON.stringify(draft));
+    } catch (e) {}
+  }
+
+  function consumePendingEnrollment() {
+    try {
+      const raw = localStorage.getItem(PENDING_ENROLL_KEY);
+      if (!raw) return null;
+      localStorage.removeItem(PENDING_ENROLL_KEY);
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.savedAt && (Date.now() - parsed.savedAt) > 3600 * 1000) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyDraftToModalForm(draft) {
+    if (!draft) return;
+    const setIf = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val && !el.value) el.value = val;
+    };
+    setIf('form-name', draft.fullName);
+    setIf('form-email', draft.email);
+    setIf('form-phone', draft.phone);
+    setIf('form-gender', draft.gender);
+    setIf('form-college', draft.college);
+    if (draft.university) {
+      const u = document.getElementById('form-university');
+      if (u) {
+        u.value = draft.university;
+        u.dispatchEvent(new Event('change'));
+        setIf('form-university-other', draft.universityOther);
+      }
+    }
+    if (draft.degree) {
+      const d = document.getElementById('form-degree');
+      if (d) {
+        d.value = draft.degree;
+        d.dispatchEvent(new Event('change'));
+        setIf('form-degree-other', draft.degreeOther);
+      }
+    }
+    if (draft.specialization) {
+      const s = document.getElementById('form-spec');
+      if (s) {
+        s.value = draft.specialization;
+        s.dispatchEvent(new Event('change'));
+        setIf('form-spec-other', draft.specializationOther);
+      }
+    }
+    setIf('form-grad-year', draft.gradYear);
+    setIf('form-start-date', draft.startDate);
+    setIf('form-learning-mode', draft.learningMode);
+    setIf('form-duration', draft.duration);
+    setIf('form-referral-code', draft.referralCode);
+  }
+
+  function buildReturnToLoginUrl(extraParams = {}) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('resumeApply', '1');
+      Object.entries(extraParams).forEach(([k, v]) => {
+        if (v) url.searchParams.set(k, v);
+      });
+      const ret = url.pathname + url.search + url.hash;
+      return `/login?role=student&returnTo=${encodeURIComponent(ret)}`;
+    } catch (e) {
+      return '/login?role=student';
+    }
+  }
+
+  async function prefillModalStudentSession(opts = {}) {
+    const emailEl = document.getElementById('form-email');
+    if (emailEl && emailEl.parentElement) {
+      let noteEl = document.getElementById('modal-student-session-hint');
+      if (!noteEl) {
+        noteEl = document.createElement('div');
+        noteEl.id = 'modal-student-session-hint';
+        noteEl.style.cssText = 'margin-top:6px;font-size:0.75rem;line-height:1.45;color:var(--muted,#64748b);';
+        emailEl.parentElement.appendChild(noteEl);
+      }
+      noteEl.innerHTML = `Already have an AROX Student account? <a href="#" id="modal-login-first-link" style="color:#0066ff;font-weight:700;text-decoration:underline;">Log in first &rarr;</a> to link under your existing Student ID.`;
+      const loginFirstLink = document.getElementById('modal-login-first-link');
+      if (loginFirstLink) {
+        loginFirstLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          savePendingEnrollment(opts);
+          window.location.href = buildReturnToLoginUrl();
+        });
+      }
+    }
+
+    try {
+      const res = await fetch('/api/auth/me', {
+        credentials: 'same-origin',
+        headers: { 'X-Role': 'student' }
+      });
+      if (!res.ok) {
+        if (emailEl) {
+          emailEl.readOnly = false;
+          emailEl.title = '';
+        }
+        return null;
+      }
+      const json = await res.json();
+      if (!json || !json.success || !json.data || String(json.data.role || '').toLowerCase() !== 'student') {
+        if (emailEl) {
+          emailEl.readOnly = false;
+          emailEl.title = '';
+        }
+        return null;
+      }
+      const u = json.data;
+      const st = u.student || {};
+      const fullName = [st.first_name || u.first_name, st.last_name || u.last_name].filter(Boolean).join(' ').trim() || u.name || '';
+      const accountEmail = (st.email || u.email || '').trim();
+      const cleanPhone = String(st.phone || u.phone || '').replace(/^\+91\s*/, '').trim();
+
+      const lockTitle = 'Locked to your existing AROX Student profile — update it in Student Portal → Settings';
+      const setField = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el || !val) return;
+        if (!el.value.trim()) el.value = val;
+      };
+      const lockField = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el || !val) return false;
+        el.value = val;
+        el.readOnly = true;
+        el.title = lockTitle;
+        el.style.background = '#f1f5f9';
+        el.style.color = '#64748b';
+        el.style.cursor = 'not-allowed';
+        return true;
+      };
+      const lockSelect = (id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = true;
+        el.title = lockTitle;
+        el.style.background = '#f1f5f9';
+        el.style.color = '#64748b';
+        el.style.cursor = 'not-allowed';
+      };
+
+      lockField('form-name', fullName);
+      if (accountEmail) {
+        const emailField = document.getElementById('form-email');
+        if (emailField) {
+          emailField.value = accountEmail;
+          emailField.readOnly = true;
+          emailField.title = 'Signed-in AROX Student account email';
+        }
+      }
+      lockField('form-phone', cleanPhone);
+      if (st.gender) {
+        const gEl = document.getElementById('form-gender');
+        if (gEl) {
+          gEl.value = String(st.gender).toLowerCase();
+          lockSelect('form-gender');
+        }
+      }
+      lockField('form-college', st.college);
+      if (st.university) {
+        const uSel = document.getElementById('form-university');
+        if (uSel) {
+          const hasOpt = Array.from(uSel.options).some(o => o.value === st.university);
+          uSel.value = hasOpt ? st.university : 'Other';
+          uSel.dispatchEvent(new Event('change'));
+          lockSelect('form-university');
+          if (!hasOpt) lockField('form-university-other', st.university);
+        }
+      }
+      if (st.degree) {
+        const dSel = document.getElementById('form-degree');
+        if (dSel) {
+          const hasOpt = Array.from(dSel.options).some(o => o.value === st.degree);
+          dSel.value = hasOpt ? st.degree : 'Other';
+          dSel.dispatchEvent(new Event('change'));
+          lockSelect('form-degree');
+          if (!hasOpt) lockField('form-degree-other', st.degree);
+        }
+      }
+      if (st.department) {
+        const sSel = document.getElementById('form-spec');
+        if (sSel) {
+          const hasOpt = Array.from(sSel.options).some(o => o.value === st.department);
+          sSel.value = hasOpt ? st.department : 'Other';
+          sSel.dispatchEvent(new Event('change'));
+          lockSelect('form-spec');
+          if (!hasOpt) lockField('form-spec-other', st.department);
+        }
+      }
+      if (st.graduation_year) {
+        const ySel = document.getElementById('form-grad-year');
+        if (ySel) {
+          ySel.value = String(st.graduation_year);
+          lockSelect('form-grad-year');
+        }
+      }
+      if (st.referral_code) {
+        setField('form-referral-code', String(st.referral_code).toUpperCase());
+      }
+
+      const noteEl = document.getElementById('modal-student-session-hint');
+      if (noteEl && accountEmail) {
+        noteEl.innerHTML = `<span style="color:#1d4ed8;font-weight:700;">Signed in as ${escapeHtml(accountEmail)}</span>${st.student_id ? ` (${escapeHtml(st.student_id)})` : ''} &mdash; enrollment will be linked to your permanent Student ID. Profile details are locked; update them in <a href="/student/settings" style="color:#0066ff;font-weight:700;text-decoration:underline;">Student Portal &rarr; Settings</a>.`;
+      }
+      return u;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function checkExistingStudentEmail(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      return { success: false, exists: false, invalid: true };
+    }
+    try {
+      const res = await fetch('/api/registrations/check-email', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'student' },
+        body: JSON.stringify({ email: clean })
+      });
+      const json = await res.json();
+      return { success: !!res.ok, exists: !!(json && json.exists), ...(json || {}) };
+    } catch (e) {
+      return { success: false, exists: false, error: true };
+    }
+  }
+
+  function renderExistingEmailLoginHtml() {
+    return renderApplyErrorHtml({
+      code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
+      message: 'An account with this email already exists. Please log in to continue enrollment under your existing Student ID.'
+    });
+  }
+
+  function renderApplyErrorHtml(data, extraDraft = {}) {
+    const code = data && data.code ? String(data.code) : '';
+    const msg = escapeHtml((data && data.message) || 'Could not complete enrollment. Please check your details and try again.');
+
+    if (code === 'LOGIN_REQUIRED_EXISTING_ACCOUNT') {
+      const loginHref = buildReturnToLoginUrl(extraDraft.returnParams || {});
+      return `
+        <div style="margin-top:8px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28);font-size:0.82rem;line-height:1.5;color:#b91c1c;">
+          <div style="font-weight:700;margin-bottom:6px;">Existing Student Account Detected</div>
+          <div>${msg}</div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="${loginHref}" class="arox-resume-login-link" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#0066ff;color:#fff;font-weight:700;text-decoration:none;font-size:0.78rem;">Log in &amp; Continue Enrollment &rarr;</a>
+          </div>
+        </div>
+      `;
+    }
+
+    if (code === 'ALREADY_ENROLLED') {
+      const targetCourseUrl = (data && data.existingCourseUrl) ? escapeHtml(data.existingCourseUrl) : '/student/courses';
+      return `
+        <div style="margin-top:8px;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:0.82rem;line-height:1.5;color:#92400e;">
+          <div style="font-weight:700;margin-bottom:6px;">Already Enrolled</div>
+          <div>${msg}</div>
+          <div style="margin-top:10px;">
+            <a href="${targetCourseUrl}" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#0f172a;color:#fff;font-weight:700;text-decoration:none;font-size:0.78rem;">View Course Details &rarr;</a>
+          </div>
+        </div>
+      `;
+    }
+
+    return `<div style="margin-top:6px;color:#dc2626;font-size:0.82rem;font-weight:600;">${msg}</div>`;
+  }
+
+  const SCHEDULE_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const SCHEDULE_DAY_TO_UTC = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+  function resolveScheduleString(modeOrValue, customDaysArr) {
+    const raw = String(modeOrValue || '').trim();
+    if (!raw) return '';
+    if (raw === 'Custom') {
+      const checked = Array.isArray(customDaysArr)
+        ? customDaysArr
+        : Array.from(document.querySelectorAll('input[name="customScheduleDay"]:checked')).map(c => c.value);
+      const picked = SCHEDULE_DAY_NAMES.filter(d => checked.includes(d));
+      return picked.join(',');
+    }
+    return raw;
+  }
+
+  function getAllowedWeekdaysClient(scheduleDays) {
+    const low = String(scheduleDays || 'Mon-Sat').toLowerCase().trim();
+    if (low === 'daily') return new Set([0, 1, 2, 3, 4, 5, 6]);
+    if (low === 'sat-sun' || low === 'weekend' || low === 'weekends') return new Set([0, 6]);
+    if (low === 'mon-fri') return new Set([1, 2, 3, 4, 5]);
+    if (low === 'mon-sat') return new Set([1, 2, 3, 4, 5, 6]);
+    const set = new Set();
+    low.split(/[,\s/|]+/).forEach((tok) => {
+      if (Object.prototype.hasOwnProperty.call(SCHEDULE_DAY_TO_UTC, tok)) {
+        set.add(SCHEDULE_DAY_TO_UTC[tok]);
+      }
+    });
+    return set.size ? set : new Set([1, 2, 3, 4, 5, 6]);
+  }
+
+  function parseDurationClient(durationLabel) {
+    const s = String(durationLabel || '').trim().toLowerCase();
+    const m = s.match(/(\d+)\s*(day|session|week|month|year)?/);
+    if (!m) return { days: 30, mode: 'calendar_days' };
+    const val = Math.max(1, parseInt(m[1], 10) || 30);
+    const unit = m[2] || 'days';
+    if (unit.startsWith('session')) return { days: val, mode: 'scheduled_sessions' };
+    if (unit.startsWith('week')) return { days: val * 7, mode: 'weeks' };
+    if (unit.startsWith('month')) return { days: val * 30, mode: 'months' };
+    if (unit.startsWith('year')) return { days: val * 365, mode: 'calendar_days' };
+    return { days: val, mode: 'calendar_days' };
+  }
+
+  function computeExpectedEndDateClient(startDateStr, durationLabel, scheduleDays, explicitMode) {
+    if (!startDateStr || !durationLabel) return null;
+    const clean = String(startDateStr).slice(0, 10);
+    const dt = new Date(`${clean}T00:00:00Z`);
+    if (isNaN(dt.getTime())) return null;
+    const parsed = parseDurationClient(durationLabel);
+    const mode = explicitMode || parsed.mode || 'calendar_days';
+    if (mode === 'scheduled_sessions') {
+      const allowed = getAllowedWeekdaysClient(scheduleDays || 'Mon-Sat');
+      let cur = new Date(dt.getTime());
+      let count = 0;
+      let guard = 0;
+      while (guard < parsed.days * 8 + 60) {
+        guard++;
+        if (allowed.has(cur.getUTCDay())) {
+          count++;
+          if (count >= parsed.days) break;
+        }
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+      return cur.toISOString().split('T')[0];
+    }
+    const endDt = new Date(dt.getTime());
+    endDt.setUTCDate(endDt.getUTCDate() + Math.max(1, parsed.days) - 1);
+    return endDt.toISOString().split('T')[0];
+  }
+
+  function getModalScheduleDays() {
+    return '';
+  }
+
+  function initScheduleSelector() {
+    const previewEl = document.getElementById('form-expected-end-preview');
+    if (previewEl) {
+      previewEl.style.display = 'none';
+      previewEl.textContent = '';
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', initScheduleSelector);
+  }
+
   window.AroxEnrollForm = {
     DEGREE_SPECIALIZATIONS,
+    SCHEDULE_DAY_NAMES,
     initAcademicCascadingSelects,
     populateSpecializations,
     getAcademicValues,
+    resolveScheduleString,
+    parseDurationClient,
+    computeExpectedEndDateClient,
+    getModalScheduleDays,
+    initScheduleSelector,
     resetEnrollmentModalForm,
-    buildSuccessSummaryHtml
+    buildSuccessSummaryHtml,
+    savePendingEnrollment,
+    consumePendingEnrollment,
+    applyDraftToModalForm,
+    buildReturnToLoginUrl,
+    prefillModalStudentSession,
+    checkExistingStudentEmail,
+    renderExistingEmailLoginHtml,
+    renderApplyErrorHtml
   };
 })(window);
 

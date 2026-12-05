@@ -229,9 +229,18 @@
             `).join('');
         }
 
-        // Apply links - navigates to apply.html or opens in-page modal
+        // Apply links - preserves explicit Training vs Internship classification
+        const detailUrlParams = new URLSearchParams(window.location.search);
+        const detailFromParam = (detailUrlParams.get('from') || detailUrlParams.get('tab') || detailUrlParams.get('type') || '').toLowerCase();
+        const resolvedDetailProgramType = (
+            detailFromParam === 'internship' ||
+            detailFromParam === 'internships' ||
+            window.location.pathname.toLowerCase().includes('/internship') ||
+            (detailFromParam !== 'training' && (String(course.category || '').toLowerCase().includes('internship') || Boolean(course.isInternship)))
+        ) ? 'internship' : 'training';
+        course._programType = resolvedDetailProgramType;
         const targetCourseParam = encodeURIComponent(course.title || course.slug || course.id);
-        const applyUrl = `apply.html?course=${targetCourseParam}`;
+        const applyUrl = `apply.html?course=${targetCourseParam}&from=${resolvedDetailProgramType}`;
 
         const applyLink = document.getElementById('apply-link');
         if (applyLink) {
@@ -821,13 +830,16 @@
             const startDate = document.getElementById('form-start-date')?.value || '';
             const learningMode = document.getElementById('form-learning-mode')?.value || '';
             const duration = document.getElementById('form-duration')?.value || '';
+            const expectedEnd = (window.AroxEnrollForm && startDate && duration)
+                ? window.AroxEnrollForm.computeExpectedEndDateClient(startDate, duration, 'Mon-Sat')
+                : '';
 
             const reqCheckboxes = document.querySelectorAll('input[name="req"]:checked');
             const reqs = Array.from(reqCheckboxes).map(c => c.value).join(', ') || 'None selected';
 
             summaryBox.innerHTML = `
                 <div style="font-weight: 700; color: var(--primary, #0066ff); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 10px; font-size: 0.9rem;">
-                    ${courseTitle}
+                    ${courseTitle} <span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(0,102,255,0.1);margin-left:6px;">${(course._programType || 'training') === 'internship' ? 'Internship' : 'Training'}</span>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px;">
                     <div><strong style="color:var(--heading);">Applicant:</strong> ${name}</div>
@@ -838,7 +850,7 @@
                     <div><strong style="color:var(--heading);">University:</strong> ${acad.university}</div>
                     <div><strong style="color:var(--heading);">Degree &amp; Spec:</strong> ${acad.degree} in ${acad.specialization} (${acad.gradYear})</div>
                     <div><strong style="color:var(--heading);">Learning Mode:</strong> ${learningMode}</div>
-                    <div><strong style="color:var(--heading);">Duration &amp; Start:</strong> ${duration} from ${startDate}</div>
+                    <div><strong style="color:var(--heading);">Duration &amp; Start:</strong> ${duration} from ${startDate}${expectedEnd ? ` (Est. End: ${expectedEnd})` : ''}</div>
                 </div>
                 <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);">
                     <strong style="color:var(--heading);">Requirements:</strong> ${reqs}
@@ -848,6 +860,104 @@
                     <strong style="color:var(--heading);">Referral Applied:</strong> <span style="color:#16a34a;font-weight:700;">${validatedReferralCode} (${validatedDiscount}% Off)</span>
                 </div>` : ''}
             `;
+        }
+
+        let detailLockActive = false;
+        let detailLockedScrollY = 0;
+        let detailLastTouchY = null;
+
+        function findDetailModalScroller(target) {
+            let el = target && target.nodeType === 1 ? target : null;
+            while (el && el !== document.body && el !== document.documentElement) {
+                if (el === backdrop) break;
+                const oy = window.getComputedStyle(el).overflowY;
+                if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && el.scrollHeight > el.clientHeight + 1) {
+                    return el;
+                }
+                el = el.parentElement;
+            }
+            return null;
+        }
+
+        function isDetailModalOpen() {
+            return backdrop.classList.contains('active') || backdrop.classList.contains('is-open');
+        }
+
+        function onDetailWheel(e) {
+            if (!isDetailModalOpen()) { unlockDetailScroll(); return; }
+            const scroller = findDetailModalScroller(e.target);
+            if (!scroller) { e.preventDefault(); e.stopPropagation(); return; }
+            const atTop = scroller.scrollTop <= 0;
+            const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+            if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) {
+                e.preventDefault();
+            }
+            e.stopPropagation();
+        }
+
+        function onDetailTouchStart(e) {
+            if (e.touches && e.touches.length > 0) detailLastTouchY = e.touches[0].clientY;
+        }
+
+        function onDetailTouchMove(e) {
+            if (!isDetailModalOpen()) { unlockDetailScroll(); return; }
+            const scroller = findDetailModalScroller(e.target);
+            if (!scroller) { e.preventDefault(); e.stopPropagation(); return; }
+            if (e.touches && e.touches.length > 0) {
+                const curY = e.touches[0].clientY;
+                const deltaY = detailLastTouchY !== null ? (detailLastTouchY - curY) : 0;
+                detailLastTouchY = curY;
+                const atTop = scroller.scrollTop <= 0;
+                const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+                if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+                    e.preventDefault();
+                }
+            }
+            e.stopPropagation();
+        }
+
+        function onDetailKeyDown(e) {
+            if (!isDetailModalOpen()) return;
+            const tag = e.target && e.target.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+            if (['Space', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+                const scroller = findDetailModalScroller(e.target);
+                if (!scroller || e.code === 'Space') e.preventDefault();
+            }
+        }
+
+        function onDetailScrollClamp() {
+            if (!detailLockActive) return;
+            if (!isDetailModalOpen()) { unlockDetailScroll(); return; }
+            if (Math.abs(window.scrollY - detailLockedScrollY) > 1 || window.scrollX !== 0) {
+                window.scrollTo({ top: detailLockedScrollY, left: 0, behavior: 'instant' });
+            }
+        }
+
+        function lockDetailScroll() {
+            if (detailLockActive) return;
+            detailLockActive = true;
+            detailLockedScrollY = window.scrollY;
+            document.documentElement.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+            window.addEventListener('wheel', onDetailWheel, { passive: false, capture: true });
+            window.addEventListener('touchstart', onDetailTouchStart, { passive: true, capture: true });
+            window.addEventListener('touchmove', onDetailTouchMove, { passive: false, capture: true });
+            window.addEventListener('keydown', onDetailKeyDown, { passive: false, capture: true });
+            window.addEventListener('scroll', onDetailScrollClamp, { passive: true, capture: true });
+        }
+
+        function unlockDetailScroll() {
+            if (!detailLockActive) return;
+            detailLockActive = false;
+            detailLastTouchY = null;
+            document.documentElement.style.overflow = '';
+            document.body.style.overflow = '';
+            window.removeEventListener('wheel', onDetailWheel, { capture: true });
+            window.removeEventListener('touchstart', onDetailTouchStart, { capture: true });
+            window.removeEventListener('touchmove', onDetailTouchMove, { capture: true });
+            window.removeEventListener('keydown', onDetailKeyDown, { capture: true });
+            window.removeEventListener('scroll', onDetailScrollClamp, { capture: true });
         }
 
         function openModal() {
@@ -868,13 +978,24 @@
             }
             const fullApplyLink = document.getElementById('detail-modal-full-apply');
             if (fullApplyLink) {
-                fullApplyLink.href = `apply.html?course=${encodeURIComponent(course.title || course.slug || course.id)}`;
+                const detParams = new URLSearchParams(window.location.search);
+                const detFrom = (detParams.get('from') || detParams.get('tab') || detParams.get('type') || '').toLowerCase();
+                const detType = course._programType || ((detFrom === 'internship' || detFrom === 'internships' || String(course.category || '').toLowerCase().includes('internship')) ? 'internship' : 'training');
+                fullApplyLink.href = `apply.html?course=${encodeURIComponent(course.title || course.slug || course.id)}&from=${detType}`;
+            }
+            if (window.AroxEnrollForm && typeof window.AroxEnrollForm.initScheduleSelector === 'function') {
+                window.AroxEnrollForm.initScheduleSelector();
             }
             setStep(1);
             backdrop.classList.add('is-open');
             backdrop.classList.add('active');
             backdrop.setAttribute('aria-hidden', 'false');
-            document.body.style.overflow = 'hidden';
+            lockDetailScroll();
+            if (window.AroxEnrollForm) {
+                const draft = window.AroxEnrollForm.consumePendingEnrollment();
+                if (draft) window.AroxEnrollForm.applyDraftToModalForm(draft);
+                window.AroxEnrollForm.prefillModalStudentSession({ courseSlug: course.slug || course.id || '' });
+            }
             const firstInput = document.getElementById('form-name');
             if (firstInput) setTimeout(() => firstInput.focus(), 80);
         }
@@ -883,7 +1004,7 @@
             backdrop.classList.remove('is-open');
             backdrop.classList.remove('active');
             backdrop.setAttribute('aria-hidden', 'true');
-            document.body.style.overflow = '';
+            unlockDetailScroll();
             validatedReferralCode = null;
             validatedDiscount = 0;
             const refInp = document.getElementById('form-referral-code');
@@ -918,8 +1039,39 @@
 
         // Step 1 -> Step 2
         const btnNextStep2 = document.getElementById('form-btn-next-step2');
+        const step1Email = document.getElementById('form-email');
+        const step1Error = document.getElementById('error-step1');
+
+        const checkGuestEmail = async () => {
+            if (!step1Email || step1Email.readOnly || step1Email.disabled) return false;
+            const value = step1Email.value.trim();
+            if (!value || !step1Email.checkValidity() || !window.AroxEnrollForm || typeof window.AroxEnrollForm.checkExistingStudentEmail !== 'function') return false;
+            if (step1Email.dataset.aroxCheckedEmail === value.toLowerCase()) {
+                return step1Email.dataset.aroxEmailExists === '1';
+            }
+            const result = await window.AroxEnrollForm.checkExistingStudentEmail(value);
+            step1Email.dataset.aroxCheckedEmail = value.toLowerCase();
+            step1Email.dataset.aroxEmailExists = result && result.exists ? '1' : '0';
+            if (result && result.exists) {
+                window.AroxEnrollForm.savePendingEnrollment({ courseSlug: course.slug || course.id || '' });
+                if (step1Error) step1Error.innerHTML = window.AroxEnrollForm.renderExistingEmailLoginHtml();
+                return true;
+            }
+            if (step1Error && step1Error.querySelector('a')) step1Error.innerHTML = '';
+            return false;
+        };
+
+        if (step1Email) {
+            step1Email.addEventListener('blur', checkGuestEmail);
+            step1Email.addEventListener('change', () => {
+                delete step1Email.dataset.aroxCheckedEmail;
+                delete step1Email.dataset.aroxEmailExists;
+                if (step1Error && step1Error.querySelector('a')) step1Error.innerHTML = '';
+            });
+        }
+
         if (btnNextStep2) {
-            btnNextStep2.addEventListener('click', () => {
+            btnNextStep2.addEventListener('click', async () => {
                 const name = document.getElementById('form-name');
                 const email = document.getElementById('form-email');
                 const phone = document.getElementById('form-phone');
@@ -930,6 +1082,8 @@
                 if (!email || !email.value.trim() || !email.checkValidity()) { if (err) err.textContent = 'Please enter a valid email address.'; if (email) email.focus(); return; }
                 if (!phone || !phone.value.trim() || phone.value.trim().length < 10) { if (err) err.textContent = 'Please enter a valid 10-digit mobile number.'; if (phone) phone.focus(); return; }
                 if (!gender || !gender.value) { if (err) err.textContent = 'Please select your gender.'; if (gender) gender.focus(); return; }
+
+                if (await checkGuestEmail()) return;
 
                 if (err) err.textContent = '';
                 setStep(2);
@@ -1031,53 +1185,25 @@
                         btnValidateRef.textContent = 'Applied ✓';
                         btnValidateRef.style.background = '#16a34a';
                     } else {
-                        const upper = code.toUpperCase();
-                        if (['AROX2026', 'TECHFEST15', 'AROX10', 'WELCOME10', 'STUDENT10'].includes(upper)) {
-                            const disc = upper.includes('15') ? 15 : (upper.includes('2026') ? 20 : 10);
-                            validatedReferralCode = upper;
-                            validatedDiscount = disc;
-                            if (statusMsg) {
-                                statusMsg.style.color = '#16a34a';
-                                statusMsg.textContent = `✓ Referral code "${upper}" applied! ${disc}% discount unlocked.`;
-                            }
-                            if (input) input.readOnly = true;
-                            btnValidateRef.textContent = 'Applied ✓';
-                            btnValidateRef.style.background = '#16a34a';
-                        } else {
-                            validatedReferralCode = null;
-                            validatedDiscount = 0;
-                            if (statusMsg) {
-                                statusMsg.style.color = '#ef4444';
-                                statusMsg.textContent = `✕ ${data.message || 'Invalid or expired referral code.'}`;
-                            }
-                            btnValidateRef.disabled = false;
-                            btnValidateRef.textContent = 'Apply';
-                        }
-                    }
-                } catch (err) {
-                    const upper = code.toUpperCase();
-                    if (statusMsg) statusMsg.style.display = 'block';
-                    if (['AROX2026', 'TECHFEST15', 'AROX10', 'WELCOME10', 'STUDENT10'].includes(upper)) {
-                        const disc = upper.includes('15') ? 15 : (upper.includes('2026') ? 20 : 10);
-                        validatedReferralCode = upper;
-                        validatedDiscount = disc;
-                        if (statusMsg) {
-                            statusMsg.style.color = '#16a34a';
-                            statusMsg.textContent = `✓ Referral code "${upper}" applied! ${disc}% discount unlocked.`;
-                        }
-                        if (input) input.readOnly = true;
-                        btnValidateRef.textContent = 'Applied ✓';
-                        btnValidateRef.style.background = '#16a34a';
-                    } else {
                         validatedReferralCode = null;
                         validatedDiscount = 0;
                         if (statusMsg) {
                             statusMsg.style.color = '#ef4444';
-                            statusMsg.textContent = '✕ Network error verifying referral code.';
+                            statusMsg.textContent = `✕ ${data.message || 'Invalid or expired referral code.'}`;
                         }
                         btnValidateRef.disabled = false;
                         btnValidateRef.textContent = 'Apply';
                     }
+                } catch (err) {
+                    if (statusMsg) statusMsg.style.display = 'block';
+                    validatedReferralCode = null;
+                    validatedDiscount = 0;
+                    if (statusMsg) {
+                        statusMsg.style.color = '#ef4444';
+                        statusMsg.textContent = '✕ Network error verifying referral code.';
+                    }
+                    btnValidateRef.disabled = false;
+                    btnValidateRef.textContent = 'Apply';
                 }
             });
         }
@@ -1101,9 +1227,10 @@
                 if (err) err.textContent = '';
 
                 const fullName = document.getElementById('form-name')?.value.trim() || '';
-                const nameParts = fullName.split(' ');
+                const nameParts = fullName.split(/\s+/);
                 const first = nameParts.shift() || '';
-                const last = nameParts.join(' ') || first;
+                const last = nameParts.join(' ');
+                const selectedReqs = Array.from(document.querySelectorAll('input[name="req"]:checked')).map(c => c.value).filter(Boolean);
                 const acad = window.AroxEnrollForm ? window.AroxEnrollForm.getAcademicValues() : {
                     university: document.getElementById('form-university')?.value || '',
                     degree: document.getElementById('form-degree')?.value || '',
@@ -1123,9 +1250,16 @@
                 payload.append('department', acad.specialization);
                 payload.append('graduation_year', acad.gradYear);
                 payload.append('course', course.title || 'Course Enrollment');
+                const detParamsSubmit = new URLSearchParams(window.location.search);
+                const detFromSubmit = (detParamsSubmit.get('from') || detParamsSubmit.get('tab') || detParamsSubmit.get('type') || '').toLowerCase();
+                const submitProgramType = course._programType || ((detFromSubmit === 'internship' || detFromSubmit === 'internships' || window.location.pathname.toLowerCase().includes('/internship') || String(course.category || '').toLowerCase().includes('internship')) ? 'internship' : 'training');
+                payload.append('program_type', submitProgramType);
                 payload.append('learning_mode', document.getElementById('form-learning-mode')?.value || '');
                 payload.append('course_duration', document.getElementById('form-duration')?.value || '');
                 payload.append('course_start_date', document.getElementById('form-start-date')?.value || '');
+                if (selectedReqs.length) {
+                    payload.append('requirements', selectedReqs.join(', '));
+                }
                 payload.append('referral_code', validatedReferralCode || (document.getElementById('form-referral-code') ? document.getElementById('form-referral-code').value.trim() : ''));
 
                 const randomId = 'AROX-2026-' + Math.floor(10000 + Math.random() * 90000);
@@ -1172,14 +1306,29 @@
                 try {
                     const response = await fetch('/api/registrations/apply', {
                         method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'X-Role': 'student' },
                         body: payload
                     });
                     const data = await response.json();
-                    const apiData = (data && data.data) ? data.data : null;
-                    const studentId = (apiData && apiData.studentId) ? apiData.studentId : randomId;
+                    if (!response.ok || !data || !data.success) {
+                        if (data && data.code === 'LOGIN_REQUIRED_EXISTING_ACCOUNT' && window.AroxEnrollForm) {
+                            window.AroxEnrollForm.savePendingEnrollment({ courseSlug: course.slug || course.id || '' });
+                        }
+                        if (err) {
+                            err.innerHTML = window.AroxEnrollForm
+                                ? window.AroxEnrollForm.renderApplyErrorHtml(data)
+                                : ((data && data.message) || 'Could not submit application. Please check your details.');
+                        }
+                        return;
+                    }
+                    const apiData = data.data || {};
+                    const studentId = apiData.studentId || '';
                     renderSuccess(studentId, apiData);
                 } catch (error) {
-                    renderSuccess(randomId, null);
+                    if (err) {
+                        err.textContent = 'Network error submitting application. Please try again.';
+                    }
                 } finally {
                     btn.disabled = false;
                     btn.innerHTML = origText;
@@ -1194,6 +1343,13 @@
                 openModal();
             });
         });
+
+        // Resume application cleanly after returning from login
+        try {
+            if (new URLSearchParams(window.location.search).get('resumeApply') === '1') {
+                setTimeout(() => openModal(), 150);
+            }
+        } catch (e) {}
     }
 
     // ─── 8. Main Initializer ───

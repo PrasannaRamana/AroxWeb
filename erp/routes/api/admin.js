@@ -99,4 +99,36 @@ router.delete('/proofs/:id', (req, res) => {
   }
 });
 
+// Admin User & Student Password Reset (never returns old password; invalidates old sessions)
+const usersController = require('../../controllers/admin/usersController');
+const studentsController = require('../../controllers/admin/studentsController');
+const coursesController = require('../../controllers/admin/coursesController');
+router.post('/users/:id/reset-password', usersController.resetPassword);
+router.delete('/users/:id', usersController.delete);
+router.delete('/employees/:id', usersController.delete);
+router.post('/students/:id/reset-password', studentsController.resetPassword);
+router.delete('/students/:id', studentsController.delete);
+
+// Admin Centralized Course -> Track -> Batch Hierarchy APIs
+router.get('/courses/:id/hierarchy', coursesController.listCourseHierarchy);
+router.put('/courses/:id/curriculum', coursesController.updateCurriculum);
+router.post('/courses/:id/tracks', coursesController.createTrack);
+router.delete('/courses/tracks/:trackId', coursesController.deleteTrack);
+router.post('/courses/:id/batches', coursesController.createBatch);
+router.post('/courses/:id/archive', coursesController.archive);
+router.get('/batches/:batchId/students', coursesController.listBatchStudents);
+router.post('/batches/:batchId/students', coursesController.addStudentsToBatch);
+router.delete('/batches/:batchId/students/:registrationId', coursesController.removeStudentFromBatch);
+router.post('/batches/:batchId/remove-student/:registrationId', coursesController.removeStudentFromBatch);
+router.put('/batches/:batchId', coursesController.updateBatch);
+router.put('/batches/:batchId/today-class', coursesController.updateBatchTodayClass);
+router.post('/batches/:batchId/today-class', coursesController.updateBatchTodayClass);
+router.post('/batches/assign-bulk', coursesController.assignBulkBatch);
+router.delete('/batches/:batchId', coursesController.deleteBatch);
+router.get('/schedule-overrides', coursesController.listScheduleOverrides);
+router.post('/schedule-overrides', coursesController.upsertScheduleOverride);
+router.delete('/schedule-overrides/:id', coursesController.deleteScheduleOverride);
+router.post('/registrations/:id/assign-batch', coursesController.assignRegistrationBatch);
+router.post('/projects/:submissionId/review', coursesController.reviewProjectSubmission);
+
 module.exports = router;

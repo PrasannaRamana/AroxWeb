@@ -5,7 +5,7 @@ const logger = require('../../utils/logger');
 exports.index = (req, res) => {
   try {
     const db = getDb();
-    const student = db.prepare('SELECT id, first_name, last_name FROM students WHERE user_id = ?').get(req.user.id);
+    const student = db.prepare('SELECT id, first_name, last_name FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
 
     const userId = req.user.id;
     const myReviews = Review.findAll({ user_id: userId }) || [];

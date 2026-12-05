@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">Find Clients & Corporate Partners</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Search, explore, edit, and convert corporate accounts and college partnerships</div>
   </div>
-  <button onclick="openAddClientModal()" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
+  <button onclick="openAddClientModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
     <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
     <span>Add New Client</span>
   </button>
@@ -20,7 +20,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="building-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Clients</div>
@@ -31,7 +31,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="handshake"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Active Partners</div>
@@ -42,7 +42,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="target"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">In Discussions</div>
@@ -53,7 +53,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="layers"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Industry Sectors</div>
@@ -96,14 +96,7 @@
       <option value="newest">Newest First</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= clients ? clients.length : 0 %> clients</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -175,7 +168,7 @@
                     data-email="<%= client.email %>"
                     data-phone="<%= client.phone %>"
                     onclick="handleConvertLeadClick(this)"
-                    style="padding: 4px 8px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;">
+                    style="padding: 4px 8px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;">
                     + Lead
                   </button>
                   <button type="button"
@@ -260,7 +253,7 @@
               data-email="<%= client.email %>"
               data-phone="<%= client.phone %>"
               onclick="handleConvertLeadClick(this)"
-              style="padding: 6px 10px; background: #000; color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              style="padding: 6px 10px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;">
               <i data-lucide="plus-circle" style="width: 12px; height: 12px;"></i>
               <span>+ Lead</span>
             </button>
@@ -312,13 +305,20 @@
         </div>
         <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Industry</label>
-          <select name="industry" id="modalClientIndustry" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
+          <select name="industry" id="modalClientIndustry" onchange="toggleEmpClientOtherIndustry(this.value)" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
             <option value="IT & Software">IT & Software</option>
             <option value="Education & Colleges">Education & Colleges</option>
             <option value="Healthcare Tech">Healthcare Tech</option>
             <option value="Financial Services">Financial Services</option>
             <option value="Manufacturing">Manufacturing</option>
+            <option value="E-Commerce & Retail">E-Commerce & Retail</option>
+            <option value="Automobile & EV">Automobile & EV</option>
+            <option value="Telecom & Networking">Telecom & Networking</option>
+            <option value="Robotics & Automation">Robotics & Automation</option>
+            <option value="Consulting & Staffing">Consulting & Staffing</option>
+            <option value="Other">Other — Specify Industry</option>
           </select>
+          <input type="text" id="modalClientIndustryCustom" placeholder="Enter custom industry..." style="display: none; width: 100%; height: 36px; margin-top: 6px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
         </div>
         <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Location / City</label>
@@ -355,7 +355,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
         <button type="button" onclick="closeAddClientModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveClientBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Client</button>
+        <button type="submit" id="saveClientBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Client</button>
       </div>
     </form>
   </div>
@@ -431,7 +431,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button type="button" onclick="closeConvertLeadModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveLeadBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Create Lead</button>
+        <button type="submit" id="saveLeadBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Create Lead</button>
       </div>
     </form>
   </div>
@@ -467,7 +467,18 @@
     document.getElementById('modalClientContact').value = c.contact_person || '';
     document.getElementById('modalClientPhone').value = c.phone || '';
     document.getElementById('modalClientEmail').value = c.email || '';
-    document.getElementById('modalClientIndustry').value = c.industry || 'IT & Software';
+    const indVal = c.industry || 'IT & Software';
+    const indSel = document.getElementById('modalClientIndustry');
+    const indCustom = document.getElementById('modalClientIndustryCustom');
+    const hasPreset = Array.from(indSel.options).some(o => o.value === indVal && o.value !== 'Other');
+    if (hasPreset) {
+      indSel.value = indVal;
+      toggleEmpClientOtherIndustry(indVal);
+    } else {
+      indSel.value = 'Other';
+      toggleEmpClientOtherIndustry('Other');
+      if (indCustom) indCustom.value = indVal;
+    }
     document.getElementById('modalClientLocation').value = c.location || '';
     document.getElementById('modalClientSize').value = c.company_size || '11-50';
     document.getElementById('modalClientStatus').value = c.status || 'prospect';
@@ -475,6 +486,14 @@
     document.getElementById('modalClientRequirements').value = c.requirements || '';
     document.getElementById('saveClientBtn').textContent = 'Update Client';
     document.getElementById('addClientModal').style.display = 'flex';
+  }
+
+  function toggleEmpClientOtherIndustry(val) {
+    const customInput = document.getElementById('modalClientIndustryCustom');
+    if (!customInput) return;
+    customInput.style.display = val === 'Other' ? 'block' : 'none';
+    customInput.required = val === 'Other';
+    if (val !== 'Other') customInput.value = '';
   }
 
   function closeAddClientModal() {
@@ -514,13 +533,17 @@
     const id = document.getElementById('modalClientId').value;
     const formData = new FormData(e.target);
     const data = Object.fromEntries(formData.entries());
+    if (data.industry === 'Other') {
+      const customVal = (document.getElementById('modalClientIndustryCustom') || {}).value || '';
+      data.industry = customVal.trim() || 'Other';
+    }
 
     try {
       const url = id ? `/api/employee/clients/${id}` : '/api/employee/clients';
       const method = id ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
         body: JSON.stringify(data)
       });
       const result = await res.json();

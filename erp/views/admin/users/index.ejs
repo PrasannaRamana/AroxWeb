@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">System Users & Credentials</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Manage user accounts, roles, access permissions, and authentication states</div>
   </div>
-  <button onclick="openAddUserModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
+  <button onclick="openAddUserModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
     <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i> Add New User
   </button>
 </div>
@@ -19,7 +19,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="users"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Users</div>
@@ -30,7 +30,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="user-check"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Active Logins</div>
@@ -41,7 +41,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="briefcase"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Employee Accounts</div>
@@ -52,7 +52,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="graduation-cap"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Student Accounts</div>
@@ -91,11 +91,6 @@
       <option value="newest">Newest Joined</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -110,8 +105,6 @@
     </button>
   </div>
 
-  <!-- Result Counter -->
-  <div class="catalogue-count-badge">Showing <%= users ? users.length : 0 %> users</div>
 </div>
 
 <!-- 1. LIST VIEW (Data Table) -->
@@ -132,7 +125,7 @@
         <tbody>
           <% if (users && users.length > 0) { %>
             <% users.forEach(u => { 
-              const fullName = `${u.first_name || ''} ${u.last_name || ''}`.trim();
+              const fullName = formatDisplayName(u.first_name, u.last_name, u.email);
               const uRole = (u.role || u.role_name || 'employee').toLowerCase();
               const uStatus = (u.is_active || u.status === 'active') ? 'active' : 'inactive';
             %>
@@ -181,15 +174,18 @@
                   </div>
                 </td>
                 <td style="text-align: right;">
-                  <div style="display: inline-flex; gap: 6px;">
+                  <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
                     <button type="button" onclick="openEditUserById('<%= u.id %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
                       Edit
                     </button>
-                    <% if (u.id !== user.id) { %>
-                      <button type="button" onclick="deleteUser('<%= u.id %>', '<%= fullName %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; font-weight: 600; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
+                    <button type="button" onclick="openAdminResetPasswordModal('/admin/users/<%= u.id %>/reset-password', '<%= fullName %>', '<%= u.email %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; cursor: pointer;">
+                      Reset Password
+                    </button>
+                    <% if (Number(u.id) !== Number(user.id) && uRole !== 'super_admin' && Number(u.role_id) !== 1) { %>
+                      <button type="button" data-delete-name="<%= fullName %>" onclick="deleteUser('<%= u.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 4px 8px; font-size: 11px; font-weight: 600; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
                         Delete
                       </button>
-                    <% } else { %>
+                    <% } else if (Number(u.id) === Number(user.id)) { %>
                       <span style="font-size: 11px; color: #64748B; font-style: italic; padding: 4px 6px;">(You)</span>
                     <% } %>
                   </div>
@@ -251,12 +247,15 @@
           <a href="mailto:<%= u.email %>" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; text-decoration: none; border-radius: 8px;">
             Email User
           </a>
-          <div style="display: inline-flex; gap: 6px;">
+          <div style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
             <button type="button" onclick="openEditUserById('<%= u.id %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; border-radius: 8px; cursor: pointer;">
               Edit
             </button>
+            <button type="button" onclick="openAdminResetPasswordModal('/admin/users/<%= u.id %>/reset-password', '<%= fullName %>', '<%= u.email %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; border-radius: 8px; cursor: pointer;">
+              Reset Password
+            </button>
             <% if (u.id !== user.id) { %>
-              <button type="button" onclick="deleteUser('<%= u.id %>', '<%= fullName %>')" class="erp-btn" style="padding: 6px 12px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer;">
+              <button type="button" data-delete-name="<%= fullName %>" onclick="deleteUser('<%= u.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 6px 12px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer;">
                 Delete
               </button>
             <% } %>
@@ -282,8 +281,8 @@
           <input type="text" name="first_name" required class="erp-input" style="font-size: 13px;">
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name *</label>
-          <input type="text" name="last_name" required class="erp-input" style="font-size: 13px;">
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name</label>
+          <input type="text" name="last_name" class="erp-input" style="font-size: 13px;" placeholder="Optional">
         </div>
       </div>
 
@@ -297,7 +296,6 @@
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">System Role *</label>
           <select name="role" required class="erp-input" style="font-size: 13px;">
             <option value="employee">Staff / Trainer</option>
-            <option value="admin">Administrator</option>
             <option value="student">Student</option>
           </select>
         </div>
@@ -311,7 +309,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" onclick="closeAddUserModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="addUserSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Create User</button>
+        <button type="submit" id="addUserSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Create User</button>
       </div>
     </form>
   </div>
@@ -334,8 +332,8 @@
           <input type="text" id="editUserFirst" name="first_name" required class="erp-input" style="font-size: 13px;">
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name *</label>
-          <input type="text" id="editUserLast" name="last_name" required class="erp-input" style="font-size: 13px;">
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name</label>
+          <input type="text" id="editUserLast" name="last_name" class="erp-input" style="font-size: 13px;" placeholder="Optional">
         </div>
       </div>
 
@@ -349,7 +347,6 @@
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">System Role *</label>
           <select id="editUserRole" name="role" required class="erp-input" style="font-size: 13px;">
             <option value="employee">Staff / Trainer</option>
-            <option value="admin">Administrator</option>
             <option value="student">Student</option>
           </select>
         </div>
@@ -371,7 +368,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" onclick="closeEditUserModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="editUserSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Changes</button>
+        <button type="submit" id="editUserSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Changes</button>
       </div>
     </form>
   </div>
@@ -386,7 +383,7 @@
     <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; padding: 14px; border-radius: 8px; margin-bottom: 18px;">
       <span id="tempPasswordDisplay" style="font-family: monospace; font-size: 20px; font-weight: 800; color: #000; letter-spacing: 2px;"></span>
     </div>
-    <button type="button" onclick="window.location.reload()" class="erp-btn erp-btn-primary" style="width: 100%; padding: 10px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">
+    <button type="button" onclick="window.location.reload()" class="erp-btn erp-btn-primary" style="width: 100%; padding: 10px; border-radius: 6px; font-weight: 600; cursor: pointer;">
       Done
     </button>
   </div>
@@ -405,13 +402,17 @@
   function openEditUserById(id) {
     const u = allUsersMap[id];
     if (!u) return console.warn('User not found:', id);
-    document.getElementById('editUserModalTitle').textContent = `Edit User: ${u.first_name} ${u.last_name || ''}`;
+    const uRoleLower = (u.role || u.role_name || 'employee').toLowerCase();
+    document.getElementById('editUserModalTitle').textContent = `Edit User: ${u.first_name} ${u.last_name || ''}`.trim();
     document.getElementById('editUserId').value = u.id;
     document.getElementById('editUserFirst').value = u.first_name || '';
     document.getElementById('editUserLast').value = u.last_name || '';
     document.getElementById('editUserEmail').value = u.email || '';
     document.getElementById('editUserPhone').value = u.phone || '';
-    document.getElementById('editUserRole').value = (u.role || u.role_name || 'employee').toLowerCase();
+    const roleSel = document.getElementById('editUserRole');
+    const isAdminAccount = (uRoleLower === 'admin' || uRoleLower === 'super_admin' || Number(u.role_id) === 1 || Number(u.role_id) === 2);
+    roleSel.value = isAdminAccount ? '' : uRoleLower;
+    roleSel.disabled = isAdminAccount;
     document.getElementById('editUserStatus').value = (u.is_active || u.status === 'active') ? 'active' : 'inactive';
     document.getElementById('editUserModal').style.display = 'flex';
   }
@@ -458,14 +459,15 @@
     errBox.style.display = 'none';
     btn.disabled = true;
 
+    const roleSel = document.getElementById('editUserRole');
     const payload = {
       first_name: document.getElementById('editUserFirst').value.trim(),
       last_name: document.getElementById('editUserLast').value.trim(),
       email: document.getElementById('editUserEmail').value.trim(),
       phone: document.getElementById('editUserPhone').value.trim(),
-      role: document.getElementById('editUserRole').value,
       status: document.getElementById('editUserStatus').value
     };
+    if (!roleSel.disabled) payload.role = roleSel.value;
 
     try {
       const res = await fetch(`/admin/users/${id}`, {
@@ -506,12 +508,15 @@
   }
 
   async function deleteUser(id, name) {
-    if (!confirm(`Are you sure you want to delete user account "${name}"?`)) return;
+    if (!confirm(`Are you sure you want to permanently delete user account "${name}"? This removes the account from the database and revokes login access.`)) return;
     try {
-      const res = await fetch('/admin/users/' + id, { method: 'DELETE' });
+      const res = await fetch('/admin/users/' + id, {
+        method: 'DELETE',
+        headers: { 'X-Role': 'admin', 'Accept': 'application/json' }
+      });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error);
+        throw new Error(data.error || data.message || 'Failed to delete user');
       }
       window.location.reload();
     } catch (err) {

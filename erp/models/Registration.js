@@ -12,7 +12,7 @@ class Registration {
       LEFT JOIN students s ON r.student_id = s.id
       LEFT JOIN courses c ON r.course_id = c.id
       LEFT JOIN internships i ON r.internship_id = i.id
-      WHERE r.id = ?
+      WHERE r.id = ? AND r.deleted_at IS NULL
     `).get(id);
   }
 
@@ -27,7 +27,7 @@ class Registration {
       LEFT JOIN students s ON r.student_id = s.id
       LEFT JOIN courses c ON r.course_id = c.id
       LEFT JOIN internships i ON r.internship_id = i.id
-      WHERE r.registration_id = ?
+      WHERE r.registration_id = ? AND r.deleted_at IS NULL
     `).get(registrationId);
   }
 
@@ -71,19 +71,19 @@ class Registration {
       FROM registrations r
       LEFT JOIN courses c ON r.course_id = c.id
       LEFT JOIN internships i ON r.internship_id = i.id
-      WHERE r.student_id = ?
+      WHERE r.student_id = ? AND r.deleted_at IS NULL
       ORDER BY r.created_at DESC
     `).all(studentId);
   }
 
   static getCount() {
     const db = getDb();
-    return db.prepare('SELECT COUNT(*) as count FROM registrations').get().count;
+    return db.prepare('SELECT COUNT(*) as count FROM registrations WHERE deleted_at IS NULL').get().count;
   }
 
   static getTodayCount() {
     const db = getDb();
-    return db.prepare("SELECT COUNT(*) as count FROM registrations WHERE DATE(created_at) = DATE('now')").get().count;
+    return db.prepare("SELECT COUNT(*) as count FROM registrations WHERE deleted_at IS NULL AND DATE(created_at) = DATE('now')").get().count;
   }
 }
 

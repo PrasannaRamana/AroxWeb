@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">Communication: Call Reports</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Track and log outreach calls with students, institutional leads, and corporate accounts</div>
   </div>
-  <button type="button" onclick="openLogCallModal()" class="erp-btn erp-btn-primary" style="padding: 9px 18px; background: #000000; color: #FFFFFF; border-radius: 8px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: none;">
+  <button type="button" onclick="openLogCallModal()" class="erp-btn erp-btn-primary" style="padding: 9px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: none;">
     <i data-lucide="phone-outgoing" style="width: 16px; height: 16px;"></i>
     <span>Log New Call</span>
   </button>
@@ -19,7 +19,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="phone-call"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Calls Logged</div>
@@ -30,7 +30,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Converted</div>
@@ -41,7 +41,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="thumbs-up"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Interested</div>
@@ -52,7 +52,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="calendar"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Follow-Ups Scheduled</div>
@@ -96,14 +96,7 @@
       <option value="name">Contact Name (A - Z)</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= reports ? reports.length : 0 %> logs</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -375,7 +368,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;">
         <button type="button" onclick="closeLogCallModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveCallBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Save & Sync with Admin</button>
+        <button type="submit" id="saveCallBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Save & Sync with Admin</button>
       </div>
     </form>
   </div>

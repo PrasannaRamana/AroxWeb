@@ -1,124 +1,428 @@
-<div class="space-y-8 animate-fade-in">
-  
-  <!-- Course Header -->
-  <div class="card p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-    <div>
-      <div class="flex items-center gap-3 mb-2">
-        <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full uppercase tracking-wide bg-indigo-50 text-indigo-700 border border-indigo-200">
-          <%= registration.category %>
-        </span>
-        <span class="text-sm text-gray-400">Batch: <%= registration.batch_name || 'N/A' %></span>
-      </div>
-      <h1 class="text-2xl font-bold text-gray-800"><%= registration.course_title %></h1>
-      <p class="text-sm text-gray-500 mt-1">Instructor: <%= registration.trainer_name || 'Industry Experts' %> (<%= registration.trainer_title || 'AROX Mentor' %>)</p>
-    </div>
-    
-    <div class="flex items-center gap-6 border-l border-gray-100 pl-0 md:pl-6">
-      <div class="text-center">
-        <div class="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-0.5">Attendance</div>
-        <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-bold <%= attendancePercent >= 75 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' %>">
-          <i data-lucide="target" style="width: 14px; height: 14px; margin-right: 4px;"></i> <%= attendancePercent %>%
-        </span>
-      </div>
-      <div class="text-center">
-        <div class="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-0.5">Status</div>
-        <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-bold bg-indigo-50 text-indigo-700">
-          <%= registration.status.toUpperCase() %>
-        </span>
-      </div>
-    </div>
-  </div>
+<style>
+  .stu-cd-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .stu-cd-hero {
+    background: linear-gradient(135deg, #F4F8FF 0%, #FFFFFF 55%, #F7FAFF 100%);
+    border: 1px solid #DCE6F5;
+    border-radius: 16px;
+    padding: 20px 24px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .stu-cd-hero-stats {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .stu-cd-stat-box {
+    border-radius: 12px;
+    padding: 10px 20px;
+    min-width: 112px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  .stu-cd-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .stu-cd-mid-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.05fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+  .stu-cd-mid-left {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stu-cd-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .stu-cd-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  }
+  .stu-cd-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stu-cd-card-head-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .stu-cd-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #DBEAFE;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .stu-cd-title {
+    font-size: 14px;
+    font-weight: 750;
+    color: #0F172A;
+    margin: 0;
+  }
+  .stu-cd-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .stu-cd-kv {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .stu-cd-kv-k {
+    color: #64748B;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .stu-cd-kv-v {
+    color: #0F172A;
+    font-weight: 700;
+    text-align: right;
+    word-break: break-word;
+  }
+  .stu-cd-outcomes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 24px;
+  }
+  @media (max-width: 1100px) {
+    .stu-cd-grid-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stu-cd-mid-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 720px) {
+    .stu-cd-grid-4,
+    .stu-cd-grid-2,
+    .stu-cd-outcomes-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stu-cd-hero-stats {
+      width: 100%;
+    }
+    .stu-cd-stat-box {
+      flex: 1;
+    }
+  }
+</style>
 
-  <!-- Tabs Navigation -->
-  <div class="detail-tabs">
-    <button class="detail-tab-btn active" data-tab="curriculum"><i data-lucide="book-open"></i> Curriculum</button>
-    <button class="detail-tab-btn" data-tab="submissions"><i data-lucide="file-text"></i> Submissions</button>
-    <button class="detail-tab-btn" data-tab="attendance"><i data-lucide="calendar"></i> Attendance</button>
-    <button class="detail-tab-btn" data-tab="certificate"><i data-lucide="graduation-cap"></i> Certificate</button>
-    <button class="detail-tab-btn" data-tab="payment"><i data-lucide="qr-code"></i> Fee & Payment Verification</button>
+<%
+  const fmtDateFull = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'TBD';
+  const fmtDateShort = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'TBD';
+  let startEndRange = 'TBD';
+  if (registration.start_date && registration.end_date) {
+    const sy = String(registration.start_date).slice(0, 4);
+    const ey = String(registration.end_date).slice(0, 4);
+    startEndRange = (sy === ey ? fmtDateShort(registration.start_date) : fmtDateFull(registration.start_date)) + ' – ' + fmtDateFull(registration.end_date);
+  } else if (registration.start_date) {
+    startEndRange = fmtDateFull(registration.start_date) + ' – TBD';
+  }
+  const modeStr = String(registration.mode || 'online');
+  const modeDisplay = modeStr.charAt(0).toUpperCase() + modeStr.slice(1).toLowerCase();
+  const weeklyScheduleText = registration.isPendingAssignment
+    ? (registration.requested_schedule_days ? ('Req: ' + registration.requested_schedule_days) : 'Schedule Pending')
+    : ([registration.confirmed_schedule_days || 'Mon-Sat', (registration.class_timing && registration.class_timing !== 'Schedule Pending') ? registration.class_timing : ''].filter(Boolean).join(', '));
+  const rawStatus = String(registration.status || 'active').trim();
+  const statusDisplay = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
+  const statusIsCompleted = rawStatus.toLowerCase() === 'completed';
+  const statusIsPending = rawStatus.toLowerCase() === 'pending';
+
+  const verifiedPayments = (typeof payments !== 'undefined' && payments) ? payments.filter(p => p.status === 'completed' || p.status === 'verified') : [];
+  const hasVerified = verifiedPayments.length > 0 || (Number(registration.paid_amount || 0) > 0);
+  const learnedSkills = (typeof skillsList !== 'undefined' && Array.isArray(skillsList)) ? skillsList : [];
+  const techList = (typeof techStack !== 'undefined' && Array.isArray(techStack) && techStack.length > 0) ? techStack : learnedSkills;
+  const outcomesList = (typeof learningOutcomes !== 'undefined' && Array.isArray(learningOutcomes)) ? learningOutcomes : [];
+  const portionsSummary = (typeof coveredTopicsSummary !== 'undefined' && coveredTopicsSummary) ? coveredTopicsSummary : { totalTopics: 0, coveredTopicsCount: 0 };
+  const coveredPct = portionsSummary.totalTopics > 0
+    ? Math.round((portionsSummary.coveredTopicsCount / portionsSummary.totalTopics) * 100)
+    : (typeof progressPercent !== 'undefined' ? progressPercent : 0);
+%>
+
+<div class="stu-cd-wrap animate-fade-in">
+
+  <!-- Row 1: Course Header -->
+  <div class="stu-cd-hero">
+    <div style="flex: 1; min-width: 240px;">
+      <span style="display: inline-block; padding: 3px 10px; font-size: 10.5px; font-weight: 800; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em; background: #DBEAFE; color: #1D4ED8; margin-bottom: 8px;">
+        <%= registration.program_type || registration.category || 'TRAINING' %>
+      </span>
+      <h1 style="font-size: 1.5rem; font-weight: 800; color: #0F172A; line-height: 1.2; margin: 0 0 8px;"><%= registration.course_title %></h1>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #64748B; margin-bottom: 4px;">
+        <% if (registration.isPendingAssignment) { %>
+          <span style="color: #B45309; font-weight: 600;">Batch: <strong style="color: #92400E;">Not Assigned</strong></span>
+        <% } else { %>
+          <span>Batch: <strong style="color: #1E293B; font-weight: 600;"><%= registration.batch_name %></strong></span>
+        <% } %>
+        <% if (student && student.student_id) { %>
+          <span style="color: #CBD5E1;">|</span>
+          <span>Student ID: <strong style="color: #1E293B; font-weight: 600;"><%= student.student_id %></strong></span>
+        <% } %>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: #64748B;">
+        <span>Instructor: <strong style="color: #0F172A; font-weight: 700;"><%= registration.trainer_name %></strong></span>
+        <span style="color: #CBD5E1;">&bull;</span>
+        <span>Room: <strong style="color: #475569; font-weight: 600;"><%= (!registration.isPendingAssignment && registration.classroom_location) ? registration.classroom_location : 'Not Announced' %></strong></span>
+      </div>
+    </div>
+
+    <div class="stu-cd-hero-stats">
+      <div class="stu-cd-stat-box" style="background: <%= attendancePercent >= 75 ? '#ECFDF5' : '#FFF1F2' %>; border: 1px solid <%= attendancePercent >= 75 ? '#A7F3D0' : '#FECDD3' %>;">
+        <span style="font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 3px;">Attendance</span>
+        <span style="font-size: 1.25rem; font-weight: 800; line-height: 1.15; color: <%= attendancePercent >= 75 ? '#059669' : '#DC2626' %>;"><%= attendancePercent %>%</span>
+      </div>
+      <div class="stu-cd-stat-box" style="background: #F8FAFC; border: 1px solid #E2E8F0; min-width: 118px;">
+        <span style="font-size: 11.5px; font-weight: 600; color: #64748B; margin-bottom: 5px;">Status</span>
+        <span style="display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: <%= statusIsCompleted ? '#DCFCE7' : (statusIsPending ? '#FEF3C7' : '#DBEAFE') %>; color: <%= statusIsCompleted ? '#15803D' : (statusIsPending ? '#B45309' : '#1D4ED8') %>;">
+          <%= statusDisplay %>
+        </span>
+      </div>
+    </div>
   </div>
 
   <!-- Tab Panels -->
   <div>
-    
-    <!-- PANEL 1: CURRICULUM -->
-    <div id="curriculum" class="tab-panel space-y-6">
-      <!-- Course Information -->
-      <div class="card p-6">
-        <h2 class="text-lg font-bold text-gray-800 mb-4">Course Information</h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 text-sm mb-4">
-          <div>
-            <span class="text-gray-400 font-medium">Duration:</span>
-            <div class="font-bold text-gray-800 mt-1"><%= registration.course_duration %></div>
+
+    <!-- PANEL 1: CURRICULUM / COURSE OVERVIEW -->
+    <div id="curriculum" class="tab-panel" style="display: flex; flex-direction: column; gap: 16px;">
+
+      <!-- Row 2: 4-Column Summary Strip -->
+      <div class="stu-cd-grid-4">
+        <!-- Enrollment Info -->
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head">
+            <span class="stu-cd-icon"><i data-lucide="calendar" style="width: 15px; height: 15px;"></i></span>
+            <h2 class="stu-cd-title">Enrollment Info</h2>
           </div>
-          <div>
-            <span class="text-gray-400 font-medium">Schedule:</span>
-            <div class="font-bold text-gray-800 mt-1">
-              <%= registration.start_date ? new Date(registration.start_date).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : 'TBD' %> to 
-              <%= registration.end_date ? new Date(registration.end_date).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : 'TBD' %>
+          <div class="stu-cd-kv-list">
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Joined Date</span>
+              <span class="stu-cd-kv-v"><%= fmtDateFull(registration.start_date) %></span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Duration</span>
+              <span class="stu-cd-kv-v"><%= registration.course_duration || 'Standard' %></span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Start &ndash; End</span>
+              <span class="stu-cd-kv-v"><%= startEndRange %></span>
             </div>
           </div>
-          <div>
-            <span class="text-gray-400 font-medium">Mode:</span>
-            <div class="font-bold text-gray-800 mt-1 uppercase"><%= registration.mode || 'Online' %></div>
+        </div>
+
+        <!-- Schedule & Batch -->
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head">
+            <span class="stu-cd-icon"><i data-lucide="layers" style="width: 15px; height: 15px;"></i></span>
+            <h2 class="stu-cd-title">Schedule &amp; Batch</h2>
           </div>
-          <div>
-            <span class="text-gray-400 font-medium">Payment Info:</span>
-            <% 
-              const verifiedPayments = (typeof payments !== 'undefined' && payments) ? payments.filter(p => p.status === 'completed' || p.status === 'verified') : [];
-              const hasVerified = verifiedPayments.length > 0 || (Number(registration.paid_amount || 0) > 0);
-            %>
-            <% if (Number(registration.total_amount || 0) <= 0) { %>
-              <div class="font-semibold text-amber-700 mt-1 text-xs flex items-center gap-1">
-                <i data-lucide="help-circle" style="width:13px; height:13px; color:#D97706;"></i>
-                Fee Pending Assignment
+          <div class="stu-cd-kv-list">
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Assigned Batch</span>
+              <span class="stu-cd-kv-v" style="color: <%= registration.isPendingAssignment ? '#B45309' : '#0F172A' %>;"><%= registration.batch_name %></span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Mode</span>
+              <span class="stu-cd-kv-v"><%= modeDisplay %></span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Weekly Schedule</span>
+              <span class="stu-cd-kv-v"><%= weeklyScheduleText %></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head">
+            <span class="stu-cd-icon"><i data-lucide="bar-chart-2" style="width: 15px; height: 15px;"></i></span>
+            <h2 class="stu-cd-title">Progress</h2>
+          </div>
+          <div class="stu-cd-kv-list">
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Duration Progress</span>
+              <span class="stu-cd-kv-v"><%= typeof durationPercent !== 'undefined' ? durationPercent : 0 %>%</span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Syllabus Progress</span>
+              <span class="stu-cd-kv-v"><span id="courseHeaderModulePct"><%= typeof curriculumPercent !== 'undefined' ? curriculumPercent : 0 %></span>%</span>
+            </div>
+            <div class="stu-cd-kv">
+              <span class="stu-cd-kv-k">Attendance Progress</span>
+              <span class="stu-cd-kv-v"><%= attendancePercent %>%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payment -->
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head">
+            <span class="stu-cd-icon"><i data-lucide="credit-card" style="width: 15px; height: 15px;"></i></span>
+            <h2 class="stu-cd-title">Payment</h2>
+          </div>
+          <div style="font-size: 12px; color: #64748B; font-weight: 500; margin-bottom: 10px;">Payment Status</div>
+          <% if (Number(registration.total_amount || 0) <= 0) { %>
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; color: #B45309; font-size: 12.5px; font-weight: 700;">
+              <i data-lucide="help-circle" style="width: 14px; height: 14px; flex-shrink: 0;"></i>
+              <span>Fee Pending Setup</span>
+            </div>
+          <% } else if (Number(registration.balance_amount || 0) <= 0) { %>
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #047857; font-size: 12.5px; font-weight: 700;">
+              <i data-lucide="check-circle-2" style="width: 14px; height: 14px; flex-shrink: 0;"></i>
+              <span>Paid in Full (&#8377;<%= Number(registration.paid_amount || 0).toLocaleString('en-IN') %>)</span>
+            </div>
+          <% } else if (hasVerified) { %>
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #047857; font-size: 12.5px; font-weight: 700;">
+              <i data-lucide="check-circle-2" style="width: 14px; height: 14px; flex-shrink: 0;"></i>
+              <span>&#8377;<%= Number(registration.paid_amount || 0).toLocaleString('en-IN') %> / &#8377;<%= Number(registration.total_amount || 0).toLocaleString('en-IN') %> Paid</span>
+            </div>
+            <div style="font-size: 11.5px; color: #64748B; margin-top: 6px;">Balance: &#8377;<%= Number(registration.balance_amount || 0).toLocaleString('en-IN') %></div>
+          <% } else { %>
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; color: #B45309; font-size: 12.5px; font-weight: 700;">
+              <i data-lucide="clock" style="width: 14px; height: 14px; flex-shrink: 0;"></i>
+              <span>Due &#8377;<%= Number(registration.balance_amount || registration.total_amount || 0).toLocaleString('en-IN') %></span>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Row 3: Overview & Tech Stack (Left) + Key Learning Outcomes (Right) -->
+      <div class="stu-cd-mid-grid">
+        <div class="stu-cd-mid-left">
+          <div class="stu-cd-card">
+            <div class="stu-cd-card-head">
+              <span class="stu-cd-icon"><i data-lucide="file-text" style="width: 15px; height: 15px;"></i></span>
+              <h2 class="stu-cd-title">Program Overview</h2>
+            </div>
+            <p style="font-size: 13px; color: #334155; line-height: 1.55; margin: 0;">
+              <%= registration.description || ('Core domain concepts, hands-on tools, and industry workflows tailored for ' + registration.course_title + '.') %>
+            </p>
+          </div>
+
+          <div class="stu-cd-card" style="flex: 1;">
+            <div class="stu-cd-card-head">
+              <span class="stu-cd-icon"><i data-lucide="code-2" style="width: 15px; height: 15px;"></i></span>
+              <h2 class="stu-cd-title">Tech Stack &amp; Tools</h2>
+            </div>
+            <% if (techList.length > 0) { %>
+              <div style="display: flex; flex-wrap: wrap; gap: 7px;">
+                <% techList.forEach(tool => { %>
+                  <span style="font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 7px; background: #EFF6FF; color: #1E40AF; border: 1px solid #DBEAFE;"><%= tool %></span>
+                <% }); %>
               </div>
-            <% } else if (hasVerified) { %>
-              <div class="font-bold text-emerald-700 mt-1 flex items-center gap-1">
-                <i data-lucide="shield-check" style="width:14px; height:14px; display:inline-block; color:#059669;"></i>
-                ₹<%= Number(registration.paid_amount || 0).toLocaleString('en-IN') %> Verified
-              </div>
-              <% if (verifiedPayments.length > 0 && verifiedPayments[0].verified_by_name) { %>
-                <div style="font-size: 11px; color: #64748B;">By <%= verifiedPayments[0].verified_by_name %></div>
-              <% } %>
             <% } else { %>
-              <div class="font-semibold text-amber-600 mt-1 text-xs">Pending Staff Verification</div>
+              <p style="font-size: 12.5px; color: #64748B; margin: 0;">Core tools and workflows aligned with your program track.</p>
             <% } %>
           </div>
         </div>
-        <% if (registration.description) { %>
-          <div class="mt-4 pt-4 border-t border-gray-100">
-            <span class="text-gray-400 font-medium">Description:</span>
-            <p class="text-gray-700 mt-1.5 text-sm leading-relaxed"><%= registration.description %></p>
+
+        <div class="stu-cd-card" style="height: 100%; display: flex; flex-direction: column;">
+          <div class="stu-cd-card-head">
+            <span class="stu-cd-icon"><i data-lucide="target" style="width: 15px; height: 15px;"></i></span>
+            <h2 class="stu-cd-title">Key Learning Outcomes</h2>
           </div>
-        <% } %>
+          <% if (outcomesList.length > 0) { %>
+            <ul class="stu-cd-outcomes-grid" style="list-style: none; padding: 0; margin: 0;">
+              <% outcomesList.forEach(outcome => { %>
+                <li style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #334155; line-height: 1.45;">
+                  <i data-lucide="check" style="width: 14px; height: 14px; color: #2563EB; margin-top: 2px; flex-shrink: 0;"></i>
+                  <span><%= outcome %></span>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else if (learnedSkills.length > 0) { %>
+            <ul class="stu-cd-outcomes-grid" style="list-style: none; padding: 0; margin: 0;">
+              <% learnedSkills.forEach(skill => { %>
+                <li style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #334155; line-height: 1.45;">
+                  <i data-lucide="check" style="width: 14px; height: 14px; color: #2563EB; margin-top: 2px; flex-shrink: 0;"></i>
+                  <span><%= skill %></span>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p style="font-size: 13px; color: #64748B; margin: 0;">Hands-on practical assignments, mentor reviews, and applied capstone delivery tailored for <%= registration.course_title %>.</p>
+          <% } %>
+        </div>
       </div>
 
-      <div class="card p-6">
-        <h2 class="text-lg font-bold text-gray-800 mb-6">Training Course Curriculum</h2>
-        
-        <% if (curriculum && curriculum.length > 0) { %>
-          <div class="space-y-6">
-            <% curriculum.forEach((module, mIdx) => { %>
-              <div class="border border-gray-100 rounded-xl p-5 bg-gray-50/50">
-                <h3 class="font-bold text-gray-800 mb-3 text-base flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 text-xs font-bold flex items-center justify-center"><%= mIdx + 1 %></span>
-                  <%= module.module %>
-                </h3>
-                <ul class="space-y-2.5">
-                  <% module.lessons.forEach(lesson => { %>
-                    <li class="flex items-center gap-3 text-sm text-gray-600">
-                      <span class="text-xs text-gray-300">●</span>
-                      <%= lesson %>
-                    </li>
-                  <% }); %>
-                </ul>
-              </div>
-            <% }); %>
+      <!-- Row 4: What You Will Learn & Skills + Portions Covered / Syllabus Progress -->
+      <div class="stu-cd-grid-2">
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head-between">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="stu-cd-icon"><i data-lucide="graduation-cap" style="width: 15px; height: 15px;"></i></span>
+              <h2 class="stu-cd-title">What You Will Learn &amp; Skills</h2>
+            </div>
+            <span style="font-size: 11.5px; font-weight: 700; padding: 3px 10px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #DBEAFE; border-radius: 999px;">
+              <%= learnedSkills.length %> Key Outcomes
+            </span>
           </div>
-        <% } else { %>
-          <p class="text-center text-gray-400 py-8">Curriculum is not available for this course yet.</p>
-        <% } %>
+          <% if (learnedSkills.length > 0) { %>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <% learnedSkills.forEach(skill => { %>
+                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; font-size: 12.5px; font-weight: 600; color: #0F172A;">
+                  <i data-lucide="check-circle-2" style="width: 13px; height: 13px; color: #2563EB; flex-shrink: 0;"></i>
+                  <span><%= skill %></span>
+                </span>
+              <% }); %>
+            </div>
+          <% } else { %>
+            <p style="font-size: 12.5px; color: #64748B; margin: 0;">Core domain concepts, hands-on tools, and industry workflows tailored for <%= registration.course_title %>.</p>
+          <% } %>
+        </div>
+
+        <div class="stu-cd-card">
+          <div class="stu-cd-card-head-between">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="stu-cd-icon"><i data-lucide="book-open" style="width: 15px; height: 15px;"></i></span>
+              <h2 class="stu-cd-title">Portions Covered / Syllabus Progress</h2>
+            </div>
+            <span id="portionsPctLabel" style="font-size: 12.5px; font-weight: 800; color: #1D4ED8;"><%= coveredPct %>% Completed</span>
+          </div>
+          <div style="width: 100%; height: 9px; background: #E2E8F0; border-radius: 999px; overflow: hidden; margin-bottom: 12px;">
+            <div id="portionsPctBar" style="height: 100%; width: <%= coveredPct %>%; background: linear-gradient(90deg, #1D4ED8, #3B82F6); border-radius: 999px; transition: width 0.3s ease;"></div>
+          </div>
+          <div style="font-size: 12.5px; color: #475569;">
+            <span id="portionsTopicsCount"><strong style="color: #0F172A;"><%= portionsSummary.coveredTopicsCount %></strong> of <strong style="color: #0F172A;"><%= portionsSummary.totalTopics %></strong> topics covered</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -138,7 +442,7 @@
                     <h3 class="text-lg font-bold text-gray-800"><%= assign.title %></h3>
                     <p class="text-sm text-gray-500 mt-1"><%= assign.description %></p>
                     <% if (assign.due_date) { %>
-                      <p class="text-xs text-rose-500 font-semibold mt-2"><i data-lucide="calendar"></i> Due Date: <%= new Date(assign.due_date).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) %></p>
+                      <p class="text-xs text-rose-500 font-semibold mt-2 flex items-center gap-1"><i data-lucide="calendar" style="width:13px;height:13px;flex-shrink:0;"></i> Due Date: <%= new Date(assign.due_date).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) %></p>
                     <% } %>
                   </div>
                   
@@ -181,7 +485,7 @@
                         <div class="flex items-center gap-2">
                           <span class="text-gray-400">File:</span>
                           <a href="<%= assign.submission_path %>" target="_blank" class="text-indigo-600 hover:underline flex items-center gap-1 font-semibold">
-                            <i data-lucide="folder-open"></i> View Submitted Attachment
+                            <i data-lucide="folder-open" style="width:14px;height:14px;flex-shrink:0;"></i> View Submitted Attachment
                           </a>
                         </div>
                       <% } %>
@@ -269,13 +573,13 @@
                       <p><span class="text-gray-400">Project Title:</span> <span class="font-semibold text-gray-800"><%= project.submission_title %></span></p>
                       <div class="flex gap-4 flex-wrap text-xs font-semibold">
                         <% if (project.github_link) { %>
-                          <a href="<%= project.github_link %>" target="_blank" class="text-indigo-600 hover:underline"><i data-lucide="laptop"></i> GitHub Repository</a>
+                          <a href="<%= project.github_link %>" target="_blank" class="text-indigo-600 hover:underline inline-flex items-center gap-1"><i data-lucide="laptop" style="width:14px;height:14px;flex-shrink:0;"></i> GitHub Repository</a>
                         <% } %>
                         <% if (project.demo_link) { %>
-                          <a href="<%= project.demo_link %>" target="_blank" class="text-indigo-600 hover:underline">🌐 Live Sandbox Demo</a>
+                          <a href="<%= project.demo_link %>" target="_blank" class="text-indigo-600 hover:underline">Live Sandbox Demo</a>
                         <% } %>
                         <% if (project.file_path) { %>
-                          <a href="<%= project.file_path %>" target="_blank" class="text-indigo-600 hover:underline"><i data-lucide="folder-open"></i> ZIP/PDF Attachment</a>
+                          <a href="<%= project.file_path %>" target="_blank" class="text-indigo-600 hover:underline inline-flex items-center gap-1"><i data-lucide="folder-open" style="width:14px;height:14px;flex-shrink:0;"></i> ZIP/PDF Attachment</a>
                         <% } %>
                       </div>
                     </div>
@@ -327,7 +631,7 @@
       <!-- Program Timeline Card -->
       <div class="bg-gray-50 border border-gray-100 rounded-xl p-5 mb-6">
         <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-          <i data-lucide="calendar-days" class="text-indigo-600"></i> Program Timeline
+          <i data-lucide="calendar-days" class="text-indigo-600" style="width:17px;height:17px;flex-shrink:0;"></i> Program Timeline
         </h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
           <div>
@@ -352,189 +656,290 @@
       </div>
 
       <!-- Today's Attendance marking card -->
+      <%
+        const showWin = (typeof todayWindowEval !== 'undefined' && todayWindowEval) ? todayWindowEval : { state: 'open', canMark: true, windowLabel: registration.class_timing || 'Flexible Schedule', reason: 'Session open for today' };
+        const todayStLow = todayAttendance ? String(todayAttendance.status || '').toLowerCase() : '';
+        const isTodayAutoAbsent = !!(todayAttendance && todayStLow === 'absent' && String(todayAttendance.remarks || '').includes('Auto-marked Absent'));
+        const isTodayHoliday = !!(todayAttendance && todayStLow === 'holiday');
+      %>
       <div class="card p-6 mb-6">
-        <h2 class="text-lg font-bold text-gray-800 mb-4">Today's Attendance Marking</h2>
-        <% if (typeof todayAttendance !== 'undefined' && todayAttendance) { %>
-          <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-center gap-3">
-            <i data-lucide="check-circle-2" class="text-emerald-600" style="width: 24px; height: 24px;"></i>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+          <h2 class="text-lg font-bold text-gray-800" style="margin: 0;">Today's Attendance Session</h2>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: <%= isTodayHoliday ? '#EFF6FF' : (showWin.canMark ? '#DCFCE7' : '#FEE2E2') %>; color: <%= isTodayHoliday ? '#1D4ED8' : (showWin.canMark ? '#166534' : '#B91C1C') %>;">
+              <%= isTodayHoliday ? 'Official Holiday' : ((showWin.windowLabel || 'Flexible') + ' (' + (showWin.state === 'open' ? 'Open' : (showWin.state === 'upcoming' ? 'Upcoming' : (showWin.state === 'class_off' ? 'Class Off' : 'Closed'))) + ')') %>
+            </span>
+            <a href="/student/attendance?course_id=<%= registration.course_id %>" class="btn btn-secondary text-xs font-semibold py-1.5 px-3" style="text-decoration: none; border: 1px solid #CBD5E1; border-radius: 8px;">
+              <i data-lucide="calendar-days" style="width: 13px; height: 13px; display: inline-block; margin-right: 4px;"></i> Open Calendar
+            </a>
+          </div>
+        </div>
+        <% if (todayAttendance) { %>
+          <div class="<%= todayStLow === 'present' ? 'bg-emerald-50 border-emerald-100' : (todayStLow === 'holiday' ? 'bg-blue-50 border-blue-100' : 'bg-rose-50 border-rose-100') %> border rounded-xl p-4 flex items-center gap-3">
+            <i data-lucide="<%= todayStLow === 'present' ? 'check-circle-2' : (todayStLow === 'holiday' ? 'calendar' : 'x-circle') %>" class="<%= todayStLow === 'present' ? 'text-emerald-600' : (todayStLow === 'holiday' ? 'text-blue-600' : 'text-rose-600') %>" style="width: 24px; height: 24px;"></i>
             <div>
-              <div class="font-bold text-emerald-800">Attendance Marked (Present)</div>
-              <div class="text-xs text-emerald-600 mt-0.5">Checked in at: <%= todayAttendance.check_in_time %></div>
+              <div class="font-bold <%= todayStLow === 'present' ? 'text-emerald-800' : (todayStLow === 'holiday' ? 'text-blue-800' : 'text-rose-800') %>">
+                Attendance Logged (<%= todayStLow.toUpperCase() %><% if (todayStLow !== 'holiday') { %> &bull; <%= String(todayAttendance.method || 'online').toUpperCase() %><% } %>)
+              </div>
+              <div class="text-xs <%= todayStLow === 'present' ? 'text-emerald-600' : (todayStLow === 'holiday' ? 'text-blue-600' : 'text-rose-600') %> mt-0.5">
+                <%= isTodayHoliday
+                    ? ('Holiday: ' + (todayAttendance.reason || todayAttendance.remarks || 'Excluded from attendance % denominator'))
+                    : (isTodayAutoAbsent
+                        ? 'Auto-marked Absent after conducting window closed'
+                        : ('Checked in at: ' + (todayAttendance.check_in_time || '--:--'))) %>
+              </div>
             </div>
           </div>
-        <% } else { %>
+        <% } else if (showWin.canMark) { %>
           <div class="bg-amber-50 border border-amber-100 rounded-xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <div class="font-bold text-amber-800">Mark Attendance for Today</div>
-              <div class="text-xs text-amber-600 mt-1">Current Date: <%= new Date().toLocaleDateString('en-IN', {day: 'numeric', month: 'long', year: 'numeric'}) %></div>
+              <div class="text-xs text-amber-600 mt-1">Server Date: <%= typeof serverToday !== 'undefined' ? serverToday : new Date().toLocaleDateString('en-IN') %> &bull; <%= showWin.reason %></div>
             </div>
-            <button onclick="markPresentForToday(parseInt(this.getAttribute('data-course-id')))" data-course-id="<%= registration.course_id %>" class="btn btn-primary bg-amber-600 border-amber-600 hover:bg-amber-700 text-white rounded-xl px-6 py-2.5 text-sm font-semibold">
-              Mark Present
-            </button>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span style="font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; background: #FFF; border: 1px solid #FCD34D; color: #92400E;">
+                Mode: <%= String(registration.mode || 'online').toUpperCase() %>
+              </span>
+              <button onclick="markPresentForToday(parseInt(this.getAttribute('data-course-id')))" data-course-id="<%= registration.course_id %>" class="btn btn-primary bg-amber-600 border-amber-600 hover:bg-amber-700 text-white rounded-xl px-6 py-2.5 text-sm font-semibold">
+                Mark Present Today
+              </button>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-600">
+            <strong>Window Status:</strong> <%= showWin.reason || 'Attendance window is not open right now.' %>
           </div>
         <% } %>
       </div>
 
       <div class="card p-6">
-        <h2 class="text-lg font-bold text-gray-800 mb-4">Daily Attendance Records</h2>
-        
-        <% if (attendance && attendance.length > 0) { %>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-gray-100 text-sm font-semibold text-gray-400">
-                  <th class="pb-3">Date</th>
-                  <th class="pb-3">Status</th>
-                  <th class="pb-3">In Time</th>
-                  <th class="pb-3">Out Time</th>
-                  <th class="pb-3">Remarks</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-50 text-sm">
-                <% attendance.forEach(record => { %>
-                  <tr>
-                    <td class="py-3.5 font-medium text-gray-800">
-                      <%= new Date(record.date).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) %>
-                    </td>
-                    <td class="py-3.5">
-                      <span class="inline-block px-2.5 py-1 rounded-md text-xs font-semibold uppercase
-                        <%= record.status === 'present' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' %>">
-                        <%= record.status %>
-                      </span>
-                    </td>
-                    <td class="py-3.5 text-gray-500"><%= record.check_in_time || '--:--' %></td>
-                    <td class="py-3.5 text-gray-500"><%= record.check_out_time || '--:--' %></td>
-                    <td class="py-3.5 text-gray-500"><%= record.remarks || '-' %></td>
-                  </tr>
-                <% }); %>
-              </tbody>
-            </table>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+          <h2 class="text-lg font-bold text-gray-800" style="margin: 0;">Cumulative Attendance Summary</h2>
+          <span style="font-size: 12px; color: #64748B;">Counted Sessions: <strong><%= attendanceSummary ? attendanceSummary.total : 0 %></strong> (Holidays excluded from %)</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+          <div style="padding: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
+            <div style="font-size: 11px; color: #64748B; font-weight: 700; text-transform: uppercase;">Attendance Rate</div>
+            <div style="font-size: 20px; font-weight: 800; color: <%= attendancePercent >= 75 ? '#16A34A' : '#D97706' %>; margin-top: 4px;"><%= attendancePercent %>%</div>
           </div>
-        <% } else { %>
-          <p class="text-center text-gray-400 py-8">No attendance records logs found.</p>
-        <% } %>
+          <div style="padding: 14px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px;">
+            <div style="font-size: 11px; color: #166534; font-weight: 700; text-transform: uppercase;">Present</div>
+            <div style="font-size: 20px; font-weight: 800; color: #166534; margin-top: 4px;"><%= attendanceSummary ? attendanceSummary.present : 0 %></div>
+          </div>
+          <div style="padding: 14px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 10px;">
+            <div style="font-size: 11px; color: #991B1B; font-weight: 700; text-transform: uppercase;">Absent</div>
+            <div style="font-size: 20px; font-weight: 800; color: #B91C1C; margin-top: 4px;"><%= attendanceSummary ? attendanceSummary.absent : 0 %></div>
+          </div>
+          <div style="padding: 14px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px;">
+            <div style="font-size: 11px; color: #1E40AF; font-weight: 700; text-transform: uppercase;">Holiday (Excluded)</div>
+            <div style="font-size: 20px; font-weight: 800; color: #1D4ED8; margin-top: 4px;"><%= attendanceSummary ? attendanceSummary.holiday : 0 %></div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- PANEL 4: CERTIFICATE -->
+    <%
+      const evalObj = (typeof certEligibility !== 'undefined' && certEligibility) ? certEligibility : null;
+      const evalMetrics = (evalObj && evalObj.metrics) ? evalObj.metrics : {};
+      const feesCleared = Number(registration.total_amount || 0) > 0 && Number(registration.balance_amount || 0) <= 0;
+      const attTotal = (typeof attendanceSummary !== 'undefined' && attendanceSummary) ? Number(attendanceSummary.total || 0) : Number(evalMetrics.totalAttendance || 0);
+      const hasValidAttendance = attTotal > 0 && attendancePercent >= 75;
+      const compCert = (typeof completionCert !== 'undefined' && completionCert) ? completionCert : null;
+      const isCertIssued = !!(compCert && compCert.approval_status === 'approved' && compCert.status === 'issued');
+      const isCertHold = !!(compCert && compCert.approval_status === 'on_hold');
+      const isCertRejected = !!(compCert && compCert.approval_status === 'rejected');
+      const isCertPending = !!(compCert && compCert.approval_status === 'pending_approval');
+      const isCourseCompleted = String(registration.status || '').toLowerCase() === 'completed' || !!(evalMetrics && evalMetrics.programCompleted);
+      // STRICT VISIBILITY RULE: Certificates appear ONLY after course completion + full payment + Admin approval
+      const canShowOfficialCertificates = isCourseCompleted && feesCleared && isCertIssued;
+    %>
     <div id="certificate" class="tab-panel hidden space-y-6">
       <div class="card p-8 text-center max-w-4xl mx-auto space-y-6">
-        <div class="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-4xl mx-auto">
-          <i data-lucide="graduation-cap"></i>
+        <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto">
+          <i data-lucide="graduation-cap" style="width: 28px; height: 28px;"></i>
         </div>
         
         <div>
-          <h2 class="text-xl font-bold text-gray-800">Course Verification & Certifications</h2>
+          <h2 class="text-xl font-bold text-gray-800">Course Verification &amp; Certifications</h2>
           <p class="text-sm text-gray-500 mt-2">
-            View and download your official program credentials below. Locked certificates will automatically unlock once fee payments are cleared.
+            Official completion credentials unlock automatically once the course is marked completed, full payment is verified, and Admin approval is granted.
           </p>
         </div>
 
+        <%
+          const certSel = (typeof selectedCertTypes !== 'undefined' && selectedCertTypes) ? selectedCertTypes : { offerLetter: true, completion: true, attendance: true, project: true, raw: '' };
+          const hasAnyCompCard = certSel.completion || certSel.attendance || certSel.project;
+        %>
         <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 text-left text-sm space-y-3">
           <div class="flex justify-between">
-            <span class="text-gray-400">Course Status:</span>
-            <span class="font-semibold text-gray-800 uppercase"><%= registration.status %></span>
+            <span class="text-gray-400">Course Completion:</span>
+            <span class="font-semibold uppercase <%= isCourseCompleted ? 'text-emerald-600' : 'text-amber-600' %>">
+              <%= isCourseCompleted ? 'Completed' : (registration.status || 'In Progress') %>
+            </span>
           </div>
           <div class="flex justify-between">
-            <span class="text-gray-400">Outstanding Balance:</span>
-            <span class="font-semibold <%= registration.balance_amount === 0 ? 'text-emerald-600' : 'text-amber-600' %>">₹<%= registration.balance_amount %></span>
+            <span class="text-gray-400">Attendance:</span>
+            <span class="font-semibold <%= hasValidAttendance ? 'text-emerald-600' : 'text-amber-600' %>"><%= attendancePercent %>% (<%= attTotal %> counted session(s))</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-400">Full Payment Verification:</span>
+            <span class="font-semibold <%= feesCleared ? 'text-emerald-600' : 'text-amber-600' %>">
+              <%= Number(registration.total_amount || 0) <= 0 ? 'Fee Pending Admin Setup' : (feesCleared ? 'Cleared (₹0 Due)' : ('₹' + Number(registration.balance_amount || 0).toLocaleString('en-IN') + ' Due')) %>
+            </span>
+          </div>
+          <div class="flex justify-between flex-wrap gap-2">
+            <span class="text-gray-400">Selected Certificates:</span>
+            <div class="flex flex-wrap gap-1.5">
+              <% if (certSel.offerLetter || !certSel.raw) { %><span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Offer Letter</span><% } %>
+              <% if (certSel.completion || !hasAnyCompCard) { %><span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Completion</span><% } %>
+              <% if (certSel.attendance) { %><span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Attendance</span><% } %>
+              <% if (certSel.project) { %><span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Project</span><% } %>
+            </div>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-400">Admin Approval Status:</span>
+            <span class="font-bold uppercase <%= isCertIssued ? 'text-emerald-700' : (isCertHold ? 'text-amber-700' : (isCertRejected ? 'text-rose-700' : 'text-indigo-700')) %>">
+              <%= isCertIssued ? 'Approved & Issued' : (isCertHold ? 'On Hold' : (isCertRejected ? 'Rejected' : (isCertPending ? 'Pending Admin Approval' : (evalObj && evalObj.eligible ? 'Eligible (Ready to Request)' : 'Criteria Pending')))) %>
+            </span>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-left mt-6">
-          
-          <!-- Offer Letter -->
-          <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
+        <!-- Offer Letter Card (Preserved Independent of Completion Certificates) -->
+        <% if (certSel.offerLetter || !certSel.raw) { %>
+        <div class="card p-5 border border-gray-100 text-left flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" style="background:#fff;">
+          <div class="flex items-start gap-3">
+            <span class="p-2.5 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="file-text" style="width: 20px; height: 20px;"></i></span>
             <div>
-              <div class="flex justify-between items-start mb-3">
-                <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="file-text" style="width: 18px; height: 18px;"></i></span>
+              <div class="flex items-center gap-2">
+                <h4 class="font-bold text-gray-800" style="margin:0;">Welcome &amp; Offer Letter</h4>
                 <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase tracking-wider">Unlocked</span>
               </div>
-              <h4 class="font-bold text-gray-800">Welcome & Offer Letter</h4>
-              <p class="text-xs text-gray-400 mt-1">Generated automatically upon registration.</p>
+              <p class="text-xs text-gray-500 mt-1" style="margin-bottom:0;">Official enrollment confirmation &amp; onboarding offer letter PDF.</p>
             </div>
-            <button id="btn-offerletter" onclick="downloadStudentDoc('offerletter')" class="btn btn-primary w-full mt-4 text-xs font-semibold py-2">
-              <i data-lucide="download" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Download PDF
-            </button>
           </div>
-
-          <!-- Completion Certificate -->
-          <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
-            <div>
-              <div class="flex justify-between items-start mb-3">
-                <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="badge-check" style="width: 18px; height: 18px;"></i></span>
-                <% if (registration.balance_amount === 0) { %>
-                  <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase tracking-wider">Unlocked</span>
-                <% } else { %>
-                  <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1"><i data-lucide="lock" style="width: 10px;"></i> Fee Locked</span>
-                <% } %>
-              </div>
-              <h4 class="font-bold text-gray-800">Completion Certificate</h4>
-              <p class="text-xs text-gray-400 mt-1">Requires all fee payments cleared and course end date.</p>
-            </div>
-            <button id="btn-certificate" onclick="downloadStudentDoc('certificate')" class="btn <%= registration.balance_amount === 0 ? 'btn-primary' : 'btn-secondary' %> w-full mt-4 text-xs font-semibold py-2" <%= registration.balance_amount === 0 ? '' : 'disabled' %>>
-              <% if (registration.balance_amount === 0) { %>
-                <i data-lucide="download" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Download PDF
-              <% } else { %>
-                <i data-lucide="lock" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Complete Payment to Unlock
-              <% } %>
-            </button>
-          </div>
-
-          <!-- Attendance Certificate -->
-          <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
-            <div>
-              <div class="flex justify-between items-start mb-3">
-                <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="calendar-check" style="width: 18px; height: 18px;"></i></span>
-                <% if (registration.balance_amount === 0) { %>
-                  <% if (attendancePercent >= 75) { %>
-                    <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase tracking-wider">Unlocked</span>
-                  <% } else { %>
-                    <span class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1" title="Requires 75% attendance (current: <%= attendancePercent %>%)"><i data-lucide="lock" style="width: 10px;"></i> Attn Locked</span>
-                  <% } %>
-                <% } else { %>
-                  <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1"><i data-lucide="lock" style="width: 10px;"></i> Fee Locked</span>
-                <% } %>
-              </div>
-              <h4 class="font-bold text-gray-800">Attendance Certificate</h4>
-              <p class="text-xs text-gray-400 mt-1">Requires minimum 75% attendance and full fee payment.</p>
-            </div>
-            <% const canDownloadAtt = registration.balance_amount === 0 && attendancePercent >= 75; %>
-            <button id="btn-attendance" onclick="downloadStudentDoc('attendance')" class="btn <%= canDownloadAtt ? 'btn-primary' : 'btn-secondary' %> w-full mt-4 text-xs font-semibold py-2" <%= canDownloadAtt ? '' : 'disabled' %>>
-              <% if (canDownloadAtt) { %>
-                <i data-lucide="download" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Download PDF
-              <% } else if (registration.balance_amount > 0) { %>
-                <i data-lucide="lock" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Complete Payment to Unlock
-              <% } else { %>
-                <i data-lucide="lock" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Need 75%+ Attendance
-              <% } %>
-            </button>
-          </div>
-
-          <!-- Project Certificate -->
-          <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
-            <div>
-              <div class="flex justify-between items-start mb-3">
-                <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="folder-git-2" style="width: 18px; height: 18px;"></i></span>
-                <% if (registration.balance_amount === 0) { %>
-                  <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase tracking-wider">Unlocked</span>
-                <% } else { %>
-                  <span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1"><i data-lucide="lock" style="width: 10px;"></i> Fee Locked</span>
-                <% } %>
-              </div>
-              <h4 class="font-bold text-gray-800">Project Certificate</h4>
-              <p class="text-xs text-gray-400 mt-1">Requires Capstone project approval and fee clearance.</p>
-            </div>
-            <button id="btn-project" onclick="downloadStudentDoc('project')" class="btn <%= registration.balance_amount === 0 ? 'btn-primary' : 'btn-secondary' %> w-full mt-4 text-xs font-semibold py-2" <%= registration.balance_amount === 0 ? '' : 'disabled' %>>
-              <% if (registration.balance_amount === 0) { %>
-                <i data-lucide="download" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Download PDF
-              <% } else { %>
-                <i data-lucide="lock" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Complete Payment to Unlock
-              <% } %>
-            </button>
-          </div>
-
+          <button id="btn-offerletter" onclick="downloadStudentDoc('offerletter')" class="btn btn-primary text-xs font-semibold py-2 px-4" style="white-space: nowrap;">
+            <i data-lucide="download" style="width: 12px; margin-right: 4px; display: inline-block;"></i> Download PDF
+          </button>
         </div>
+        <% } %>
+
+        <% if (canShowOfficialCertificates) { %>
+          <!-- Course Completion Section: Shown ONLY when Course Completed + Full Payment Done + Admin Approved -->
+          <div class="text-left space-y-4 pt-2 border-t border-gray-100">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <h3 style="font-size: 16px; font-weight: 800; color: #0F172A; margin: 0;">Course Completion &amp; Official Certificates</h3>
+                <div style="font-size: 12px; color: #166534; font-weight: 600; margin-top: 2px;">
+                  Verified ID: <span style="font-family: monospace;"><%= compCert.certificate_id %></span> &bull; Approved by Administration
+                </div>
+              </div>
+              <a href="/verify-certificate?id=<%= encodeURIComponent(compCert.certificate_id) %>" target="_blank" style="font-size: 12px; color: #155EEF; font-weight: 700; text-decoration: none;">
+                Verify Public Credential &rarr;
+              </a>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <% if (certSel.completion || !hasAnyCompCard) { %>
+              <!-- 1. Completion / Internship Certificate -->
+              <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
+                <div>
+                  <div class="flex justify-between items-start mb-3">
+                    <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="award" style="width: 18px; height: 18px;"></i></span>
+                    <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">Approved</span>
+                  </div>
+                  <h4 class="font-bold text-gray-800"><%= String(registration.program_type || '').toLowerCase() === 'training' ? 'Course Completion Certificate' : 'Internship Certificate' %></h4>
+                  <p class="text-xs text-gray-500 mt-1">Official program completion credential with QR verification.</p>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 14px;">
+                  <% const mainCertDocType = String(registration.program_type || '').toLowerCase() === 'training' ? 'training' : 'internship'; %>
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=pdf&docType=<%= mainCertDocType %>" class="btn btn-primary flex-1 text-xs font-semibold py-2 text-center" style="text-decoration: none;">
+                    PDF
+                  </a>
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=png&docType=<%= mainCertDocType %>" class="btn btn-secondary flex-1 text-xs font-semibold py-2 text-center" style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #000; text-decoration: none;">
+                    PNG
+                  </a>
+                </div>
+              </div>
+              <% } %>
+
+              <% if (certSel.attendance) { %>
+              <!-- 2. Attendance Certificate -->
+              <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
+                <div>
+                  <div class="flex justify-between items-start mb-3">
+                    <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="calendar-check" style="width: 18px; height: 18px;"></i></span>
+                    <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">Approved</span>
+                  </div>
+                  <h4 class="font-bold text-gray-800">Attendance Certificate</h4>
+                  <p class="text-xs text-gray-500 mt-1">Verified participation record (<%= attendancePercent %>% recorded attendance).</p>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 14px;">
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=pdf&docType=attendance" class="btn btn-primary flex-1 text-xs font-semibold py-2 text-center" style="text-decoration: none;">
+                    PDF
+                  </a>
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=png&docType=attendance" class="btn btn-secondary flex-1 text-xs font-semibold py-2 text-center" style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #000; text-decoration: none;">
+                    PNG
+                  </a>
+                </div>
+              </div>
+              <% } %>
+
+              <% if (certSel.project) { %>
+              <!-- 3. Project Certificate -->
+              <div class="card p-5 border border-gray-100 flex flex-col justify-between" style="background:#fff;">
+                <div>
+                  <div class="flex justify-between items-start mb-3">
+                    <span class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="folder-git-2" style="width: 18px; height: 18px;"></i></span>
+                    <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">Approved</span>
+                  </div>
+                  <h4 class="font-bold text-gray-800">Project Certificate</h4>
+                  <p class="text-xs text-gray-500 mt-1">Applied capstone project accomplishment certification.</p>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 14px;">
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=pdf&docType=project" class="btn btn-primary flex-1 text-xs font-semibold py-2 text-center" style="text-decoration: none;">
+                    PDF
+                  </a>
+                  <a href="/api/certificates/<%= compCert.id %>/download?format=png&docType=project" class="btn btn-secondary flex-1 text-xs font-semibold py-2 text-center" style="border: 1px solid #CBD5E1; background: #F8FAFC; color: #000; text-decoration: none;">
+                    PNG
+                  </a>
+                </div>
+              </div>
+              <% } %>
+            </div>
+          </div>
+        <% } else { %>
+          <!-- Certificates remain hidden until Course Completed + Full Payment Done + Admin Approved -->
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-6 text-left space-y-4">
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+              <span class="p-2 bg-amber-50 text-amber-700 rounded-lg"><i data-lucide="lock" style="width: 18px; height: 18px;"></i></span>
+              <div style="flex: 1;">
+                <h4 style="font-size: 15px; font-weight: 750; color: #0F172A; margin: 0;">Official Certificates Not Yet Issued</h4>
+                <p style="font-size: 12.5px; color: #475569; margin: 4px 0 0 0;">
+                  <% if (isCertHold) { %>
+                    Hold Notice: <%= compCert.hold_reason || 'Your certificate request is currently on administrative hold.' %>
+                  <% } else if (isCertRejected) { %>
+                    Notice: <%= compCert.rejected_reason || 'Your request was declined. Please reach out to Administration.' %>
+                  <% } else if (isCertPending) { %>
+                    Your eligibility check passed and your certificate request is queued for Admin approval. Certificates will appear here once approved.
+                  <% } else if (evalObj && evalObj.eligible) { %>
+                    All course completion and payment criteria are satisfied. Submit your request below for Admin certificate approval.
+                  <% } else { %>
+                    <%= (evalObj && evalObj.reasons && evalObj.reasons.length) ? ('Pending requirements: ' + evalObj.reasons.join(' • ')) : 'Complete course milestones, clear full fee balance, and receive Admin approval to unlock your certificates.' %>
+                  <% } %>
+                </p>
+              </div>
+            </div>
+
+            <% if (evalObj && evalObj.eligible && !isCertPending && !isCertHold && !isCertRejected) { %>
+              <div style="display: flex; justify-content: flex-end;">
+                <button type="button" onclick="requestCertApproval(<%= registration.id %>, this)" class="btn btn-primary text-xs font-semibold py-2.5 px-5">
+                  Request Admin Certificate Approval
+                </button>
+              </div>
+            <% } %>
+          </div>
+        <% } %>
 
       </div>
     </div>
@@ -578,23 +983,29 @@
             </div>
 
             <!-- QR Display Card -->
-            <% const courseUpiId = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_id) ? paymentConfig.upi_id : '6379000598@amazonpay'; %>
-            <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 16px;">
-              <img src="/api/payments/qr?amount=<%= encodeURIComponent(Number(registration.balance_amount || 0)) %>&note=<%= encodeURIComponent(registration.course_title || 'Course Fee') %>" alt="AROX UPI QR Code" style="width: 155px; height: 155px; margin: 0 auto; display: block; border-radius: 8px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 4px;">
-              <div style="font-weight: 700; font-size: 13px; color: #000000; margin-top: 10px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
-              <p style="font-size: 11px; color: #64748B; margin: 2px 0 0 0;">Scan with GPay, PhonePe, Paytm, Amazon Pay</p>
-            </div>
-
-            <!-- UPI Details with Copy button -->
-            <div style="padding: 10px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
-              <div>
-                <span style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748B;">Official UPI ID</span>
-                <span style="font-family: monospace; font-weight: 700; font-size: 13px; color: #000000;" id="aroxUpiId"><%= courseUpiId %></span>
+            <% const courseUpiId = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_id) ? String(paymentConfig.upi_id).trim() : ''; %>
+            <% if (courseUpiId) { %>
+              <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 16px;">
+                <img src="/api/payments/qr?amount=<%= encodeURIComponent(Number(registration.balance_amount || 0)) %>&note=<%= encodeURIComponent(registration.course_title || 'Course Fee') %>" alt="AROX UPI QR Code" style="width: 155px; height: 155px; margin: 0 auto; display: block; border-radius: 8px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 4px;">
+                <div style="font-weight: 700; font-size: 13px; color: #000000; margin-top: 10px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
+                <p style="font-size: 11px; color: #64748B; margin: 2px 0 0 0;">Scan with GPay, PhonePe, Paytm, or BHIM</p>
               </div>
-              <button type="button" onclick="copyText('<%= courseUpiId %>', this)" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 12px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1;">
-                <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
-              </button>
-            </div>
+
+              <!-- UPI Details with Copy button -->
+              <div style="padding: 10px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+                <div>
+                  <span style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748B;">Official UPI ID</span>
+                  <span style="font-family: monospace; font-weight: 700; font-size: 13px; color: #000000;" id="aroxUpiId"><%= courseUpiId %></span>
+                </div>
+                <button type="button" onclick="copyText('<%= courseUpiId %>', this)" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 12px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1;">
+                  <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
+                </button>
+              </div>
+            <% } else { %>
+              <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 24px 16px; text-align: center; margin-bottom: 16px; color: #64748B; font-size: 12.5px;">
+                Official UPI payment details are not configured yet. Please contact the administration office.
+              </div>
+            <% } %>
           </div>
 
           <!-- Fee Summary Box -->
@@ -689,7 +1100,7 @@
               <input type="text" name="notes" placeholder="e.g. Paid via father's account" class="erp-input" style="font-size: 13px;">
             </div>
 
-            <button type="submit" id="btnSubmitProof" class="erp-btn erp-btn-primary" style="width: 100%; padding: 12px; font-size: 13px; font-weight: 600; background: #000000; color: #FFFFFF; border-radius: 8px; margin-top: 6px;">
+            <button type="submit" id="btnSubmitProof" class="erp-btn erp-btn-primary" style="width: 100%; padding: 12px; font-size: 13px; font-weight: 600; border-radius: 8px; margin-top: 6px;">
               <i data-lucide="send" style="width: 14px; height: 14px;"></i> Submit Payment for Admin Verification
             </button>
           </form>
@@ -863,6 +1274,7 @@
       const formData = new FormData(form);
       const res = await fetch('/api/payments/submit-proof', {
         method: 'POST',
+        headers: { 'X-Role': 'student' },
         body: formData
       });
       const data = await res.json();
@@ -886,8 +1298,8 @@
     try {
       const res = await fetch('/api/student/attendance/mark', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ course_id: courseId })
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'student' },
+        body: JSON.stringify({ course_id: courseId, status: 'present', method: '${registration.mode || "online"}' })
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -895,6 +1307,9 @@
         window.location.reload();
       } else {
         alert(data.message || "Failed to mark attendance.");
+        if (data.autoAbsentMarked) {
+          window.location.reload();
+        }
       }
     } catch (e) {
       console.error(e);
@@ -902,116 +1317,51 @@
     }
   }
 
-  async function downloadStudentDoc(docType) {
-    const balance = ${registration.balance_amount};
-    if (docType !== 'offerletter' && balance > 0) {
-      alert("Please complete your pending payment of ₹" + balance + " to unlock this certificate.");
-      return;
-    }
-
-    // Check if already downloaded
-    const checkRes = await fetch('/api/registrations/check-download', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: ${student.id}, document_type: docType })
-    });
-    const checkData = await checkRes.json();
-    if (checkData.downloaded) {
-      alert("You have already downloaded this certificate once. Multiple downloads are not permitted.");
-      return;
-    }
-
-    const routeMap = {
-      'offerletter': '/offerletter/index.html',
-      'certificate': '/cert/index.html',
-      'attendance': '/attendance/index.html',
-      'project': '/project/index.html'
-    };
-
-    const route = routeMap[docType];
-    if (!route) return;
-
-    const btn = document.getElementById("btn-" + docType);
-    const originalText = btn.innerHTML;
-    btn.innerHTML = '<span style="display:inline-block; width:12px; height:12px; border:2px solid #fff; border-radius:50%; border-top-color:transparent; animation:spin 1s linear infinite; margin-right:4px; vertical-align:middle;"></span> Generating...';
+  async function requestCertApproval(regId, btn) {
+    if (!btn) return;
+    const origText = btn.innerHTML;
     btn.disabled = true;
-
+    btn.innerHTML = 'Submitting Request...';
     try {
-      const hiddenFrame = document.createElement('iframe');
-      hiddenFrame.style.display = 'none';
-      hiddenFrame.src = route;
-      document.body.appendChild(hiddenFrame);
-
-      await new Promise((resolve) => {
-        hiddenFrame.onload = () => {
-          setTimeout(() => {
-            const studentData = {
-              name: "${student.first_name} ${student.last_name}",
-              id: "${student.student_id}",
-              course: "${registration.course_title}",
-              college: "${student.college || 'N/A'}",
-              dept: "${student.department || 'N/A'}",
-              batch: "${registration.batch_name || 'N/A'}",
-              startText: "${registration.start_date ? new Date(registration.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}",
-              endText: "${registration.end_date ? new Date(registration.end_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}",
-              project: "Capstone Project",
-              location: "Chennai",
-              issueDate: new Date().toISOString().split('T')[0]
-            };
-
-            let payload = {};
-            if (docType === 'certificate') {
-              payload = {
-                name: studentData.name, domain: studentData.course, date: studentData.issueDate, certId: studentData.id,
-                desc: "During this internship, he/she was found to be dedicated, enthusiastic and hardworking."
-              };
-            } else if (docType === 'attendance') {
-              payload = {
-                name: studentData.name, college: studentData.college, dept: studentData.dept, year: "Final Year",
-                intern: studentData.course, month: studentData.startText, days: 45
-              };
-            } else if (docType === 'offerletter') {
-              payload = {
-                candidateName: studentData.name, candidateAddress: studentData.college, roleTitle: studentData.course + " Intern",
-                location: studentData.location, startDate: "${registration.start_date}", endDate: "${registration.end_date}",
-                stipendAmount: "₹5,000 – ₹8,000 per month"
-              };
-            } else if (docType === 'project') {
-              payload = {
-                'cert-id-input': studentData.id, 'issue-date-input': studentData.issueDate, 'name-input': studentData.name,
-                'project-input': studentData.project, 'start-date-input': studentData.startText, 'end-date-input': studentData.endText
-              };
-            }
-
-            hiddenFrame.contentWindow.postMessage({ type: 'UPDATE_DATA', data: payload }, '*');
-            if (docType === 'certificate') hiddenFrame.contentWindow.postMessage({ type: 'UPDATE_CERT', data: payload }, '*');
-
-            setTimeout(() => {
-              hiddenFrame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');
-              setTimeout(() => {
-                document.body.removeChild(hiddenFrame);
-                resolve();
-              }, 2000);
-            }, 500);
-          }, 1000);
-        };
-      });
-
-      // Log download
-      await fetch('/api/registrations/log-download', {
+      const res = await fetch('/api/certificates/eligibility/' + regId + '/check', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: ${student.id}, document_type: docType })
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'student' }
       });
-
-      alert("Download triggered successfully!");
-      window.location.reload();
+      const data = await res.json();
+      if (res.ok && data.success && data.certificate) {
+        alert('Certificate request submitted! Your credential is now pending Admin approval.');
+        window.location.reload();
+      } else {
+        const reasonList = (data.evaluation && data.evaluation.reasons && data.evaluation.reasons.length)
+          ? ('\\n- ' + data.evaluation.reasons.join('\\n- '))
+          : '';
+        alert((data.message || 'Requirements not yet met for certificate approval.') + reasonList);
+        btn.disabled = false;
+        btn.innerHTML = origText;
+      }
     } catch (e) {
       console.error(e);
-      alert("Failed to generate document.");
-      btn.innerHTML = originalText;
+      alert('Network error submitting certificate request.');
       btn.disabled = false;
+      btn.innerHTML = origText;
     }
+  }
+
+  async function downloadStudentDoc(docType, format) {
+    if (docType === 'offerletter') {
+      window.location.href = '/api/registrations/${registration.registration_id}/offer-letter';
+      return;
+    }
+
+    const issuedCertId = ${typeof completionCert !== 'undefined' && completionCert && (completionCert.approval_status === 'approved' || completionCert.status === 'issued') ? completionCert.id : 0};
+    if (!issuedCertId) {
+      alert('Your credential requires Admin approval before downloading.');
+      return;
+    }
+
+    const fmt = String(format || 'pdf').toLowerCase() === 'png' ? 'png' : 'pdf';
+    const typeParam = docType ? ('&docType=' + encodeURIComponent(docType)) : '';
+    window.location.href = '/api/certificates/' + issuedCertId + '/download?format=' + fmt + typeParam;
   }
 </script>
 <style>

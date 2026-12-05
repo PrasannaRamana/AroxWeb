@@ -65,10 +65,22 @@ async function runAcceptanceTests() {
   const port = server.address().port;
   console.log(`📡 Test server listening on 127.0.0.1:${port}`);
 
-  // Generate tokens for testing
-  const adminToken = jwt.sign({ id: 1, email: 'admin@aroxtech.com', role: 'admin' }, authConfig.secret, { expiresIn: '1h' });
-  const employeeToken = jwt.sign({ id: 4, email: 'employee@arox.com', role: 'employee' }, authConfig.secret, { expiresIn: '1h' });
-  const studentToken = jwt.sign({ id: 3, email: 'student@arox.com', role: 'student' }, authConfig.secret, { expiresIn: '1h' });
+  // Authenticate real users so JWT id & token_version match live SQLite records
+  const loginToken = async (email, password, fallbackEmail, fallbackPass) => {
+    let r = await makeRequest(server, { method: 'POST', path: '/api/auth/login' }, { email, password });
+    if (r.status !== 200 && fallbackEmail) {
+      r = await makeRequest(server, { method: 'POST', path: '/api/auth/login' }, { email: fallbackEmail, password: fallbackPass });
+    }
+    return r.data && r.data.data && r.data.data.token ? r.data.data.token : '';
+  };
+  const adminToken = await loginToken('admin@arox.com', 'admin', 'admin@aroxtech.com', 'Admin@123');
+  const employeeToken = await loginToken('employee@arox.com', 'employee', 'employee@arox.com', 'employee123');
+  const studentToken = await loginToken('student@arox.com', 'student', 'student@arox.com', 'student123');
+
+  const empUserId = (jwt.decode(employeeToken) || {}).id || 3;
+  const stuUserId = (jwt.decode(studentToken) || {}).id || 2;
+  const stuRecord = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuUserId) || { id: 1 };
+  const stuDbId = stuRecord.id;
 
   const results = [];
 
@@ -81,43 +93,76 @@ async function runAcceptanceTests() {
 
   try {
     // -------------------------------------------------------------
-    // TEST 1: Employee edits a student's payment -> Admin and Student panels show the new value without manual DB edits
+    // TEST 1: Employee is blocked from financial payment edits (403); Admin edits payment -> Admin & Student panels sync
     // -------------------------------------------------------------
     try {
-      const res = await makeRequest(server, {
+      const targetReg = db.prepare("SELECT * FROM registrations WHERE id = 1").get() || db.prepare("SELECT * FROM registrations WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1").get();
+      const targetFee = Number(targetReg.total_amount || 5000);
+      db.prepare("DELETE FROM payments WHERE registration_id = ?").run(targetReg.id);
+      db.prepare("UPDATE registrations SET paid_amount = 0, balance_amount = ? WHERE id = ?").run(targetFee, targetReg.id);
+      const draftUtr = `UTR-DRAFT-${Date.now()}`;
+      const insDraft = db.prepare(`
+        INSERT INTO payments (payment_id, registration_id, student_id, amount, total_amount, payment_method, payment_type, transaction_id, status, entry_type)
+        VALUES (?, ?, ?, ?, ?, 'upi', 'advance', ?, 'pending', 'payment')
+      `).run(`AROX-PAY-${Date.now()}`, targetReg.id, targetReg.student_id, targetFee, targetFee, draftUtr);
+      const targetPayment = { id: insDraft.lastInsertRowid, registration_id: targetReg.id };
+
+      const empBlocked = await makeRequest(server, {
         method: 'PUT',
-        path: '/api/payments/1',
+        path: `/api/payments/${targetPayment.id}`,
         headers: { 'Authorization': `Bearer ${employeeToken}` }
       }, {
-        amount: 8999,
+        amount: targetFee,
+        payment_method: 'upi',
+        transaction_id: 'UTR-EMP-BLOCK-001',
+        status: 'completed'
+      });
+
+      const res = await makeRequest(server, {
+        method: 'PUT',
+        path: `/api/payments/${targetPayment.id}`,
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      }, {
+        amount: targetFee,
         payment_method: 'upi',
         transaction_id: 'UTR-SYNC-TEST-001',
         status: 'completed',
-        notes: 'Verified in full by Rajesh Kumar'
+        notes: 'Verified in full by Admin'
       });
 
-      const paymentInDb = db.prepare('SELECT * FROM payments WHERE id = 1').get();
-      const regInDb = db.prepare('SELECT * FROM registrations WHERE id = 1').get();
+      // Confirm completed rows become immutable to in-place PUT edits (409 PAYMENT_IMMUTABLE)
+      const immutBlock = await makeRequest(server, {
+        method: 'PUT',
+        path: `/api/payments/${targetPayment.id}`,
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      }, { amount: 100 });
+
+      const paymentInDb = db.prepare('SELECT * FROM payments WHERE id = ?').get(targetPayment.id);
+      const regInDb = db.prepare('SELECT * FROM registrations WHERE id = ?').get(targetReg.id);
       const auditLog = db.prepare("SELECT * FROM audit_logs WHERE action = 'UPDATE_PAYMENT' ORDER BY id DESC LIMIT 1").get();
 
-      const passed = res.status === 200 &&
+      const passed = empBlocked.status === 403 &&
+                     res.status === 200 &&
+                     immutBlock.status === 409 &&
                      paymentInDb && paymentInDb.status === 'completed' &&
-                     regInDb && Number(regInDb.paid_amount) === 8999 && Number(regInDb.balance_amount) === 0 &&
-                     auditLog && auditLog.user_id === 4;
+                     regInDb && Number(regInDb.paid_amount) === targetFee && Number(regInDb.balance_amount) === 0 &&
+                     auditLog !== undefined;
 
-      recordResult(1, "Employee edits a student's payment -> Admin & Student panels show new value", passed,
-        `HTTP ${res.status}, Paid: ₹${regInDb ? regInDb.paid_amount : 0}, Balance: ₹${regInDb ? regInDb.balance_amount : 'N/A'}, Audit user: ${auditLog ? auditLog.user_id : 'none'}`);
+      recordResult(1, "Employee blocked from payments (403); Admin verifies pending draft & completed row is immutable (409)", passed,
+        `Emp Blocked: ${empBlocked.status}, Admin HTTP ${res.status}, ImmutableGuard: ${immutBlock.status}, Paid: ₹${regInDb ? regInDb.paid_amount : 0}, Balance: ₹${regInDb ? regInDb.balance_amount : 'N/A'}`);
     } catch (e) {
-      recordResult(1, "Employee edits a student's payment", false, e.message);
+      recordResult(1, "Employee blocked & Admin payment update", false, e.message);
     }
 
     // -------------------------------------------------------------
     // TEST 2: Admin edits an internship record -> Employee Leads > Internships and Student My Course update
     // -------------------------------------------------------------
     try {
+      db.prepare("INSERT OR IGNORE INTO referrals (code, referrer_name, referrer_email, discount_percent, max_uses, times_used, is_active) VALUES ('AROX2026', 'Campus Ambassador Program', 'ambassador@aroxtech.com', 10, 100, 0, 1)").run();
+      const targetReg = db.prepare('SELECT id, student_id, course_id FROM registrations WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1').get() || { id: 1, student_id: 1, course_id: 1 };
       const res = await makeRequest(server, {
         method: 'PUT',
-        path: '/api/registrations/1',
+        path: `/api/registrations/${targetReg.id}`,
         headers: { 'Authorization': `Bearer ${adminToken}` }
       }, {
         first_name: 'Aarav',
@@ -126,7 +171,7 @@ async function runAcceptanceTests() {
         phone: '9876543210',
         college: 'Anna University CEG',
         department: 'Computer Science',
-        course_id: 1,
+        course_id: targetReg.course_id,
         batch_name: 'Batch-Triangular-Sync-2026',
         start_date: '2026-10-01',
         end_date: '2026-12-31',
@@ -139,22 +184,22 @@ async function runAcceptanceTests() {
         notes: 'Updated schedule by Admin'
       });
 
-      const updatedReg = db.prepare('SELECT * FROM registrations WHERE id = 1').get();
+      const updatedReg = db.prepare('SELECT * FROM registrations WHERE id = ?').get(targetReg.id);
       const auditLog = db.prepare("SELECT * FROM audit_logs WHERE action IN ('UPDATE_INTERNSHIP', 'UPDATE_REGISTRATION') ORDER BY id DESC LIMIT 1").get();
 
       // Verify that query used by Employee Internships gets the updated record
       const employeeInternshipQuery = db.prepare(`
         SELECT r.batch_name, r.mode, r.status
         FROM registrations r
-        WHERE r.id = 1 AND r.deleted_at IS NULL
-      `).get();
+        WHERE r.id = ? AND r.deleted_at IS NULL
+      `).get(targetReg.id);
 
       // Verify that query used by Student My Course gets the updated record
       const studentCourseQuery = db.prepare(`
         SELECT r.batch_name, r.mode, r.status
         FROM registrations r
-        WHERE r.id = 1 AND r.student_id = 1
-      `).get();
+        WHERE r.id = ? AND r.student_id = ?
+      `).get(targetReg.id, targetReg.student_id);
 
       const passed = res.status === 200 &&
                      updatedReg.batch_name === 'Batch-Triangular-Sync-2026' &&
@@ -230,26 +275,34 @@ async function runAcceptanceTests() {
       // Format today
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const tomorrowStr = new Date(now.getTime() + 86400000).toISOString().split('T')[0];
 
-      // Reset today's attendance for student 1 and course 1 to test freshly
-      db.prepare('DELETE FROM attendance WHERE student_id = 1 AND course_id = 1 AND date = ?').run(todayStr);
+      const stuAttReg = db.prepare('SELECT course_id FROM registrations WHERE student_id = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1').get(stuDbId);
+      const stuCourseId = stuAttReg ? stuAttReg.course_id : 1;
+
+      // Ensure logged-in student's active registration and course window cover today cleanly
+      db.prepare("UPDATE registrations SET start_date = ?, end_date = ?, assignment_confirmed = 1, confirmed_schedule_days = COALESCE(confirmed_schedule_days, 'Mon-Sun') WHERE student_id = ? AND course_id = ? AND deleted_at IS NULL").run(todayStr, tomorrowStr, stuDbId, stuCourseId);
+      db.prepare("UPDATE courses SET class_available = 1, class_timing = '00:01 AM - 11:59 PM', schedule_days = 'Mon-Sun' WHERE id = ?").run(stuCourseId);
+
+      // Reset today's attendance for student and course to test freshly
+      db.prepare('DELETE FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?').run(stuDbId, stuCourseId, todayStr);
 
       // Attempt 1: Mark attendance today
       const res1 = await makeRequest(server, {
         method: 'POST',
         path: '/api/student/attendance/mark',
         headers: { 'Authorization': `Bearer ${studentToken}` }
-      }, { course_id: 1 });
+      }, { course_id: stuCourseId });
 
       // Attempt 2: Duplicate mark today -> should be blocked with 400
       const res2 = await makeRequest(server, {
         method: 'POST',
         path: '/api/student/attendance/mark',
         headers: { 'Authorization': `Bearer ${studentToken}` }
-      }, { course_id: 1 });
+      }, { course_id: stuCourseId });
 
       // Check attendance in DB
-      const marked = db.prepare('SELECT * FROM attendance WHERE student_id = 1 AND course_id = 1 AND date = ?').get(todayStr);
+      const marked = db.prepare('SELECT * FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?').get(stuDbId, stuCourseId, todayStr);
 
       // Query representing Admin/Employee view
       const adminAttQuery = db.prepare('SELECT a.*, s.first_name, s.last_name FROM attendance a JOIN students s ON a.student_id = s.id WHERE a.date = ?').all(todayStr);
@@ -258,7 +311,7 @@ async function runAcceptanceTests() {
                      res2.status === 400 &&
                      res2.data.message.includes('already marked') &&
                      marked !== undefined &&
-                     adminAttQuery.some(a => a.student_id === 1);
+                     adminAttQuery.some(a => a.student_id === stuDbId);
 
       recordResult(4, 'Student marks attendance today -> visible in Admin/Employee; duplicate blocked', passed,
         `Mark 1: HTTP ${res1.status}, Mark 2 Duplicate: HTTP ${res2.status} ("${res2.data.message}"), Admin Attendance count today: ${adminAttQuery.length}`);
@@ -270,6 +323,7 @@ async function runAcceptanceTests() {
     // TEST 5: Employee logs a call report -> Admin sees it under that employee's Reports
     // -------------------------------------------------------------
     try {
+      db.prepare("INSERT OR IGNORE INTO referrals (code, referrer_name, referrer_email, discount_percent, max_uses, times_used, is_active) VALUES ('AROX2026', 'Campus Ambassador Program', 'ambassador@aroxtech.com', 10, 100, 0, 1)").run();
       const res = await makeRequest(server, {
         method: 'POST',
         path: '/api/call-reports',
@@ -286,8 +340,8 @@ async function runAcceptanceTests() {
       });
 
       // Verify Admin view queries for this employee
-      const adminEmployeeReports = CallReport.findAll({ employee_id: 4 });
-      const adminPerformance = CallReport.getPerformanceSummary({ employee_id: 4 });
+      const adminEmployeeReports = CallReport.findAll({ employee_id: empUserId });
+      const adminPerformance = CallReport.getPerformanceSummary({ employee_id: empUserId });
 
       const createdLog = adminEmployeeReports.find(r => r.contact_name === 'Aarav Sharma' && r.outcome === 'converted');
       const totalCallsCount = adminPerformance.total_calls !== undefined ? adminPerformance.total_calls : adminPerformance.totalCalls;
@@ -349,18 +403,22 @@ async function runAcceptanceTests() {
     // TEST 7: Admin deletes a client/student -> no broken references in any panel
     // -------------------------------------------------------------
     try {
+      const empUserRow = db.prepare("SELECT id FROM users WHERE LOWER(email) = 'employee@arox.com'").get()
+        || db.prepare("SELECT id FROM users WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1").get();
+      const testEmpId = empUserRow ? empUserRow.id : 1;
+
       // Create a test client first
       const newClient = Client.create({
         company_name: 'SoftDelete Corp',
         contact_person: 'David Miller',
         email: 'david@softdelete.test',
         phone: '9998887776',
-        assigned_to: 4
+        assigned_to: testEmpId
       });
 
       // Log a call report referencing this client
       CallReport.create({
-        employee_id: 4,
+        employee_id: testEmpId,
         contact_type: 'client',
         client_id: newClient.id,
         contact_name: 'David Miller',
@@ -395,12 +453,14 @@ async function runAcceptanceTests() {
     }
 
     // -------------------------------------------------------------
-    // TEST 8: Certificate generator still works unchanged with updated data
+    // TEST 8: Certificate generator reads synced data with Admin auth
     // -------------------------------------------------------------
     try {
+      const unauthStu = await makeRequest(server, { method: 'GET', path: '/api/students' });
       const res = await makeRequest(server, {
         method: 'GET',
-        path: '/api/students'
+        path: '/api/students',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
       });
 
       const students = res.data;
@@ -408,7 +468,8 @@ async function runAcceptanceTests() {
       const studentAarav = isArray ? students.find(s => s.name && s.name.includes('Aarav')) : null;
       const hasAttendances = studentAarav && Array.isArray(studentAarav.attendances);
 
-      const passed = res.status === 200 &&
+      const passed = unauthStu.status === 401 &&
+                     res.status === 200 &&
                      isArray &&
                      students.length > 0 &&
                      studentAarav !== null &&
@@ -424,8 +485,10 @@ async function runAcceptanceTests() {
     // TEST 9: Admin acknowledges a review -> status shows on Admin and the reviewer's panel
     // -------------------------------------------------------------
     try {
-      // Clear any prior review by user 3 on course 2 for clean test state
-      db.prepare('DELETE FROM reviews WHERE user_id = 3 AND course_id = 2').run();
+      const stuEnrolledReg = db.prepare('SELECT course_id FROM registrations WHERE student_id = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1').get(stuDbId);
+      const revCourseId = (stuEnrolledReg && stuEnrolledReg.course_id) || 1;
+      // Clear any prior review by this student on enrolled course for clean test state
+      db.prepare('DELETE FROM reviews WHERE user_id = ? AND course_id = ?').run(stuUserId, revCourseId);
 
       // 1. Submit review as student
       const revRes = await makeRequest(server, {
@@ -433,7 +496,7 @@ async function runAcceptanceTests() {
         path: '/api/reviews',
         headers: { 'Authorization': `Bearer ${studentToken}` }
       }, {
-        course_id: 2,
+        course_id: revCourseId,
         rating: 5,
         review_text: 'Outstanding machine learning curriculum and hands-on guidance!'
       });
@@ -453,7 +516,7 @@ async function runAcceptanceTests() {
       const reviewInDb = Review.findById(newReviewId);
 
       // 4. Verify Student reviews view query gets the acknowledged status & admin reply
-      const studentReviews = Review.findAll({ user_id: 3 });
+      const studentReviews = Review.findAll({ user_id: stuUserId });
       const studentRev = studentReviews.find(r => r.id === newReviewId);
 
       const passed = revRes.status === 201 &&

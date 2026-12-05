@@ -43,14 +43,16 @@ class TriangularSyncService {
   }
 
   /**
-   * Format and send an SSE message
+   * Format and send a single SSE frame without duplicate generic-message emission
    */
   sendSse(res, eventName, data) {
     try {
-      res.write(`event: ${eventName}\n`);
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
-      // Also emit as generic message event for standard onmessage listeners
-      res.write(`event: message\n`);
+      if (data && data.id !== undefined && data.id !== null) {
+        res.write(`id: ${data.id}\n`);
+      }
+      if (eventName && eventName !== 'message') {
+        res.write(`event: ${eventName}\n`);
+      }
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     } catch (e) {
       // Socket may be closed

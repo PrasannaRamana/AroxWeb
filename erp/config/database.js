@@ -29,9 +29,18 @@ function saveDbToDisk() {
   }
 }
 
+function flushDbToDisk() {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  saveDbToDisk();
+}
+
 function scheduleSave() {
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
+    saveDebounceTimer = null;
     saveDbToDisk();
   }, 100);
 }
@@ -157,7 +166,7 @@ class SqliteDatabaseWrapper {
   }
 
   close() {
-    saveDbToDisk();
+    flushDbToDisk();
   }
 }
 
@@ -244,4 +253,19 @@ function closeDb() {
   }
 }
 
-module.exports = { getDb, initDb, closeDb, saveDbToDisk };
+function getPersistenceDiagnostics() {
+  return {
+    engine: 'sqlite-sqljs',
+    isServerless: IS_VERCEL,
+    dbFile: DB_FILE,
+    seedFile: SEED_DB_FILE,
+    ephemeralWarning: IS_VERCEL && !process.env.DATABASE_URL,
+    postgresConfigured: Boolean(process.env.DATABASE_URL),
+    objectStorageConfigured: Boolean(
+      process.env.BLOB_READ_WRITE_TOKEN ||
+      (process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID)
+    )
+  };
+}
+
+module.exports = { getDb, initDb, closeDb, saveDbToDisk, flushDbToDisk, getPersistenceDiagnostics };

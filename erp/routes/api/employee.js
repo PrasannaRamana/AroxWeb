@@ -34,7 +34,17 @@ router.delete('/tasks/:id', employeeController.deleteTask);
 
 // Work Deliverable Proofs (.pdf, .pptx, .xlsx, .docx up to 10MB)
 router.get('/proofs', employeeController.listProofs);
+router.get('/proofs/:id/attachment/preview', employeeController.previewProof);
+router.get('/proofs/:id/attachment', employeeController.downloadProof);
 router.post('/proofs', upload.uploadProof.single('proof'), employeeController.uploadProof);
 router.delete('/proofs/:id', employeeController.deleteProof);
+
+// Employee Profile & Photo Update
+router.post('/profile', upload.single('photo'), employeeController.updateProfile);
+router.post('/profile/update', upload.single('photo'), employeeController.updateProfile);
+
+// Read-only authorized referred student & internship detail inspection
+router.get('/students/:id', employeeController.studentDetail);
+router.get('/internships/:id', employeeController.internshipDetail);
 
 module.exports = router;

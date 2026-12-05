@@ -72,8 +72,36 @@
     })();
   </script>
 
-  <!-- Custom CSS -->
-  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=4.1">
+  <!-- Light Theme Enforcement + Immediate Navigation (Speculation Rules) -->
+  <script>(function(){try{var r=document.documentElement;r.setAttribute('data-theme','light');r.classList.remove('theme-dark','dark');r.classList.add('theme-light');r.style.colorScheme='light';}catch(e){}})();</script>
+  <script type="speculationrules">
+    {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/student/*" },
+              { "not": { "href_matches": "/student/*logout*" } },
+              { "not": { "selector_matches": "[download], [target='_blank']" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ],
+      "prefetch": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/student/*" },
+              { "not": { "href_matches": "/student/*logout*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
+  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=6.2">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/erp-assets/favicon.svg">
@@ -108,7 +136,7 @@
       <div class="erp-sidebar-header">
         <% const icon = typeof erpIcon === 'function' ? erpIcon : ((n) => `<i data-lucide="${n}"></i>`); %>
         <div class="sidebar-logo-container">
-          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: 52px; max-height: 56px; width: auto; max-width: 185px; object-fit: contain;">
+          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
         </div>
         <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" title="Pin Sidebar Open">
           <%- icon('sidebar-layers') %>
@@ -116,47 +144,36 @@
       </div>
 
       <nav class="erp-sidebar-nav">
-        <!-- 0. Overview Dashboard -->
         <a href="/student/dashboard" class="erp-nav-item <%= activePath === '/student/dashboard' ? 'active' : '' %>">
           <%- icon('layout-dashboard') %>
           <span>Overview</span>
         </a>
 
-        <!-- 1. My Course -->
         <a href="/student/courses" class="erp-nav-item <%= activePath.startsWith('/student/courses') ? 'active' : '' %>">
           <%- icon('book-open') %>
-          <span>My Course</span>
+          <span>Courses</span>
         </a>
 
-        <!-- 2. Payment -->
         <a href="/student/payments" class="erp-nav-item <%= activePath.startsWith('/student/payments') ? 'active' : '' %>">
           <%- icon('wallet') %>
-          <span>Payment</span>
+          <span>Payments</span>
         </a>
 
-        <!-- 3. Attendance -->
         <a href="/student/attendance" class="erp-nav-item <%= activePath.startsWith('/student/attendance') ? 'active' : '' %>">
           <%- icon('calendar-check-2') %>
           <span>Attendance</span>
         </a>
 
-        <!-- 4. Reviews and Rating -->
         <a href="/student/reviews" class="erp-nav-item <%= activePath.startsWith('/student/reviews') ? 'active' : '' %>">
           <%- icon('star') %>
-          <span>Reviews &amp; Rating</span>
-        </a>
-        
-        <!-- 5. Settings -->
-        <div class="erp-nav-section">Account</div>
-        <a href="/student/settings" class="erp-nav-item <%= (activePath.startsWith('/student/settings') || activePath.startsWith('/student/profile')) ? 'active' : '' %>">
-          <%- icon('settings') %>
-          <span>Settings</span>
+          <span>Reviews</span>
         </a>
       </nav>
 
-      <div style="padding: 14px 10px; border-top: 1px solid #E2E8F0;">
+      <div class="erp-sidebar-footer">
         <form action="/api/auth/logout" method="POST" id="logoutForm">
-          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626;" title="Logout">
+          <input type="hidden" name="role" value="student">
+          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626; margin-bottom: 0;" title="Logout">
             <%- icon('log-out') %>
             <span>Logout</span>
           </button>
@@ -166,8 +183,9 @@
 
     <!-- Main Content -->
     <main class="erp-main" id="student-main-content" role="main" aria-label="Student portal content">
-      <% const stuDisplayName = (typeof student !== 'undefined' && student) ? `${student.first_name} ${student.last_name}` : ((typeof user !== 'undefined' && user && user.email) ? user.email.split('@')[0] : 'Student'); %>
-      <!-- Topbar (Desktop: Breadcrumb; Mobile: Logo / Current Page + Profile Icon, No Hamburger) -->
+      <% const stuDisplayName = (typeof student !== 'undefined' && student) ? formatDisplayName(student.first_name, student.last_name, (typeof user !== 'undefined' && user && user.email) ? user.email.split('@')[0] : 'Student') : ((typeof user !== 'undefined' && user) ? formatDisplayName(user.first_name, user.last_name, user.email ? user.email.split('@')[0] : 'Student') : 'Student'); %>
+      <% const stuAvatarPhoto = (typeof student !== 'undefined' && student && student.photo) ? student.photo : ((typeof user !== 'undefined' && user && user.photo) ? user.photo : null); %>
+      <!-- Topbar -->
       <header class="erp-topbar">
         <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
           <div class="erp-mobile-nav-brand">
@@ -177,14 +195,19 @@
             <span class="erp-mobile-nav-sep">/</span>
             <span class="erp-mobile-current-page"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
           </div>
-          <div class="erp-breadcrumb">
-            <span style="color: var(--erp-text-secondary);">Portal</span>
-            <i data-lucide="chevron-right" style="width: 14px; height: 14px; color: var(--erp-text-secondary);"></i>
-            <span class="erp-breadcrumb-active"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
-          </div>
+          <nav class="erp-breadcrumb" aria-label="Breadcrumb" data-portal-root="/student/dashboard" data-portal-label="Student Portal" data-active-path="<%= activePath %>" data-page-title="<%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %>">
+            <a href="/student/dashboard" class="erp-breadcrumb-link">Student Portal</a>
+            <span class="erp-breadcrumb-sep" aria-hidden="true"><i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i></span>
+            <span class="erp-breadcrumb-active" aria-current="page"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
+          </nav>
         </div>
 
         <div class="erp-topbar-right">
+          <a href="/" class="erp-visit-site-btn" title="Visit Public Website">
+            <%- icon('globe') %>
+            <span>Visit Website</span>
+          </a>
+
           <div class="erp-notif-wrapper" data-user-id="<%= (typeof user !== 'undefined' && user && user.id) ? user.id : '' %>" data-user-role="<%= (typeof user !== 'undefined' && user && user.role) ? user.role : 'student' %>">
             <button type="button" class="erp-notif-trigger" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
               <i data-lucide="bell" style="width: 20px; height: 20px;"></i>
@@ -210,28 +233,29 @@
                 <span style="font-size: 13px; font-weight: 600;"><%= stuDisplayName %></span>
                 <span style="font-size: 11px; color: var(--erp-text-secondary);">Student</span>
               </div>
-              <div class="erp-avatar">
-                <% if (typeof student !== 'undefined' && student && student.photo) { %>
-                  <img src="<%= student.photo %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+              <div class="erp-avatar" id="student-avatar-nav">
+                <% if (stuAvatarPhoto) { %>
+                  <img src="<%= stuAvatarPhoto %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
                 <% } else { %>
-                  <%= (typeof user !== 'undefined' && user && user.email) ? user.email.charAt(0).toUpperCase() : 'S' %>
+                  <%= (stuDisplayName || ((typeof user !== 'undefined' && user && user.email) ? user.email : 'S')).charAt(0).toUpperCase() %>
                 <% } %>
               </div>
             </button>
             <div class="erp-profile-dropdown">
               <div class="erp-profile-dropdown-header">
                 <div style="font-size: 13px; font-weight: 700; color: #0F172A;"><%= stuDisplayName %></div>
-                <div style="font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Student Portal</div>
+                <div style="font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Student</div>
               </div>
               <a href="/student/settings" class="erp-profile-dropdown-item">
-                <%- icon('settings') %>
-                <span>Profile &amp; Settings</span>
+                <%- icon('user-circle') %>
+                <span>My Profile</span>
               </a>
-              <a href="/student/payments" class="erp-profile-dropdown-item">
-                <%- icon('wallet') %>
-                <span>Payments &amp; UPI QR</span>
+              <a href="/student/settings#security" class="erp-profile-dropdown-item">
+                <%- icon('lock') %>
+                <span>Account Security</span>
               </a>
-              <form action="/api/auth/logout" method="POST" style="margin-top: 4px;">
+              <form action="/api/auth/logout" method="POST" class="erp-dropdown-mobile-only" style="margin-top: 4px;">
+                <input type="hidden" name="role" value="student">
                 <button type="submit" class="erp-profile-dropdown-item danger">
                   <%- icon('log-out') %>
                   <span>Logout</span>
@@ -265,20 +289,20 @@
           <div class="nav-pill-box"><%- icon('calendar-check-2') %></div>
           <span>Attend</span>
         </a>
-        <button type="button" id="student-bottom-menu-btn" class="erp-bottom-nav-item" aria-label="All Student Modules">
-          <div class="nav-pill-box"><%- icon('menu-more') %></div>
-          <span>More</span>
-        </button>
+        <a href="/student/reviews" class="erp-bottom-nav-item <%= activePath.startsWith('/student/reviews') ? 'active' : '' %>">
+          <div class="nav-pill-box"><%- icon('star') %></div>
+          <span>Reviews</span>
+        </a>
       </nav>
     </main>
   </div>
 
-  <script src="/erp-assets/js/erp-shell.js?v=2"></script>
+  <script src="/erp-assets/js/erp-shell.js?v=7"></script>
 
   <!-- Triangular Sync Client -->
-  <script src="/erp-assets/js/sync-client.js"></script>
+  <script src="/erp-assets/js/sync-client.js?v=4"></script>
   <!-- Catalogue Filters & View Switcher -->
-  <script src="/erp-assets/js/catalogue-controller.js"></script>
+  <script src="/erp-assets/js/catalogue-controller.js?v=3"></script>
 
   <%- script %>
 </body>

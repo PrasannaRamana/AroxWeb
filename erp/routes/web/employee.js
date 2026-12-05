@@ -12,8 +12,8 @@ router.use(roleGuard('employee', 'trainer', 'staff', 'admin', 'super_admin'));
 router.get('/', (req, res) => res.redirect('/employee/dashboard'));
 router.get('/dashboard', employeeController.dashboard);
 
-// 1. Leads (Internships, Clients, Sales Pipeline, Tasks)
-router.get('/internships', employeeController.internships);
+// 1. Leads & Referred Enrollments (All, Training & Internships, Clients, Sales Pipeline, Tasks)
+router.get(['/internships', '/enrollments', '/leads/internships'], employeeController.internships);
 router.get('/clients', employeeController.clients);
 router.get('/find-clients', (req, res) => res.redirect('/employee/clients'));
 router.get('/leads', employeeController.leads);

@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">Feedback & Ratings</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Submit organizational and process reviews and track administrative acknowledgements</div>
   </div>
-  <button type="button" onclick="openReviewModal()" class="erp-btn erp-btn-primary" style="padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: none; font-size: 13px;">
+  <button type="button" onclick="openReviewModal()" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: none; font-size: 13px;">
     <i data-lucide="star" style="width: 15px; height: 15px;"></i>
     <span>Submit Feedback</span>
   </button>
@@ -20,7 +20,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="message-square"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Feedback</div>
@@ -31,7 +31,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="star"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Average Rating</div>
@@ -42,7 +42,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="award"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">5-Star Ratings</div>
@@ -53,7 +53,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Acknowledged</div>
@@ -94,14 +94,7 @@
       <option value="rating_asc">Lowest Rating</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= myReviews ? myReviews.length : 0 %> reviews</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -268,7 +261,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;">
         <button type="button" onclick="closeReviewModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveReviewBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer; border: none;">Submit Feedback</button>
+        <button type="submit" id="saveReviewBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; border: none;">Submit Feedback</button>
       </div>
     </form>
   </div>

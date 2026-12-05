@@ -50,7 +50,7 @@ exports.overview = (req, res) => {
     const studentsRow = db.prepare('SELECT COUNT(*) as count FROM students WHERE deleted_at IS NULL').get();
     stats.students = studentsRow ? parseInt(studentsRow.count, 10) || 0 : 0;
 
-    const empRow = db.prepare('SELECT COUNT(*) as count FROM users WHERE role_id IN (2, 4) AND deleted_at IS NULL').get();
+    const empRow = db.prepare('SELECT COUNT(*) as count FROM users WHERE role_id = 4 AND deleted_at IS NULL').get();
     stats.employees = empRow ? parseInt(empRow.count, 10) || 0 : 0;
 
     const clientRow = db.prepare('SELECT COUNT(*) as count FROM clients WHERE deleted_at IS NULL').get();
@@ -61,7 +61,7 @@ exports.overview = (req, res) => {
     stats.paymentCount = payRow ? parseInt(payRow.count, 10) || 0 : 0;
     stats.revenue = stats.payments;
 
-    const regRow = db.prepare('SELECT COUNT(*) as count FROM registrations').get();
+    const regRow = db.prepare('SELECT COUNT(*) as count FROM registrations WHERE deleted_at IS NULL').get();
     stats.internships = regRow ? parseInt(regRow.count, 10) || 0 : 0;
     stats.registrations = stats.internships;
 
@@ -73,13 +73,13 @@ exports.overview = (req, res) => {
     stats.reviews = revRow ? parseInt(revRow.count, 10) || 0 : 0;
     stats.reviewsAvg = revRow && revRow.avg ? parseFloat(revRow.avg).toFixed(1) : '5.0';
     
-    const coursesRow = db.prepare('SELECT COUNT(*) as count FROM courses WHERE is_active = 1').get();
+    const coursesRow = db.prepare('SELECT COUNT(*) as count FROM courses WHERE is_active = 1 AND deleted_at IS NULL').get();
     stats.courses = coursesRow ? parseInt(coursesRow.count, 10) || 0 : 0;
     
-    const pendingRegRow = db.prepare("SELECT COUNT(*) as count FROM registrations WHERE status = 'pending'").get();
+    const pendingRegRow = db.prepare("SELECT COUNT(*) as count FROM registrations WHERE status = 'pending' AND deleted_at IS NULL").get();
     stats.pendingRegistrations = pendingRegRow ? parseInt(pendingRegRow.count, 10) || 0 : 0;
 
-    const pendingRevRow = db.prepare("SELECT SUM(amount) as total FROM payments WHERE status = 'pending'").get();
+    const pendingRevRow = db.prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM payments WHERE status = 'pending' AND deleted_at IS NULL").get();
     stats.pendingRevenue = pendingRevRow && pendingRevRow.total ? parseFloat(pendingRevRow.total) || 0 : 0;
 
     // Student growth: current month vs previous month (Optimized SQLite strftime)
@@ -122,6 +122,7 @@ exports.overview = (req, res) => {
       FROM registrations r
       JOIN students s ON r.student_id = s.id
       JOIN courses c ON r.course_id = c.id
+      WHERE r.deleted_at IS NULL AND s.deleted_at IS NULL
       ORDER BY r.created_at DESC
       LIMIT 5
     `).all() || [];
@@ -130,7 +131,7 @@ exports.overview = (req, res) => {
     upcomingBatches = db.prepare(`
       SELECT title, batch_name, start_date, total_enrolled, max_students 
       FROM courses 
-      WHERE is_active = 1
+      WHERE is_active = 1 AND deleted_at IS NULL
       ORDER BY start_date ASC
       LIMIT 4
     `).all() || [];
@@ -140,7 +141,8 @@ exports.overview = (req, res) => {
       const catRows = db.prepare(`
         SELECT c.category, COUNT(r.id) as count
         FROM courses c
-        LEFT JOIN registrations r ON r.course_id = c.id
+        LEFT JOIN registrations r ON r.course_id = c.id AND r.deleted_at IS NULL
+        WHERE c.deleted_at IS NULL
         GROUP BY c.category
       `).all() || [];
       catRows.forEach(row => {
@@ -160,7 +162,8 @@ exports.overview = (req, res) => {
       analytics.coursesBreakdown = db.prepare(`
         SELECT c.title, c.category, COUNT(r.id) as enrolled, COALESCE(c.price, 0) as price
         FROM courses c
-        LEFT JOIN registrations r ON r.course_id = c.id
+        LEFT JOIN registrations r ON r.course_id = c.id AND r.deleted_at IS NULL
+        WHERE c.deleted_at IS NULL
         GROUP BY c.id, c.title, c.category, c.price
         ORDER BY enrolled DESC
         LIMIT 6
@@ -174,11 +177,13 @@ exports.overview = (req, res) => {
       const payRows = db.prepare(`
         SELECT status, COUNT(*) as count, SUM(amount) as total
         FROM payments
+        WHERE deleted_at IS NULL
         GROUP BY status
       `).all() || [];
       payRows.forEach(p => {
-        if (analytics.paymentStatusBreakdown[p.status] !== undefined) {
-          analytics.paymentStatusBreakdown[p.status] = parseInt(p.count, 10) || 0;
+        const stKey = p.status === 'verified' ? 'completed' : p.status;
+        if (analytics.paymentStatusBreakdown[stKey] !== undefined) {
+          analytics.paymentStatusBreakdown[stKey] += parseInt(p.count, 10) || 0;
         }
       });
     } catch (e) {
@@ -197,7 +202,7 @@ exports.overview = (req, res) => {
           CAST(strftime('%m', created_at) AS INTEGER) as month_num,
           COUNT(*) as count
         FROM registrations
-        WHERE created_at IS NOT NULL
+        WHERE created_at IS NOT NULL AND deleted_at IS NULL
         GROUP BY CAST(strftime('%m', created_at) AS INTEGER)
       `).all() || [];
       monthEnrollRows.forEach(r => {
@@ -216,7 +221,7 @@ exports.overview = (req, res) => {
           CAST(strftime('%m', created_at) AS INTEGER) as month_num,
           SUM(amount) as total
         FROM payments
-        WHERE status = 'completed' AND created_at IS NOT NULL
+        WHERE status IN ('completed', 'verified') AND created_at IS NOT NULL AND deleted_at IS NULL
         GROUP BY CAST(strftime('%m', created_at) AS INTEGER)
       `).all() || [];
       monthPayRows.forEach(r => {

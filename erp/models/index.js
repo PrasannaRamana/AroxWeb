@@ -13,6 +13,7 @@ const Referral = require('./Referral');
 const Review = require('./Review');
 const CallReport = require('./CallReport');
 const Notification = require('./Notification');
+const Certificate = require('./Certificate');
 
 module.exports = {
   User,
@@ -29,5 +30,6 @@ module.exports = {
   Referral,
   Review,
   CallReport,
-  Notification
+  Notification,
+  Certificate
 };

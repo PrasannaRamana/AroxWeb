@@ -22,7 +22,7 @@
       </a>
     </div>
 
-    <button onclick="openCreateLeadModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
+    <button onclick="openCreateLeadModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
       <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i> Add New Deal
     </button>
   </div>
@@ -76,7 +76,7 @@
       <option value="low" <%= filters.priority === 'low' ? 'selected' : '' %>>Low</option>
     </select>
 
-    <button type="submit" style="height: 36px; padding: 0 14px; background: #000; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: none;">Filter</button>
+    <button type="submit" style="height: 36px; padding: 0 14px; background: var(--erp-primary, #0066FF); color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: none;">Filter</button>
   </form>
 </div>
 

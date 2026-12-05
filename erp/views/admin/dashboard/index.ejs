@@ -1,98 +1,136 @@
-<div class="erp-h1" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
-  <div>Overview & Analytics</div>
-  <div style="font-size: 13px; color: #64748B; font-weight: 500;">
-    <i data-lucide="calendar" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i>
-    <%= new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) %>
+<!-- Admin Welcome Banner -->
+<%
+  const adminDisplayName = (typeof formatDisplayName === 'function')
+    ? formatDisplayName(user && user.first_name, user && user.last_name, 'Admin')
+    : ((user && user.first_name) || 'Admin');
+%>
+<section class="erp-card erp-welcome-banner" style="background: linear-gradient(135deg, #0066FF 0%, #0052CC 58%, #0095D9 100%); color: #FFFFFF; border: none; border-radius: 16px; padding: 22px 26px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+  <div style="flex: 1; min-width: 0;">
+    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #DBEAFE; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+      <i data-lucide="shield-check" style="width: 13px; height: 13px;"></i>
+      <span>AROX Tech ERP &bull; Administration Control Center</span>
+    </div>
+    <h1 style="margin: 4px 0 4px; font-size: 24px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em;">Welcome back, <%= adminDisplayName %></h1>
+    <p style="margin: 0; font-size: 13.5px; color: #E2E8F0; line-height: 1.5;">
+      Central command for programs, batches, fee verifications, attendance, and credentials.
+    </p>
   </div>
-</div>
+</section>
 
-<!-- Top 7 Live KPI Cards (Triangular Sync Core) -->
-<div class="admin-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px;">
+<style>
+  .admin-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 1100px) {
+    .admin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .admin-kpi-grid { grid-template-columns: 1fr; }
+  }
+</style>
+
+<!-- Top 8 Balanced Live KPI Cards (4x2 Grid) -->
+<div class="admin-kpi-grid">
   <!-- 1. Students KPI -->
-  <a href="/admin/students" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <a href="/admin/students" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="graduation-cap"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Students</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.students) ? stats.students.toLocaleString('en-IN') : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.students) ? stats.students.toLocaleString('en-IN') : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #000000; font-weight: 600; font-size: 11px;">Active Cohort</div>
   </a>
 
   <!-- 2. Employees KPI -->
-  <a href="/admin/employees" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <a href="/admin/employees" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="users-round"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Employees</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.employees) ? stats.employees : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.employees) ? stats.employees : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 11px;">Staff & Trainers</div>
   </a>
 
   <!-- 3. Clients KPI -->
-  <a href="/admin/clients" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <a href="/admin/clients" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="building-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Clients</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.clients) ? stats.clients : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.clients) ? stats.clients : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 11px;">Corporate Partners</div>
   </a>
 
   <!-- 4. Payments KPI -->
-  <a href="/admin/payments" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <a href="/admin/payments" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="wallet"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Payments</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;">₹<%= (typeof stats !== 'undefined' && stats.payments) ? Number(stats.payments).toLocaleString('en-IN') : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);">₹<%= (typeof stats !== 'undefined' && stats.payments) ? Number(stats.payments).toLocaleString('en-IN') : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #16A34A; font-weight: 600; font-size: 11px;">
       <i data-lucide="check-circle-2" style="width: 12px; height: 12px; display: inline-block;"></i> Verified
     </div>
   </a>
 
-  <!-- 5. Internships KPI -->
-  <a href="/admin/internships" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <!-- 5. Enrollments KPI -->
+  <a href="/admin/enrollments" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="award"></i>
       </div>
-      <div class="erp-card-title" style="color: #64748B;">Internships</div>
+      <div class="erp-card-title" style="color: #64748B;">Enrollments</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.internships) ? stats.internships : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.internships) ? stats.internships : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 11px;">Total Enrolled</div>
   </a>
 
   <!-- 6. Referrals KPI -->
-  <a href="/admin/referrals" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <a href="/admin/referrals" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="ticket"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Referrals</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.referrals) ? stats.referrals : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.referrals) ? stats.referrals : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #000000; font-weight: 600; font-size: 11px;">
       <%= (typeof stats !== 'undefined' && stats.referralsUsed) ? stats.referralsUsed : '0' %> Redeemed
     </div>
   </a>
 
-  <!-- 7. Reviews KPI -->
-  <a href="/admin/reviews" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+  <!-- 7. Programs & Batches KPI -->
+  <a href="/admin/enrollments" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+        <i data-lucide="book-open"></i>
+      </div>
+      <div class="erp-card-title" style="color: #64748B;">Programs</div>
+    </div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.courses) ? stats.courses : '0' %></div>
+    <div class="erp-p" style="margin-top: 8px; color: #64748B; font-size: 11px;">Active Curriculum</div>
+  </a>
+
+  <!-- 8. Reviews KPI -->
+  <a href="/admin/reviews" class="erp-card" style="background: var(--erp-bg); border: 1px solid var(--erp-border); text-decoration: none; display: block; transition: transform 0.2s, box-shadow 0.2s;">
+    <div class="erp-card-header">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="star"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Reviews</div>
     </div>
-    <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.reviews) ? stats.reviews : '0' %></div>
+    <div class="erp-card-value" style="color: var(--erp-text-primary);"><%= (typeof stats !== 'undefined' && stats.reviews) ? stats.reviews : '0' %></div>
     <div class="erp-p" style="margin-top: 8px; color: #000000; font-weight: 600; font-size: 11px;">
       ★ <%= (typeof stats !== 'undefined' && stats.reviewsAvg) ? stats.reviewsAvg : '5.0' %> Avg Rating
     </div>
@@ -110,7 +148,7 @@
       <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Company-wide client acquisitions, active leads pipeline, and team task completion</p>
     </div>
     <div style="display: flex; gap: 8px;">
-      <a href="/admin/leads" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #000; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">
+      <a href="/admin/leads" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">
         <span>Sales Pipeline &rarr;</span>
       </a>
       <a href="/admin/performance" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #F1F5F9; color: #000; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">
@@ -241,12 +279,12 @@
   </div>
 </div>
 
-<div class="erp-grid-2">
+<div class="erp-grid-2" style="grid-template-columns: 1fr;">
   <!-- Top Courses Breakdown -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
       <h3 class="erp-h3" style="margin: 0; color: #000000;">Top Enrolled Programs</h3>
-      <a href="/admin/courses" class="erp-btn erp-btn-ghost" style="font-size: 12px; color: #000000;">Manage <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></a>
+      <a href="/admin/enrollments" class="erp-btn erp-btn-ghost" style="font-size: 12px; color: #000000;">Manage <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></a>
     </div>
 
     <% if (typeof analytics !== 'undefined' && analytics.coursesBreakdown && analytics.coursesBreakdown.length > 0) { %>
@@ -273,26 +311,6 @@
     <% } else { %>
       <div style="text-align: center; padding: 32px; color: #64748B;">No course enrollments recorded yet.</div>
     <% } %>
-  </div>
-
-  <!-- Quick Management Hub -->
-  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
-    <h3 class="erp-h3" style="margin-bottom: 20px; color: #000000;">Quick Management Hub</h3>
-    
-    <div style="display: flex; flex-direction: column; gap: 12px;">
-      <a href="/admin/registrations" class="erp-btn erp-btn-secondary" style="justify-content: flex-start; padding: 12px 16px; background: #FFFFFF; border: 1px solid #000000; color: #000000;">
-        <i data-lucide="clipboard-check" style="color: #000000;"></i> Verify Registrations & Payments
-      </a>
-      <a href="/admin/generators/offer-letter" class="erp-btn erp-btn-secondary" style="justify-content: flex-start; padding: 12px 16px; background: #FFFFFF; border: 1px solid #000000; color: #000000;">
-        <i data-lucide="file-text" style="color: #000000;"></i> Generate Offer Letters
-      </a>
-      <a href="/admin/generators/certificate" class="erp-btn erp-btn-secondary" style="justify-content: flex-start; padding: 12px 16px; background: #FFFFFF; border: 1px solid #000000; color: #000000;">
-        <i data-lucide="award" style="color: #000000;"></i> Generate Certificates
-      </a>
-      <a href="/admin/generators/attendance" class="erp-btn erp-btn-secondary" style="justify-content: flex-start; padding: 12px 16px; background: #FFFFFF; border: 1px solid #000000; color: #000000;">
-        <i data-lucide="calendar-check" style="color: #000000;"></i> Attendance & Daily Logs
-      </a>
-    </div>
   </div>
 </div>
 
@@ -376,9 +394,9 @@
     color: #000000;
   }
   .analytics-tab-btn.active {
-    background: #000000 !important;
+    background: var(--erp-primary, #0066FF) !important;
     color: #FFFFFF !important;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    box-shadow: 0 1px 3px rgba(0, 102, 255, 0.25);
   }
   @media (max-width: 900px) {
     .analytics-grid-wrapper {

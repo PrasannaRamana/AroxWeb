@@ -70,8 +70,36 @@
     })();
   </script>
 
-  <!-- Custom CSS -->
-  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=4.1">
+  <!-- Light Theme Enforcement + Immediate Navigation (Speculation Rules) -->
+  <script>(function(){try{var r=document.documentElement;r.setAttribute('data-theme','light');r.classList.remove('theme-dark','dark');r.classList.add('theme-light');r.style.colorScheme='light';}catch(e){}})();</script>
+  <script type="speculationrules">
+    {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/admin/*" },
+              { "not": { "href_matches": "/admin/*logout*" } },
+              { "not": { "selector_matches": "[download], [target='_blank']" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ],
+      "prefetch": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/admin/*" },
+              { "not": { "href_matches": "/admin/*logout*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
+  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=6.2">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/erp-assets/favicon.svg">
@@ -89,6 +117,7 @@
 
   <!-- Sidebar Overlay (mobile) — must be OUTSIDE .erp-layout for proper z-index -->
   <div class="erp-sidebar-overlay" id="admin-sidebar-overlay" aria-hidden="true"></div>
+  <div class="erp-bottom-nav-backdrop" id="admin-bottom-nav-backdrop" aria-hidden="true"></div>
 
   <div class="erp-layout">
     <% const activePath = typeof currentPath !== 'undefined' ? currentPath : ''; %>
@@ -106,7 +135,7 @@
       <div class="erp-sidebar-header">
         <% const icon = typeof erpIcon === 'function' ? erpIcon : ((n) => `<i data-lucide="${n}"></i>`); %>
         <div class="sidebar-logo-container">
-          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: 52px; max-height: 56px; width: auto; max-width: 185px; object-fit: contain;">
+          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
         </div>
         <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" title="Pin Sidebar Open">
           <%- icon('sidebar-layers') %>
@@ -114,24 +143,19 @@
       </div>
 
       <nav class="erp-sidebar-nav">
-        <!-- 0. Overview Dashboard -->
         <a href="/admin/dashboard" class="erp-nav-item <%= activePath === '/admin/dashboard' ? 'active' : '' %>">
           <%- icon('layout-dashboard') %>
           <span>Overview</span>
         </a>
-        
-        <!-- 1. EMPLOYEES (Submenu) -->
-        <div class="erp-nav-section" style="display: flex; align-items: center; justify-content: space-between;">
-          <span>Employees</span>
-          <span style="font-size: 10px; font-weight: 700; padding: 1px 6px; background: #000; color: #fff; border-radius: 4px; letter-spacing: 0.05em;">TEAM</span>
-        </div>
+
+        <div class="erp-nav-section">Team &amp; CRM</div>
         <a href="/admin/employees" class="erp-nav-item <%= (activePath.startsWith('/admin/employees') || activePath.startsWith('/admin/users')) ? 'active' : '' %>">
           <%- icon('users-round') %>
           <span>Employees</span>
         </a>
         <a href="/admin/tasks" class="erp-nav-item <%= activePath.startsWith('/admin/tasks') ? 'active' : '' %>">
           <%- icon('check-square') %>
-          <span>Tasks &amp; Proofs</span>
+          <span>Tasks</span>
         </a>
         <a href="/admin/clients" class="erp-nav-item <%= activePath.startsWith('/admin/clients') ? 'active' : '' %>">
           <%- icon('building-2') %>
@@ -142,30 +166,24 @@
           <span>Reports</span>
         </a>
 
-        <!-- 2. STUDENTS (Submenu) -->
-        <div class="erp-nav-section">Students</div>
+        <div class="erp-nav-section">Academics</div>
         <a href="/admin/students" class="erp-nav-item <%= activePath.startsWith('/admin/students') ? 'active' : '' %>">
           <%- icon('graduation-cap') %>
           <span>Students</span>
         </a>
-        <a href="/admin/courses" class="erp-nav-item <%= activePath.startsWith('/admin/courses') ? 'active' : '' %>">
-          <%- icon('book-open') %>
-          <span>Courses &amp; Classes</span>
-        </a>
         <a href="/admin/attendance" class="erp-nav-item <%= activePath.startsWith('/admin/attendance') ? 'active' : '' %>">
           <%- icon('calendar-check-2') %>
-          <span>Daily Attendance</span>
+          <span>Attendance</span>
         </a>
-        <a href="/admin/internships" class="erp-nav-item <%= (activePath.startsWith('/admin/internships') || activePath.startsWith('/admin/registrations')) ? 'active' : '' %>">
+        <a href="/admin/enrollments" class="erp-nav-item <%= (activePath.startsWith('/admin/enrollments') || activePath.startsWith('/admin/internships') || activePath.startsWith('/admin/registrations')) ? 'active' : '' %>">
           <%- icon('briefcase') %>
-          <span>Internships</span>
+          <span>Enrollments</span>
         </a>
 
-        <!-- 3. CERTIFICATE GENERATOR -->
-        <div class="erp-nav-section">Certificates</div>
+        <div class="erp-nav-section">Credentials</div>
         <a href="/admin/generators/certificate" class="erp-nav-item <%= activePath.startsWith('/admin/generators/certificate') ? 'active' : '' %>">
           <%- icon('award') %>
-          <span>Certificate Generator</span>
+          <span>Certificates</span>
         </a>
         <a href="/admin/generators/offer-letter" class="erp-nav-item <%= activePath.startsWith('/admin/generators/offer-letter') ? 'active' : '' %>">
           <%- icon('file-text') %>
@@ -176,46 +194,37 @@
           <span>Attendance Certs</span>
         </a>
 
-        <!-- 4. REFERRAL -->
-        <div class="erp-nav-section">Referral &amp; Growth</div>
-        <a href="/admin/referrals" class="erp-nav-item <%= activePath.startsWith('/admin/referrals') ? 'active' : '' %>">
-          <%- icon('ticket') %>
-          <span>Referral</span>
-        </a>
-
-        <!-- 5. REVIEWS -->
-        <a href="/admin/reviews" class="erp-nav-item <%= activePath.startsWith('/admin/reviews') ? 'active' : '' %>">
-          <%- icon('star') %>
-          <span>Reviews &amp; Ratings</span>
-        </a>
-
-        <!-- Finance / Payments Direct Link -->
+        <div class="erp-nav-section">Finance &amp; Growth</div>
         <a href="/admin/payments" class="erp-nav-item <%= activePath.startsWith('/admin/payments') ? 'active' : '' %>">
           <%- icon('wallet') %>
           <span>Payments</span>
+        </a>
+        <a href="/admin/referrals" class="erp-nav-item <%= activePath.startsWith('/admin/referrals') ? 'active' : '' %>">
+          <%- icon('ticket') %>
+          <span>Referrals</span>
+        </a>
+        <a href="/admin/reviews" class="erp-nav-item <%= activePath.startsWith('/admin/reviews') ? 'active' : '' %>">
+          <%- icon('star') %>
+          <span>Reviews</span>
         </a>
 
         <% 
           const adminUser = typeof user !== 'undefined' && user ? user : (typeof locals !== 'undefined' && locals.user ? locals.user : { first_name: 'Admin', last_name: 'User', role: 'admin', email: 'admin@arox.com' });
         %>
 
-        <!-- 6. SETTINGS -->
         <% if (adminUser && (adminUser.role === 'admin' || adminUser.role === 'super_admin')) { %>
-          <div class="erp-nav-section">Settings</div>
+          <div class="erp-nav-section">System</div>
           <a href="/admin/settings" class="erp-nav-item <%= activePath.startsWith('/admin/settings') ? 'active' : '' %>">
             <%- icon('settings') %>
             <span>Settings</span>
           </a>
-          <a href="/admin/profile" class="erp-nav-item <%= activePath.startsWith('/admin/profile') ? 'active' : '' %>">
-            <%- icon('user-circle') %>
-            <span>Admin Profile</span>
-          </a>
         <% } %>
       </nav>
 
-      <div style="padding: 14px 10px; border-top: 1px solid #E2E8F0;">
+      <div class="erp-sidebar-footer">
         <form action="/api/auth/logout" method="POST">
-          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626;" title="Logout">
+          <input type="hidden" name="role" value="admin">
+          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626; margin-bottom: 0;" title="Logout">
             <%- icon('log-out') %>
             <span>Logout</span>
           </button>
@@ -225,7 +234,7 @@
 
     <!-- Main Content -->
     <main class="erp-main" id="admin-main-content" role="main" aria-label="Admin dashboard content">
-      <!-- Topbar (Desktop: Breadcrumb; Mobile: Logo / Current Page + Profile Icon, No Hamburger) -->
+      <!-- Topbar -->
       <header class="erp-topbar">
         <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
           <div class="erp-mobile-nav-brand">
@@ -235,15 +244,19 @@
             <span class="erp-mobile-nav-sep">/</span>
             <span class="erp-mobile-current-page"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
           </div>
-          <div class="erp-breadcrumb">
-            <span style="color: var(--erp-text-secondary);">Admin</span>
-            <i data-lucide="chevron-right" style="width: 14px; height: 14px; color: var(--erp-text-secondary);"></i>
-            <span class="erp-breadcrumb-active"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
-          </div>
+          <nav class="erp-breadcrumb" aria-label="Breadcrumb" data-portal-root="/admin/dashboard" data-portal-label="Admin Portal" data-active-path="<%= activePath %>" data-page-title="<%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %>">
+            <a href="/admin/dashboard" class="erp-breadcrumb-link">Admin Portal</a>
+            <span class="erp-breadcrumb-sep" aria-hidden="true"><i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i></span>
+            <span class="erp-breadcrumb-active" aria-current="page"><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Overview' %></span>
+          </nav>
         </div>
 
         <div class="erp-topbar-right">
-          <!-- Apple Dynamic / Google Live Sync Capsule -->
+          <a href="/" class="erp-visit-site-btn" title="Visit Public Website">
+            <%- icon('globe') %>
+            <span>Visit Website</span>
+          </a>
+
           <div class="erp-notif-wrapper" data-user-id="<%= (typeof adminUser !== 'undefined' && adminUser && adminUser.id) ? adminUser.id : '' %>" data-user-role="<%= (typeof adminUser !== 'undefined' && adminUser && adminUser.role) ? adminUser.role : 'admin' %>">
             <button type="button" class="erp-notif-trigger" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
               <i data-lucide="bell" style="width: 20px; height: 20px;"></i>
@@ -264,29 +277,35 @@
           </div>
           
           <div class="erp-profile-wrapper">
+            <% const adminDisplayName = formatDisplayName(adminUser.first_name, adminUser.last_name, adminUser.email ? adminUser.email.split('@')[0] : 'Admin'); %>
             <button type="button" class="erp-profile erp-profile-trigger" aria-haspopup="true" aria-expanded="false" title="Account Menu">
               <div class="erp-profile-info">
-                <span style="font-size: 13px; font-weight: 600;"><%= adminUser.first_name || 'Admin' %> <%= adminUser.last_name || '' %></span>
+                <span style="font-size: 13px; font-weight: 600;"><%= adminDisplayName %></span>
                 <span style="font-size: 11px; color: var(--erp-text-secondary); text-transform: capitalize;"><%= adminUser.role || 'Admin' %></span>
               </div>
-              <div class="erp-avatar">
-                <%= (adminUser.first_name || 'A').charAt(0).toUpperCase() %>
+              <div class="erp-avatar" id="admin-avatar-nav">
+                <% if (adminUser.photo) { %>
+                  <img src="<%= adminUser.photo %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+                <% } else { %>
+                  <%= (adminDisplayName || 'A').charAt(0).toUpperCase() %>
+                <% } %>
               </div>
             </button>
             <div class="erp-profile-dropdown">
               <div class="erp-profile-dropdown-header">
-                <div style="font-size: 13px; font-weight: 700; color: #0F172A;"><%= adminUser.first_name || 'Admin' %> <%= adminUser.last_name || '' %></div>
-                <div style="font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;"><%= adminUser.role || 'Admin' %> Portal</div>
+                <div style="font-size: 13px; font-weight: 700; color: #0F172A;"><%= adminDisplayName %></div>
+                <div style="font-size: 11px; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;"><%= adminUser.role || 'Admin' %></div>
               </div>
               <a href="/admin/profile" class="erp-profile-dropdown-item">
                 <%- icon('user-circle') %>
-                <span>Admin Profile</span>
+                <span>My Profile</span>
               </a>
-              <a href="/admin/settings" class="erp-profile-dropdown-item">
-                <%- icon('settings') %>
-                <span>Settings</span>
+              <a href="/admin/profile#security" class="erp-profile-dropdown-item">
+                <%- icon('lock') %>
+                <span>Account Security</span>
               </a>
-              <form action="/api/auth/logout" method="POST" style="margin-top: 4px;">
+              <form action="/api/auth/logout" method="POST" class="erp-dropdown-mobile-only" style="margin-top: 4px;">
+                <input type="hidden" name="role" value="admin">
                 <button type="submit" class="erp-profile-dropdown-item danger">
                   <%- icon('log-out') %>
                   <span>Logout</span>
@@ -302,40 +321,96 @@
         <%- body %>
       </div>
 
-      <!-- Mobile App Bottom Navigation -->
-      <nav class="erp-bottom-nav" aria-label="Admin Mobile Navigation">
-        <a href="/admin/dashboard" class="erp-bottom-nav-item <%= activePath === '/admin/dashboard' ? 'active' : '' %>">
-          <div class="nav-pill-box"><%- icon('layout-dashboard') %></div>
-          <span>Home</span>
-        </a>
-        <a href="/admin/students" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/students') ? 'active' : '' %>">
-          <div class="nav-pill-box"><%- icon('graduation-cap') %></div>
-          <span>Students</span>
-        </a>
-        <a href="/admin/attendance" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/attendance') ? 'active' : '' %>">
-          <div class="nav-pill-box"><%- icon('calendar-check-2') %></div>
-          <span>Attend</span>
-        </a>
-        <a href="/admin/payments" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/payments') ? 'active' : '' %>">
-          <div class="nav-pill-box"><%- icon('wallet') %></div>
-          <span>Payments</span>
-        </a>
-        <button type="button" id="admin-bottom-menu-btn" class="erp-bottom-nav-item" aria-label="All Admin Modules">
-          <div class="nav-pill-box"><%- icon('menu-more') %></div>
-          <span>More</span>
-        </button>
+      <!-- Mobile App Bottom Navigation (Expandable Sheet) -->
+      <nav class="erp-bottom-nav erp-bottom-nav-sheet" id="admin-bottom-nav" aria-label="Admin Mobile Navigation">
+        <div class="erp-bottom-nav-handle" aria-hidden="true"></div>
+        <div class="erp-bottom-nav-primary">
+          <a href="/admin/dashboard" class="erp-bottom-nav-item <%= activePath === '/admin/dashboard' ? 'active' : '' %>">
+            <div class="nav-pill-box"><%- icon('layout-dashboard') %></div>
+            <span>Home</span>
+          </a>
+          <a href="/admin/students" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/students') ? 'active' : '' %>">
+            <div class="nav-pill-box"><%- icon('graduation-cap') %></div>
+            <span>Students</span>
+          </a>
+          <a href="/admin/attendance" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/attendance') ? 'active' : '' %>">
+            <div class="nav-pill-box"><%- icon('calendar-check-2') %></div>
+            <span>Attend</span>
+          </a>
+          <a href="/admin/payments" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/payments') ? 'active' : '' %>">
+            <div class="nav-pill-box"><%- icon('wallet') %></div>
+            <span>Payments</span>
+          </a>
+          <button type="button" id="admin-bottom-menu-btn" class="erp-bottom-nav-item erp-bottom-nav-toggle" aria-expanded="false" aria-controls="admin-bottom-nav-more" aria-label="All Admin Modules">
+            <div class="nav-pill-box"><%- icon('menu-more') %></div>
+            <span>More</span>
+          </button>
+        </div>
+
+        <div class="erp-bottom-nav-more" id="admin-bottom-nav-more" aria-hidden="true">
+          <div class="erp-bottom-nav-more-inner">
+            <div class="erp-bottom-nav-more-grid">
+              <a href="/admin/enrollments" class="erp-bottom-nav-item <%= (activePath.startsWith('/admin/enrollments') || activePath.startsWith('/admin/internships') || activePath.startsWith('/admin/registrations')) ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('briefcase') %></div>
+                <span>Enrollments</span>
+              </a>
+              <a href="/admin/generators/certificate" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/generators/certificate') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('award') %></div>
+                <span>Certificates</span>
+              </a>
+              <a href="/admin/generators/offer-letter" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/generators/offer-letter') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('file-text') %></div>
+                <span>Offer Letters</span>
+              </a>
+              <a href="/admin/generators/attendance" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/generators/attendance') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('clipboard-check') %></div>
+                <span>Attendance Certs</span>
+              </a>
+              <a href="/admin/referrals" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/referrals') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('ticket') %></div>
+                <span>Referrals</span>
+              </a>
+              <a href="/admin/reviews" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/reviews') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('star') %></div>
+                <span>Reviews</span>
+              </a>
+              <a href="/admin/employees" class="erp-bottom-nav-item <%= (activePath.startsWith('/admin/employees') || activePath.startsWith('/admin/users')) ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('users-round') %></div>
+                <span>Employees</span>
+              </a>
+              <a href="/admin/tasks" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/tasks') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('check-square') %></div>
+                <span>Tasks</span>
+              </a>
+              <a href="/admin/clients" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/clients') ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('building-2') %></div>
+                <span>Clients</span>
+              </a>
+              <a href="/admin/reports" class="erp-bottom-nav-item <%= (activePath.startsWith('/admin/reports') || activePath.startsWith('/admin/performance')) ? 'active' : '' %>">
+                <div class="nav-pill-box"><%- icon('bar-chart-3') %></div>
+                <span>Reports</span>
+              </a>
+              <% if (adminUser && (adminUser.role === 'admin' || adminUser.role === 'super_admin')) { %>
+                <a href="/admin/settings" class="erp-bottom-nav-item <%= activePath.startsWith('/admin/settings') ? 'active' : '' %>">
+                  <div class="nav-pill-box"><%- icon('settings') %></div>
+                  <span>Settings</span>
+                </a>
+              <% } %>
+            </div>
+          </div>
+        </div>
       </nav>
     </main>
   </div>
 
-  <script src="/erp-assets/js/erp-shell.js?v=2"></script>
+  <script src="/erp-assets/js/erp-shell.js?v=7"></script>
 
   <!-- Triangular Sync Client -->
-  <script src="/erp-assets/js/sync-client.js"></script>
+  <script src="/erp-assets/js/sync-client.js?v=3"></script>
   <!-- Catalogue Filters & View Switcher -->
-  <script src="/erp-assets/js/catalogue-controller.js"></script>
+  <script src="/erp-assets/js/catalogue-controller.js?v=3"></script>
   <!-- SheetJS & Selected Details Excel Exporter -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="/erp-assets/js/excel-export.js?v=4"></script>
 
   <%- script %>

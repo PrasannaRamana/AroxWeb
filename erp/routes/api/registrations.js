@@ -8,6 +8,9 @@ const roleGuard = require('../../middleware/roleGuard');
 // POST /api/registrations - Create new registration
 router.post('/', upload.single('photo'), registrationController.create);
 
+// POST /api/registrations/check-email - Public guest email availability check
+router.post('/check-email', registrationController.checkEmail);
+
 // POST /api/registrations/apply - Public application form (links logged-in account when present)
 router.post('/apply', optionalAuth, upload.single('photo'), registrationController.apply);
 

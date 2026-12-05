@@ -1,3 +1,130 @@
+<%
+  const hasErpLayout = (typeof layout === 'string' && layout.length > 0);
+  const roleStr = String((typeof user !== 'undefined' && user && user.role) || '').toLowerCase();
+  const isErpUser = ['admin', 'super_admin', 'employee', 'trainer', 'staff', 'student'].includes(roleStr);
+  const erpPathFlag = (typeof isErpPath !== 'undefined' && Boolean(isErpPath));
+  const useLightTheme = hasErpLayout || isErpUser || erpPathFlag;
+  const errCode = typeof code !== 'undefined' ? code : 404;
+  const errHeading = errCode === 404 ? 'Page Not Found' : (errCode === 403 ? 'Access Restricted' : 'Error Encountered');
+  const errDesc = typeof message !== 'undefined' ? message : 'The requested resource is unavailable in the ERP environment.';
+
+  const portalPref = (typeof portalPrefix !== 'undefined' && portalPrefix) ? String(portalPrefix).toLowerCase() : '';
+  let dashboardHref = '/login';
+  if (roleStr === 'admin' || roleStr === 'super_admin' || portalPref === 'admin') dashboardHref = '/admin/dashboard';
+  else if (['employee', 'trainer', 'staff'].includes(roleStr) || portalPref === 'employee') dashboardHref = '/employee/dashboard';
+  else if (roleStr === 'student' || portalPref === 'student') dashboardHref = '/student/dashboard';
+%>
+<% if (hasErpLayout) { %>
+<style>
+  .erp-error-wrap {
+    min-height: calc(100vh - 180px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 16px;
+  }
+  .erp-error-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 44px 32px;
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+  }
+  .erp-error-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #F1F5F9;
+    color: #0F172A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px;
+  }
+  .erp-error-code {
+    font-size: 3.75rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1;
+    margin-bottom: 10px;
+    letter-spacing: -0.04em;
+  }
+  .erp-error-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 10px;
+  }
+  .erp-error-msg {
+    font-size: 0.9rem;
+    color: #475569;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+  .erp-error-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .erp-err-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    background: #0F172A;
+    color: #FFFFFF;
+    border: 1px solid #0F172A;
+  }
+  .erp-err-btn-primary:hover { background: #1E293B; color: #FFFFFF; }
+  .erp-err-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    background: #FFFFFF;
+    color: #334155;
+    border: 1px solid #CBD5E1;
+  }
+  .erp-err-btn-secondary:hover { background: #F8FAFC; color: #0F172A; border-color: #94A3B8; }
+</style>
+<div class="erp-error-wrap" data-theme="light">
+  <div class="erp-error-card">
+    <div class="erp-error-icon">
+      <i data-lucide="alert-circle" style="width: 26px; height: 26px;"></i>
+    </div>
+    <div class="erp-error-code"><%= errCode %></div>
+    <div class="erp-error-title"><%= errHeading %></div>
+    <p class="erp-error-msg"><%= errDesc %></p>
+    <div class="erp-error-actions">
+      <a href="<%= dashboardHref %>" class="erp-err-btn-primary">
+        <i data-lucide="layout-dashboard" style="width: 16px; height: 16px;"></i>
+        <span>Back to Dashboard</span>
+      </a>
+      <a href="javascript:history.back()" class="erp-err-btn-secondary">
+        <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i>
+        <span>Go Back</span>
+      </a>
+    </div>
+  </div>
+</div>
+<script>
+  if (window.lucide) { lucide.createIcons(); }
+</script>
+<% } else { %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,28 +136,67 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', -apple-system, sans-serif; }
-    body { background-color: #07090e; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .error-card { background: #0f121d; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 48px 36px; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); }
-    .error-code { font-size: 5rem; font-weight: 800; color: #fff; line-height: 1; margin-bottom: 12px; letter-spacing: -0.04em; }
-    .error-title { font-size: 1.25rem; font-weight: 700; color: #f8fafc; margin-bottom: 12px; }
-    .error-msg { font-size: 0.9rem; color: #94a3b8; line-height: 1.6; margin-bottom: 32px; }
+    body {
+      background-color: <%= useLightTheme ? '#F8FAFC' : '#07090e' %>;
+      color: <%= useLightTheme ? '#0F172A' : '#f8fafc' %>;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .error-card {
+      background: <%= useLightTheme ? '#FFFFFF' : '#0f121d' %>;
+      border: 1px solid <%= useLightTheme ? '#E2E8F0' : 'rgba(255, 255, 255, 0.08)' %>;
+      border-radius: 16px;
+      padding: 48px 36px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: <%= useLightTheme ? '0 12px 28px -6px rgba(15, 23, 42, 0.08)' : '0 20px 25px -5px rgba(0,0,0,0.5)' %>;
+    }
+    .error-icon-wrap {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: <%= useLightTheme ? '#F1F5F9' : 'rgba(255,255,255,0.06)' %>;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+    }
+    .error-code { font-size: 5rem; font-weight: 800; color: <%= useLightTheme ? '#0F172A' : '#fff' %>; line-height: 1; margin-bottom: 12px; letter-spacing: -0.04em; }
+    .error-title { font-size: 1.25rem; font-weight: 700; color: <%= useLightTheme ? '#0F172A' : '#f8fafc' %>; margin-bottom: 12px; }
+    .error-msg { font-size: 0.9rem; color: <%= useLightTheme ? '#475569' : '#94a3b8' %>; line-height: 1.6; margin-bottom: 32px; }
     .btn-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-radius: 8px; font-size: 0.875rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: all 0.2s ease; }
-    .btn-primary { background: #000; color: #fff; border: 1px solid #334155; }
+    .btn-primary {
+      background: <%= useLightTheme ? '#0F172A' : '#000' %>;
+      color: #fff;
+      border: 1px solid <%= useLightTheme ? '#0F172A' : '#334155' %>;
+    }
     .btn-primary:hover { background: #1e293b; }
-    .btn-secondary { background: transparent; color: #94a3b8; border: 1px solid rgba(255,255,255,0.12); margin-left: 8px; }
-    .btn-secondary:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+    .btn-secondary {
+      background: <%= useLightTheme ? '#FFFFFF' : 'transparent' %>;
+      color: <%= useLightTheme ? '#334155' : '#94a3b8' %>;
+      border: 1px solid <%= useLightTheme ? '#CBD5E1' : 'rgba(255,255,255,0.12)' %>;
+      margin-left: 8px;
+    }
+    .btn-secondary:hover {
+      color: <%= useLightTheme ? '#0F172A' : '#fff' %>;
+      border-color: <%= useLightTheme ? '#94A3B8' : 'rgba(255,255,255,0.3)' %>;
+    }
   </style>
 </head>
 <body>
   <div class="error-card">
-    <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
-      <i data-lucide="alert-circle" style="width: 28px; height: 28px; color: #94a3b8;"></i>
+    <div class="error-icon-wrap">
+      <i data-lucide="alert-circle" style="width: 28px; height: 28px; color: <%= useLightTheme ? '#334155' : '#94a3b8' %>;"></i>
     </div>
-    <div class="error-code"><%= typeof code !== 'undefined' ? code : 404 %></div>
-    <div class="error-title"><%= typeof code !== 'undefined' && code === 404 ? 'Page Not Found' : (typeof code !== 'undefined' && code === 403 ? 'Access Restricted' : 'Error Encountered') %></div>
-    <p class="error-msg"><%= typeof message !== 'undefined' ? message : "The requested resource is unavailable in the ERP environment." %></p>
+    <div class="error-code"><%= errCode %></div>
+    <div class="error-title"><%= errHeading %></div>
+    <p class="error-msg"><%= errDesc %></p>
     <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px;">
-      <a href="/login" class="btn-action btn-primary">
+      <a href="<%= dashboardHref %>" class="btn-action btn-primary">
         <i data-lucide="layout-dashboard" style="width: 16px; height: 16px;"></i>
         <span>Go to ERP Dashboard</span>
       </a>
@@ -45,3 +211,4 @@
   </script>
 </body>
 </html>
+<% } %>

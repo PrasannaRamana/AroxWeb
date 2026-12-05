@@ -28,7 +28,28 @@ router.get(['/internships', '/internships.html', '/sample-internship', '/courses
 });
 
 // Certificate Verification Tool
-router.get('/verify-certificate', (req, res) => res.redirect('/cert/index.html'));
+router.get(['/verify-certificate', '/verify-certificate/:certId'], (req, res) => {
+  const certId = req.params.certId || req.query.id || '';
+  if (!certId) {
+    return res.render('website/verify-certificate', { layout: false, queryCertId: '', result: null, lookupError: null });
+  }
+  try {
+    const Certificate = require('../../models/Certificate');
+    const certificateService = require('../../services/certificateService');
+    const cert = Certificate.findByCertificateId(certId);
+    if (!cert) {
+      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `No certificate found matching ID "${certId}".` });
+    }
+    return res.render('website/verify-certificate', {
+      layout: false,
+      queryCertId: certId,
+      result: certificateService.buildVerificationPublicPayload(cert),
+      lookupError: null
+    });
+  } catch (err) {
+    return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: 'Unable to verify certificate right now.' });
+  }
+});
 
 // ERP Login & Signup Portal (supports both /login and /login.html)
 router.get(['/login', '/login.html'], optionalAuth, pageController.login);

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify Certificate | AROX Tech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Montserrat', sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #F8FAFC; color: #0F172A; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .verify-card { width: 100%; max-width: 560px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 28px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08); }
+    .brand { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; color: #64748B; text-transform: uppercase; margin-bottom: 6px; }
+    h1 { margin: 0 0 8px 0; font-size: 22px; font-weight: 800; color: #000; }
+    .sub { margin: 0 0 20px 0; font-size: 13px; color: #475569; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 18px; }
+    .search-row input { flex: 1; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 13.5px; font-family: monospace; }
+    .search-row button { padding: 10px 18px; background: #000; color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .result-box { border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; background: #F8FAFC; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 12px; }
+    .badge.valid { background: #DCFCE7; color: #166534; }
+    .badge.invalid { background: #FEE2E2; color: #B91C1C; }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #E2E8F0; font-size: 13px; }
+    .row:last-child { border-bottom: none; }
+    .label { color: #64748B; font-weight: 500; }
+    .val { color: #000; font-weight: 700; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="verify-card">
+    <div class="brand">AROX Tech Credential Registry</div>
+    <h1>Certificate Verification</h1>
+    <p class="sub">Enter a Certificate ID (e.g. AROX-CERT-000001) to verify authenticity.</p>
+
+    <form class="search-row" method="GET" action="/verify-certificate">
+      <input type="text" name="id" value="<%= typeof queryCertId !== 'undefined' && queryCertId ? queryCertId : '' %>" placeholder="AROX-CERT-000001" required>
+      <button type="submit">Verify</button>
+    </form>
+
+    <% if (typeof result !== 'undefined' && result) { %>
+      <div class="result-box">
+        <% if (result.valid) { %>
+          <span class="badge valid">Verified Authentic Credential</span>
+          <div class="row"><span class="label">Certificate ID</span><span class="val" style="font-family: monospace;"><%= result.certificate_id %></span></div>
+          <div class="row"><span class="label">Recipient Name</span><span class="val"><%= result.student_name %></span></div>
+          <div class="row"><span class="label">Student ID</span><span class="val" style="font-family: monospace;"><%= result.student_id || 'N/A' %></span></div>
+          <div class="row"><span class="label">Program</span><span class="val"><%= result.course_title %></span></div>
+          <div class="row"><span class="label">Category</span><span class="val" style="text-transform: capitalize;"><%= result.category || 'Program' %></span></div>
+          <div class="row"><span class="label">Issue Date</span><span class="val"><%= result.issue_date || 'Verified' %></span></div>
+        <% } else { %>
+          <span class="badge invalid">Certificate Not Valid / Pending</span>
+          <p style="margin: 0; font-size: 13px; color: #475569;">This certificate ID is either revoked, pending Admin approval, or not registered.</p>
+        <% } %>
+      </div>
+    <% } else if (typeof lookupError !== 'undefined' && lookupError) { %>
+      <div class="result-box">
+        <span class="badge invalid">Not Found</span>
+        <p style="margin: 0; font-size: 13px; color: #475569;"><%= lookupError %></p>
+      </div>
+    <% } %>
+  </div>
+</body>
+</html>

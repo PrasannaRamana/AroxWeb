@@ -3,7 +3,7 @@
     <div style="font-size: 26px; font-weight: 750;">Staff Performance & KPI Center</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Employee rankings, target attainment, conversion efficiency, and monthly goal setting</div>
   </div>
-  <button onclick="openSetTargetModal()" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
+  <button onclick="openSetTargetModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
     <i data-lucide="target" style="width: 15px; height: 15px;"></i>
     <span>Set Monthly Targets</span>
   </button>
@@ -80,7 +80,7 @@
                 data-followups="<%= emp.target.followups_target %>"
                 data-rating="<%= emp.rating %>"
                 onclick="handleOpenEmployeeTarget(this)"
-                style="font-size: 11px; padding: 4px 10px; background: #000; color: #fff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer;">
+                style="font-size: 11px; padding: 4px 10px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer;">
                 Set Goal
               </button>
             </td>
@@ -144,7 +144,7 @@
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button type="button" onclick="closeSetTargetModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveTargetBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Goals</button>
+        <button type="submit" id="saveTargetBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Goals</button>
       </div>
     </form>
   </div>

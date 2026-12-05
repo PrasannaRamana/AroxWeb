@@ -1,4 +1,4 @@
-<!-- Admin Live Daily Attendance Manager -->
+<!-- Admin Live Daily Attendance Manager (Simplified 3-Status Control Center) -->
 <div class="space-y-6">
   <!-- Header -->
   <div class="erp-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
@@ -8,33 +8,25 @@
         Daily Attendance Control Center
       </h1>
       <p style="margin:4px 0 0; font-size:13px; color:#64748B;">
-        Mark, override, bulk-update, or audit daily student attendance across online, offline, and hybrid batches.
+        Manage daily Present, Absent &amp; Holiday records, batch-level overrides, and course attendance across online, offline, and hybrid batches.
       </p>
     </div>
-    <div style="display:flex; flex-wrap:wrap; gap:10px;">
-      <button type="button" id="btnOneClickAll100" onclick="markEntireAll100Now(this)" class="erp-btn" style="background:#15803D; color:#FFFFFF; display:inline-flex; align-items:center; gap:8px; font-weight:700; border:none; box-shadow:0 2px 8px rgba(21,128,61,0.3);">
-        <i data-lucide="check-circle-2" style="width:16px; height:16px;"></i>
-        ⚡ 1-Click 100% (All Students)
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" onclick="openManageAttendanceModal('bulk', 'holiday')" class="erp-btn erp-btn-secondary" style="display:inline-flex; align-items:center; gap:7px; font-weight:700; padding:10px 14px; border-color:#93C5FD; color:#1D4ED8; background:#EFF6FF;">
+        <i data-lucide="calendar-off" style="width:15px; height:15px;"></i>
+        Mark Batch Holiday
       </button>
-      <button type="button" onclick="openFull100Modal()" class="erp-btn" style="background:#16A34A; color:#FFFFFF; display:inline-flex; align-items:center; gap:8px; font-weight:700; border:none;">
-        <i data-lucide="award" style="width:16px; height:16px;"></i>
-        100% Options / Student
-      </button>
-      <button type="button" onclick="openAttendanceModal()" class="erp-btn erp-btn-primary" style="display:inline-flex; align-items:center; gap:8px;">
-        <i data-lucide="plus-circle" style="width:16px; height:16px;"></i>
-        Mark / Override Student
-      </button>
-      <button type="button" onclick="openBulkModal()" class="erp-btn erp-btn-secondary" style="display:inline-flex; align-items:center; gap:8px;">
-        <i data-lucide="check-check" style="width:16px; height:16px;"></i>
-        Bulk Mark Batch
+      <button type="button" onclick="openManageAttendanceModal('individual')" class="erp-btn erp-btn-primary" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:10px 18px;">
+        <i data-lucide="sliders-horizontal" style="width:16px; height:16px;"></i>
+        Manage Attendance
       </button>
     </div>
   </div>
 
-  <!-- Summary KPIs -->
-  <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
+  <!-- Summary KPIs (Strict 3 Statuses: Present, Absent, Holiday) -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
     <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748B;">Records</div>
+      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748B;">Total Records</div>
       <div style="font-size:26px; font-weight:800; color:#0F172A; margin-top:4px;"><%= summary.total %></div>
     </div>
     <div class="erp-card" style="padding:16px;">
@@ -46,16 +38,8 @@
       <div style="font-size:26px; font-weight:800; color:#DC2626; margin-top:4px;"><%= summary.absent %></div>
     </div>
     <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#B45309;">Late</div>
-      <div style="font-size:26px; font-weight:800; color:#D97706; margin-top:4px;"><%= summary.late %></div>
-    </div>
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#1D4ED8;">Leave</div>
-      <div style="font-size:26px; font-weight:800; color:#2563EB; margin-top:4px;"><%= summary.leave %></div>
-    </div>
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#6D28D9;">Holiday</div>
-      <div style="font-size:26px; font-weight:800; color:#7C3AED; margin-top:4px;"><%= summary.holiday %></div>
+      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#1D4ED8;">Holiday (Excluded)</div>
+      <div style="font-size:26px; font-weight:800; color:#2563EB; margin-top:4px;"><%= summary.holiday %></div>
     </div>
   </div>
 
@@ -80,7 +64,7 @@
       <label class="erp-label">Status</label>
       <select name="status" class="erp-input">
         <option value="">All Statuses</option>
-        <% ['present', 'absent', 'late', 'leave', 'holiday'].forEach(function(st) { %>
+        <% ['present', 'absent', 'holiday'].forEach(function(st) { %>
           <option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st.toUpperCase() %></option>
         <% }) %>
       </select>
@@ -99,7 +83,7 @@
   <div class="erp-card" style="padding:0; overflow:hidden;">
     <div style="padding:16px 20px; border-bottom:1px solid #E2E8F0; display:flex; align-items:center; justify-content:space-between;">
       <h2 style="margin:0; font-size:15px; font-weight:700;">Attendance Ledger (<%= records.length %>)</h2>
-      <span style="font-size:12px; color:#64748B;">Changes sync immediately to Student Portal</span>
+      <span style="font-size:12px; color:#64748B;">Changes sync immediately to Student Portal (Holidays excluded from %)</span>
     </div>
     <div class="overflow-x-auto">
       <table class="erp-table" style="width:100%;">
@@ -118,7 +102,7 @@
           <% if (records.length === 0) { %>
             <tr>
               <td colspan="7" style="text-align:center; padding:36px; color:#64748B;">
-                No attendance records match the selected filters. Click <strong>Mark / Override Student</strong> or <strong>Bulk Mark Batch</strong> to record attendance.
+                No attendance records match the selected filters. Click <strong>Manage Attendance</strong> above to record or override attendance.
               </td>
             </tr>
           <% } else { %>
@@ -127,7 +111,7 @@
                 <td style="font-family:monospace; font-weight:700;"><%= rec.date %></td>
                 <td>
                   <div style="font-weight:700; color:#0F172A;"><%= rec.student_name %></div>
-                  <div style="font-size:11px; color:#64748B;"><%= rec.student_code %> · <%= rec.student_email %></div>
+                  <div style="font-size:11px; color:#64748B;"><%= rec.student_code %> &bull; <%= rec.student_email %></div>
                 </td>
                 <td>
                   <div style="font-weight:600;"><%= rec.course_title %></div>
@@ -135,7 +119,7 @@
                 </td>
                 <td>
                   <select class="erp-input" style="padding:5px 8px; font-size:12px; font-weight:700; min-width:110px;" onchange="quickUpdateAttendance(<%= rec.id %>, this.value)">
-                    <% ['present', 'absent', 'late', 'leave', 'holiday'].forEach(function(st) { %>
+                    <% ['present', 'absent', 'holiday'].forEach(function(st) { %>
                       <option value="<%= st %>" <%= rec.status === st ? 'selected' : '' %>><%= st.toUpperCase() %></option>
                     <% }) %>
                   </select>
@@ -156,9 +140,9 @@
                     data-student="<%= rec.student_id %>"
                     data-course="<%= rec.course_id %>"
                     data-name="<%= rec.student_name || 'Student' %>"
-                    onclick="quickMarkStudent100(this)">⚡ 100%</button>
+                    onclick="quickMarkStudent100(this)">100%</button>
                   <button type="button" class="erp-btn erp-btn-sm erp-btn-secondary"
-                    onclick='openEditAttendance(<%- JSON.stringify(rec) %>)'>Edit</button>
+                    onclick='openEditAttendance(<%- JSON.stringify(rec).replace(/'/g, "&#39;") %>)'>Edit</button>
                   <button type="button" class="erp-btn erp-btn-sm" style="background:#FEE2E2; color:#B91C1C;"
                     onclick="deleteAttendance(<%= rec.id %>)">Delete</button>
                 </td>
@@ -171,239 +155,451 @@
   </div>
 </div>
 
-<!-- Single Mark / Edit Modal -->
-<div id="attModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2200; align-items:center; justify-content:center; padding:16px;">
-  <div style="background:#fff; border-radius:14px; max-width:520px; width:100%; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.2);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-      <h3 id="attModalTitle" style="margin:0; font-size:17px; font-weight:800;">Mark / Override Attendance</h3>
-      <button type="button" onclick="closeAttendanceModal()" style="border:none; background:transparent; font-size:20px; cursor:pointer;">&times;</button>
+<!-- Unified Manage Attendance Modal (3 Clean Tabs: Individual Daily | Bulk Batch | Full 100% Override) -->
+<div id="manageAttendanceModal" onclick="if(event.target===this) closeManageAttendanceModal()" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:2400; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
+  <div style="background:#fff; border-radius:16px; max-width:680px; width:100%; max-height:92vh; overflow-y:auto; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.25);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div>
+        <h3 id="manageAttHeading" style="margin:0; font-size:18px; font-weight:800; color:#0F172A;">Manage Attendance</h3>
+        <div style="font-size:12px; color:#64748B;">Strict 3-Status Enforcement (Present &bull; Absent &bull; Holiday)</div>
+      </div>
+      <button type="button" onclick="closeManageAttendanceModal()" style="border:none; background:transparent; font-size:22px; cursor:pointer; color:#64748B;">&times;</button>
     </div>
-    <form id="attForm" class="space-y-4">
-      <input type="hidden" id="attEditId" value="">
-      <div>
-        <label class="erp-label">Student</label>
-        <select id="attStudentId" class="erp-input" required onchange="syncCourseForStudent()">
-          <option value="">-- Select Student --</option>
-          <% allStudents.forEach(function(s) { %>
-            <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
-          <% }) %>
-        </select>
-      </div>
-      <div>
-        <label class="erp-label">Course</label>
-        <select id="attCourseId" class="erp-input" required>
-          <option value="">-- Select Course --</option>
-          <% courses.forEach(function(c) { %>
-            <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
-          <% }) %>
-        </select>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="erp-label">Date</label>
-          <input type="date" id="attDate" class="erp-input" value="<%= filters.date || todayDate %>" required>
+
+    <!-- Unified Modal Tabs -->
+    <div style="display:flex; gap:6px; background:#F1F5F9; padding:5px; border-radius:10px; margin-bottom:18px;">
+      <button type="button" class="att-tab-btn" data-att-tab="individual" onclick="switchManageAttendanceTab('individual')" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:700; border-radius:7px; border:none; cursor:pointer;">Individual Daily</button>
+      <button type="button" class="att-tab-btn" data-att-tab="bulk" onclick="switchManageAttendanceTab('bulk')" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:700; border-radius:7px; border:none; cursor:pointer;">Bulk Batch</button>
+      <button type="button" class="att-tab-btn" data-att-tab="full100" onclick="switchManageAttendanceTab('full100')" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:700; border-radius:7px; border:none; cursor:pointer;">Full 100% Override</button>
+    </div>
+
+    <!-- TAB 1: Individual Daily Mark / Edit (Cascading Course / Batch -> Student) -->
+    <div id="attTabPanel-individual">
+      <form id="attForm" class="space-y-4">
+        <input type="hidden" id="attEditId" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">1. Course / Program</label>
+            <select id="attCourseId" class="erp-input" required onchange="onIndCourseChange()">
+              <option value="">-- Select Course --</option>
+              <% courses.forEach(function(c) { %>
+                <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">2. Filter by Batch (optional)</label>
+            <select id="attBatchId" class="erp-input" onchange="onIndBatchChange()">
+              <option value="">All Batches for Course</option>
+            </select>
+          </div>
         </div>
         <div>
-          <label class="erp-label">Status</label>
-          <select id="attStatus" class="erp-input" required>
-            <option value="present">Present</option>
-            <option value="late">Late</option>
-            <option value="leave">Leave</option>
-            <option value="absent">Absent</option>
-            <option value="holiday">Holiday</option>
+          <label class="erp-label">3. Student <span id="attStudentScopeHint" style="font-weight:500; color:#64748B; font-size:11px;">(Select a course above to show enrolled students)</span></label>
+          <select id="attStudentId" class="erp-input" required>
+            <option value="">-- Select Student --</option>
+            <% allStudents.forEach(function(s) { %>
+              <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
+            <% }) %>
           </select>
         </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="erp-label">Method / Mode</label>
-          <select id="attMethod" class="erp-input">
-            <option value="manual">Manual (Admin)</option>
-            <option value="offline">Offline Classroom</option>
-            <option value="online">Online Session</option>
-            <option value="qr">QR Scan</option>
-          </select>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">Date</label>
+            <input type="date" id="attDate" class="erp-input" value="<%= filters.date || todayDate %>" required>
+          </div>
+          <div>
+            <label class="erp-label">Status (Present / Absent / Holiday)</label>
+            <select id="attStatus" class="erp-input" required>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="holiday">Holiday</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">Method / Mode</label>
+            <select id="attMethod" class="erp-input">
+              <option value="manual">Manual (Admin)</option>
+              <option value="offline">Offline Classroom</option>
+              <option value="online">Online Session</option>
+              <option value="qr">QR Scan</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Check-in Time (optional)</label>
+            <input type="text" id="attCheckIn" class="erp-input" placeholder="e.g. 10:05 AM">
+          </div>
         </div>
         <div>
-          <label class="erp-label">Check-in Time (optional)</label>
-          <input type="text" id="attCheckIn" class="erp-input" placeholder="e.g. 10:05 AM">
+          <label class="erp-label">Admin Remarks / Holiday Reason</label>
+          <input type="text" id="attRemarks" class="erp-input" placeholder="Reason or holiday notice (preserved in student calendar)">
         </div>
-      </div>
-      <div>
-        <label class="erp-label">Admin Remarks</label>
-        <input type="text" id="attRemarks" class="erp-input" placeholder="Medical leave approved, offline lab session, etc.">
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px;">
-        <button type="button" onclick="apply100CurrentStudent()" class="erp-btn" style="background:#DCFCE7; color:#15803D; font-weight:700; border:1px solid #86EFAC;">
-          ⚡ Grant 100% Attendance
-        </button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" onclick="closeAttendanceModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:8px;">
+          <button type="button" onclick="closeManageAttendanceModal()" class="erp-btn erp-btn-secondary">Cancel</button>
           <button type="submit" class="erp-btn erp-btn-primary">Save Attendance</button>
         </div>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Bulk Mark Modal -->
-<div id="bulkModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:2200; align-items:center; justify-content:center; padding:16px;">
-  <div style="background:#fff; border-radius:14px; max-width:620px; width:100%; padding:24px; max-height:90vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,0.2);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-      <h3 style="margin:0; font-size:17px; font-weight:800;">Bulk Mark Enrolled Students</h3>
-      <button type="button" onclick="closeBulkModal()" style="border:none; background:transparent; font-size:20px; cursor:pointer;">&times;</button>
+      </form>
     </div>
-    <form id="bulkForm" class="space-y-4">
-      <div class="grid grid-cols-3 gap-3">
-        <div>
-          <label class="erp-label">Date</label>
-          <input type="date" id="bulkDate" class="erp-input" value="<%= filters.date || todayDate %>" required>
+
+    <!-- TAB 2: Bulk Daily Batch -->
+    <div id="attTabPanel-bulk" style="display:none;">
+      <form id="bulkForm" class="space-y-4">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="erp-label">Date</label>
+            <input type="date" id="bulkDate" class="erp-input" value="<%= filters.date || todayDate %>" required onchange="updateBulkSelectionSummary()">
+          </div>
+          <div>
+            <label class="erp-label">Status</label>
+            <select id="bulkStatus" class="erp-input" required onchange="updateBulkSelectionSummary()">
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="holiday">Holiday</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Mode</label>
+            <select id="bulkMethod" class="erp-input">
+              <option value="offline">Offline</option>
+              <option value="online">Online</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="erp-label">Status</label>
-          <select id="bulkStatus" class="erp-input" required>
-            <option value="present">Present</option>
-            <option value="absent">Absent</option>
-            <option value="late">Late</option>
-            <option value="leave">Leave</option>
-            <option value="holiday">Holiday</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="erp-label">1. Course</label>
+            <select id="bulkCourseFilter" class="erp-input" onchange="onBulkCourseChange()">
+              <option value="">All Courses</option>
+              <% courses.forEach(function(c) { %>
+                <option value="<%= c.id %>"><%= c.title %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">2. Batch</label>
+            <select id="bulkBatchFilter" class="erp-input" onchange="filterBulkRoster()">
+              <option value="">All Batches</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Remarks / Audit Reason *</label>
+            <input type="text" id="bulkRemarks" class="erp-input" value="Bulk daily session marked by Admin" required oninput="updateBulkSelectionSummary()">
+          </div>
         </div>
-        <div>
-          <label class="erp-label">Mode</label>
-          <select id="bulkMethod" class="erp-input">
-            <option value="offline">Offline</option>
-            <option value="online">Online</option>
-            <option value="manual">Manual</option>
-          </select>
+        <div style="border:1px solid #E2E8F0; border-radius:10px; padding:12px; max-height:220px; overflow-y:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #F1F5F9;">
+            <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700;">
+              <input type="checkbox" id="bulkSelectAll" onchange="toggleBulkAll(this)">
+              Select Visible Students (<%= studentEnrollments.length %>)
+            </label>
+            <span id="bulkSelectedBadge" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:#0F172A; color:#fff;">0 selected</span>
+          </div>
+          <% studentEnrollments.forEach(function(item) { %>
+            <label class="bulk-roster-row" data-course="<%= item.course_id %>" data-batch-id="<%= item.batch_id || '' %>" style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
+              <input type="checkbox" class="bulk-entry-cb" data-student="<%= item.student_id %>" data-course="<%= item.course_id %>" data-course-name="<%= item.course_title %>" onchange="updateBulkSelectionSummary()">
+              <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> <span style="color:#64748B;font-size:11.5px;">(<%= item.batch_name || 'Unbatched' %> &bull; <%= item.course_mode || 'online' %>)</span></span>
+            </label>
+          <% }) %>
         </div>
-      </div>
-      <div>
-        <label class="erp-label">Remarks</label>
-        <input type="text" id="bulkRemarks" class="erp-input" value="Bulk marked by Admin">
-      </div>
-      <div style="border:1px solid #E2E8F0; border-radius:10px; padding:12px; max-height:240px; overflow-y:auto;">
-        <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #F1F5F9;">
-          <input type="checkbox" id="bulkSelectAll" onchange="toggleBulkAll(this)">
-          Select All Enrolled Students (<%= studentEnrollments.length %>)
-        </label>
-        <% studentEnrollments.forEach(function(item) { %>
-          <label style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
-            <input type="checkbox" class="bulk-entry-cb" data-student="<%= item.student_id %>" data-course="<%= item.course_id %>">
-            <span><strong><%= item.first_name %> <%= item.last_name %></strong> — <%= item.course_title %> (<%= item.course_mode || 'online' %>)</span>
+        <div id="bulkConfirmSummary" style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px 12px; font-size:12px; color:#334155;">
+          Pre-enrollment dates are guarded; existing Holidays are preserved automatically.
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" onclick="closeManageAttendanceModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+          <button type="submit" class="erp-btn erp-btn-primary">Confirm &amp; Apply Bulk Attendance</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- TAB 3: Controlled Full-Course 100% Override -->
+    <div id="attTabPanel-full100" style="display:none;">
+      <p style="font-size:12.5px; color:#475569; margin:0 0 12px; line-height:1.5;">
+        Grant 100% elapsed attendance strictly within each student's individual enrollment window (future dates never created; official Holidays preserved).
+      </p>
+      <form id="form100" class="space-y-4">
+        <div style="display:flex; gap:10px; background:#F8FAFC; padding:8px; border-radius:8px; border:1px solid #E2E8F0;">
+          <label style="flex:1; display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; cursor:pointer; padding:4px 8px; border-radius:6px; background:#fff; border:1px solid #CBD5E1;">
+            <input type="radio" name="full100Mode" value="single" checked onchange="switch100Mode('single')"> Individual Student
           </label>
-        <% }) %>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button type="button" onclick="closeBulkModal()" class="erp-btn erp-btn-secondary">Cancel</button>
-        <button type="submit" class="erp-btn erp-btn-primary">Apply Bulk Attendance</button>
-      </div>
-    </form>
-  </div>
-</div>
+          <label style="flex:1; display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; cursor:pointer; padding:4px 8px; border-radius:6px; background:#fff; border:1px solid #CBD5E1;">
+            <input type="radio" name="full100Mode" value="selected" onchange="switch100Mode('selected')"> Selected Students
+          </label>
+        </div>
 
-<!-- 100% Full Attendance Modal -->
-<div id="modal100" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:2300; align-items:center; justify-content:center; padding:16px;">
-  <div style="background:#fff; border-radius:14px; max-width:540px; width:100%; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.25);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h3 style="margin:0; font-size:18px; font-weight:800; color:#15803D; display:flex; align-items:center; gap:8px;">
-        <i data-lucide="award" style="width:20px; height:20px;"></i>
-        ⚡ 100% Full Attendance Grant & Override
-      </h3>
-      <button type="button" onclick="closeFull100Modal()" style="border:none; background:transparent; font-size:22px; cursor:pointer;">&times;</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">1. Course / Program</label>
+            <select id="modal100CourseId" class="erp-input" onchange="on100CourseChange()">
+              <option value="">-- Match Selected Student's Active Course(s) --</option>
+              <% courses.forEach(function(c) { %>
+                <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">2. Filter by Batch (optional)</label>
+            <select id="modal100BatchId" class="erp-input" onchange="filter100Enrollments(); update100ConfirmSummary()">
+              <option value="">All Batches</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mode100SingleWrap">
+          <label class="erp-label">3. Target Student *</label>
+          <select id="modal100StudentId" class="erp-input" onchange="update100ConfirmSummary()">
+            <option value="">-- Choose Student --</option>
+            <% allStudents.forEach(function(s) { %>
+              <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div id="mode100SelectedWrap" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="erp-label" style="margin:0;">Select Enrolled Students *</label>
+            <span id="modal100SelectedCount" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:#15803D; color:#fff;">0 selected</span>
+          </div>
+          <div style="border:1px solid #CBD5E1; border-radius:8px; padding:10px; max-height:180px; overflow-y:auto; background:#F8FAFC;">
+            <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid #E2E8F0; cursor:pointer;">
+              <input type="checkbox" id="modal100SelectAll" onchange="toggle100SelectAll(this)"> Select All Visible
+            </label>
+            <% studentEnrollments.forEach(function(item) { %>
+              <label class="modal100-row" data-course="<%= item.course_id %>" data-batch-id="<%= item.batch_id || '' %>" style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; cursor:pointer;">
+                <input type="checkbox" class="modal100-entry-cb" data-student="<%= item.student_id %>" data-course="<%= item.course_id %>" data-name="<%= item.first_name %> <%= item.last_name %>" data-course-title="<%= item.course_title %>" onchange="update100ConfirmSummary()">
+                <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> [<%= item.batch_name || 'Unbatched' %>] (<%= item.start_date || 'N/A' %> to <%= item.end_date || 'Today' %>)</span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">Max Session Coverage</label>
+            <select id="modal100SessionCount" class="erp-input" onchange="update100ConfirmSummary()">
+              <option value="30">Up to 30 Elapsed Sessions</option>
+              <option value="60">Up to 60 Sessions (2 Months)</option>
+              <option value="120">Up to 120 Sessions (4 Months)</option>
+              <option value="365">Full Enrollment Window (Up to 365)</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Audit Reason / Justification *</label>
+            <input type="text" id="modal100Reason" class="erp-input" required placeholder="e.g. Verified offline workshop attendance" oninput="update100ConfirmSummary()">
+          </div>
+        </div>
+
+        <div id="modal100ConfirmBox" style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:8px; padding:12px; font-size:12px; color:#166534;">
+          Select student(s), course, and audit reason to preview affected scope.
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:6px;">
+          <button type="button" onclick="closeManageAttendanceModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+          <button type="submit" id="btnConfirm100" class="erp-btn" style="background:#16A34A; color:#FFFFFF; font-weight:700;">
+            Confirm &amp; Apply 100% Attendance
+          </button>
+        </div>
+      </form>
     </div>
-    <p style="font-size:13px; color:#475569; margin:0 0 16px; line-height:1.5;">
-      In 1-click, populate all session numbers to <strong>100% Present</strong> and override student records. Any past absences or leaves will be updated to <strong>PRESENT</strong>.
-    </p>
-    <form id="form100" class="space-y-4">
-      <div>
-        <label class="erp-label">Target Students</label>
-        <select id="modal100StudentId" class="erp-input">
-          <option value="">⚡ All Enrolled Students (<%= studentEnrollments.length %> Enrolled)</option>
-          <% allStudents.forEach(function(s) { %>
-            <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
-          <% }) %>
-        </select>
-      </div>
-      <div>
-        <label class="erp-label">Course / Program</label>
-        <select id="modal100CourseId" class="erp-input">
-          <option value="">All Courses for Selected Student(s)</option>
-          <% courses.forEach(function(c) { %>
-            <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
-          <% }) %>
-        </select>
-      </div>
-      <div>
-        <label class="erp-label">Session Numbers to Fill / Ensure</label>
-        <select id="modal100SessionCount" class="erp-input">
-          <option value="30">Full 30 Weekday Sessions (100% Attendance)</option>
-          <option value="45">Full 45 Sessions (Extended Batch)</option>
-          <option value="60">Full 60 Sessions (Comprehensive / Internship)</option>
-          <option value="20">Standard 20 Sessions</option>
-        </select>
-      </div>
-      <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:8px; padding:12px; font-size:12.5px; color:#166534;">
-        ✔ Student portals will immediately show <strong>100% Attendance</strong> with full attendance records.
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:6px;">
-        <button type="button" onclick="closeFull100Modal()" class="erp-btn erp-btn-secondary">Cancel</button>
-        <button type="submit" id="btnConfirm100" class="erp-btn" style="background:#16A34A; color:#FFFFFF; font-weight:700;">
-          ⚡ Confirm 100% Full Attendance
-        </button>
-      </div>
-    </form>
   </div>
 </div>
 
 <script>
   const ENROLLMENTS = <%- JSON.stringify(studentEnrollments || []) %>;
+  const BATCHES = <%- JSON.stringify(batches || []) %>;
+  const ALL_STUDENTS = <%- JSON.stringify(allStudents || []) %>;
 
-  function syncCourseForStudent() {
-    const sid = document.getElementById('attStudentId').value;
-    const match = ENROLLMENTS.find(e => String(e.student_id) === String(sid));
-    if (match) {
-      document.getElementById('attCourseId').value = match.course_id;
+  function populateBatchSelect(selectId, courseId, allLabel) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prev = sel.value;
+    const cid = String(courseId || '');
+    const filtered = cid ? BATCHES.filter(b => String(b.course_id) === cid) : BATCHES;
+    sel.innerHTML = '<option value="">' + (allLabel || 'All Batches') + '</option>';
+    filtered.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.name + (b.batch_code ? ' (' + b.batch_code + ')' : '');
+      sel.appendChild(opt);
+    });
+    if (prev && filtered.some(b => String(b.id) === String(prev))) sel.value = prev;
+  }
+
+  function populateCascadedStudents(selectId, courseId, batchId, preserveVal) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const cid = String(courseId || '');
+    const bid = String(batchId || '');
+    const hintEl = selectId === 'attStudentId' ? document.getElementById('attStudentScopeHint') : null;
+    let pool = [];
+    if (!cid && !bid) {
+      pool = ALL_STUDENTS.map(s => ({ student_id: s.id, first_name: s.first_name, last_name: s.last_name, student_code: s.student_code, batch_name: '' }));
+      if (hintEl) hintEl.textContent = '(All students shown; select course above to narrow)';
+    } else {
+      const seen = new Set();
+      ENROLLMENTS.forEach(e => {
+        if (cid && String(e.course_id) !== cid) return;
+        if (bid && String(e.batch_id || '') !== bid) return;
+        if (!seen.has(String(e.student_id))) {
+          seen.add(String(e.student_id));
+          pool.push(e);
+        }
+      });
+      if (hintEl) hintEl.textContent = '(' + pool.length + ' enrolled student' + (pool.length === 1 ? '' : 's') + ' matching selection)';
+    }
+    sel.innerHTML = '<option value="">-- Select Student --</option>';
+    pool.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.student_id;
+      opt.textContent = (s.first_name || '') + ' ' + (s.last_name || '') + ' (' + (s.student_code || s.student_id) + ')' + (s.batch_name ? ' • ' + s.batch_name : '');
+      sel.appendChild(opt);
+    });
+    if (preserveVal && pool.some(s => String(s.student_id) === String(preserveVal))) {
+      sel.value = String(preserveVal);
     }
   }
 
-  function openAttendanceModal() {
+  function onIndCourseChange() {
+    const cid = document.getElementById('attCourseId').value;
+    populateBatchSelect('attBatchId', cid, 'All Batches for Course');
+    const bid = document.getElementById('attBatchId').value;
+    populateCascadedStudents('attStudentId', cid, bid, null);
+  }
+
+  function onIndBatchChange() {
+    const cid = document.getElementById('attCourseId').value;
+    const bid = document.getElementById('attBatchId').value;
+    populateCascadedStudents('attStudentId', cid, bid, null);
+  }
+
+  function onBulkCourseChange() {
+    const cid = document.getElementById('bulkCourseFilter').value;
+    populateBatchSelect('bulkBatchFilter', cid, 'All Batches');
+    filterBulkRoster();
+  }
+
+  function on100CourseChange() {
+    const cid = document.getElementById('modal100CourseId').value;
+    populateBatchSelect('modal100BatchId', cid, 'All Batches');
+    filter100Enrollments();
+    update100ConfirmSummary();
+  }
+
+  function switchManageAttendanceTab(tabName) {
+    ['individual', 'bulk', 'full100'].forEach(t => {
+      const panel = document.getElementById('attTabPanel-' + t);
+      if (panel) panel.style.display = t === tabName ? 'block' : 'none';
+      const btn = document.querySelector('.att-tab-btn[data-att-tab="' + t + '"]');
+      if (btn) {
+        btn.style.background = t === tabName ? '#0066FF' : 'transparent';
+        btn.style.color = t === tabName ? '#FFFFFF' : '#475569';
+      }
+    });
+    if (tabName === 'bulk') {
+      populateBatchSelect('bulkBatchFilter', (document.getElementById('bulkCourseFilter') || {}).value || '', 'All Batches');
+      filterBulkRoster();
+      updateBulkSelectionSummary();
+    } else if (tabName === 'full100') {
+      populateBatchSelect('modal100BatchId', (document.getElementById('modal100CourseId') || {}).value || '', 'All Batches');
+      filter100Enrollments();
+      update100ConfirmSummary();
+    }
+  }
+
+  function openManageAttendanceModal(tabName, presetStatus) {
     document.getElementById('attEditId').value = '';
-    document.getElementById('attModalTitle').textContent = 'Mark / Override Student Attendance';
+    document.getElementById('manageAttHeading').textContent = 'Manage Attendance';
     document.getElementById('attStudentId').disabled = false;
     document.getElementById('attCourseId').disabled = false;
+    document.getElementById('attBatchId').disabled = false;
     document.getElementById('attForm').reset();
+    populateBatchSelect('attBatchId', '', 'All Batches for Course');
+    populateCascadedStudents('attStudentId', '', '', null);
     document.getElementById('attDate').value = '<%= filters.date || todayDate %>';
-    document.getElementById('attModal').style.display = 'flex';
+    if (presetStatus && tabName === 'bulk') {
+      const bs = document.getElementById('bulkStatus');
+      const br = document.getElementById('bulkRemarks');
+      if (bs) bs.value = presetStatus;
+      if (br && presetStatus === 'holiday') br.value = 'Official Batch Holiday declared by Admin';
+    }
+    switchManageAttendanceTab(tabName || 'individual');
+    document.getElementById('manageAttendanceModal').style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.lock();
   }
 
   function openEditAttendance(rec) {
+    switchManageAttendanceTab('individual');
     document.getElementById('attEditId').value = rec.id;
-    document.getElementById('attModalTitle').textContent = 'Update Attendance Record #' + rec.id;
-    document.getElementById('attStudentId').value = rec.student_id;
+    document.getElementById('manageAttHeading').textContent = 'Update Attendance Record #' + rec.id;
     document.getElementById('attCourseId').value = rec.course_id;
+    populateBatchSelect('attBatchId', rec.course_id, 'All Batches for Course');
+    populateCascadedStudents('attStudentId', rec.course_id, '', rec.student_id);
+    if (!document.getElementById('attStudentId').value) {
+      const opt = document.createElement('option');
+      opt.value = rec.student_id;
+      opt.textContent = (rec.student_name || 'Student') + ' (' + (rec.student_code || rec.student_id) + ')';
+      document.getElementById('attStudentId').appendChild(opt);
+      document.getElementById('attStudentId').value = rec.student_id;
+    }
     document.getElementById('attStudentId').disabled = true;
     document.getElementById('attCourseId').disabled = true;
+    document.getElementById('attBatchId').disabled = true;
     document.getElementById('attDate').value = rec.date;
-    document.getElementById('attStatus').value = rec.status;
+    document.getElementById('attStatus').value = (['present', 'absent', 'holiday'].includes(String(rec.status || '').toLowerCase()) ? rec.status : 'absent');
     document.getElementById('attMethod').value = rec.method || 'manual';
     document.getElementById('attCheckIn').value = rec.check_in_time || '';
     document.getElementById('attRemarks').value = rec.remarks || '';
-    document.getElementById('attModal').style.display = 'flex';
+    document.getElementById('manageAttendanceModal').style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.lock();
   }
 
-  function closeAttendanceModal() {
-    document.getElementById('attModal').style.display = 'none';
+  function closeManageAttendanceModal() {
+    document.getElementById('manageAttendanceModal').style.display = 'none';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.unlock();
   }
 
-  function openBulkModal() {
-    document.getElementById('bulkModal').style.display = 'flex';
+  function filterBulkRoster() {
+    const cid = (document.getElementById('bulkCourseFilter') || {}).value || '';
+    const bid = (document.getElementById('bulkBatchFilter') || {}).value || '';
+    document.querySelectorAll('.bulk-roster-row').forEach(row => {
+      const matchCourse = !cid || row.dataset.course === cid;
+      const matchBatch = !bid || row.dataset.batchId === bid;
+      const show = matchCourse && matchBatch;
+      row.style.display = show ? 'flex' : 'none';
+      if (!show) {
+        const cb = row.querySelector('.bulk-entry-cb');
+        if (cb) cb.checked = false;
+      }
+    });
+    updateBulkSelectionSummary();
   }
-  function closeBulkModal() {
-    document.getElementById('bulkModal').style.display = 'none';
-  }
+
   function toggleBulkAll(cb) {
-    document.querySelectorAll('.bulk-entry-cb').forEach(el => { el.checked = cb.checked; });
+    document.querySelectorAll('.bulk-roster-row').forEach(row => {
+      if (row.style.display !== 'none') {
+        const box = row.querySelector('.bulk-entry-cb');
+        if (box) box.checked = cb.checked;
+      }
+    });
+    updateBulkSelectionSummary();
+  }
+
+  function updateBulkSelectionSummary() {
+    const checked = Array.from(document.querySelectorAll('.bulk-entry-cb:checked'));
+    const badge = document.getElementById('bulkSelectedBadge');
+    if (badge) badge.textContent = `${checked.length} selected`;
+    const box = document.getElementById('bulkConfirmSummary');
+    if (box) {
+      if (checked.length === 0) {
+        box.textContent = 'Pre-enrollment dates are guarded; existing Holidays are preserved automatically.';
+      } else {
+        const courseNames = [...new Set(checked.map(c => c.dataset.courseName).filter(Boolean))].join(', ');
+        const dt = (document.getElementById('bulkDate') || {}).value || '<%= todayDate %>';
+        const st = ((document.getElementById('bulkStatus') || {}).value || 'present').toUpperCase();
+        box.innerHTML = `<strong>Confirmation Summary:</strong> Marking <strong>${checked.length}</strong> enrollment(s) across <strong>${courseNames || 'Selected Courses'}</strong> on <strong>${dt}</strong> as <strong>${st}</strong>.`;
+      }
+    }
   }
 
   document.getElementById('attForm').addEventListener('submit', async function (e) {
@@ -422,7 +618,7 @@
     const method = editId ? 'PUT' : 'POST';
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -433,7 +629,7 @@
   async function quickUpdateAttendance(id, status) {
     const res = await fetch('/api/admin/attendance/' + id, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
       body: JSON.stringify({ status })
     });
     const data = await res.json();
@@ -446,7 +642,10 @@
 
   async function deleteAttendance(id) {
     if (!confirm('Remove this attendance record?')) return;
-    const res = await fetch('/api/admin/attendance/' + id, { method: 'DELETE' });
+    const res = await fetch('/api/admin/attendance/' + id, {
+      method: 'DELETE',
+      headers: { 'X-Role': 'admin' }
+    });
     const data = await res.json();
     if (!data.success) return alert(data.message || 'Delete failed');
     location.reload();
@@ -459,51 +658,90 @@
       course_id: parseInt(el.dataset.course, 10)
     }));
     if (entries.length === 0) return alert('Select at least one student.');
+    const dateVal = document.getElementById('bulkDate').value;
+    const statusVal = document.getElementById('bulkStatus').value;
+    const remarksVal = document.getElementById('bulkRemarks').value.trim();
+    if (!remarksVal) return alert('Please provide remarks / reason.');
+    if (!confirm(`Confirm bulk attendance?\n\nStudents affected: ${entries.length}\nDate: ${dateVal}\nStatus: ${statusVal.toUpperCase()}\nReason: ${remarksVal}`)) return;
+
     const res = await fetch('/api/admin/attendance/bulk', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
       body: JSON.stringify({
-        date: document.getElementById('bulkDate').value,
-        status: document.getElementById('bulkStatus').value,
+        date: dateVal,
+        status: statusVal,
         method: document.getElementById('bulkMethod').value,
-        remarks: document.getElementById('bulkRemarks').value,
+        remarks: remarksVal,
+        reason: remarksVal,
         entries
       })
     });
     const data = await res.json();
     if (!data.success) return alert(data.message || 'Bulk update failed');
+    alert(data.message || 'Bulk attendance updated!');
     location.reload();
   });
 
-  function openFull100Modal() {
-    document.getElementById('modal100').style.display = 'flex';
-  }
-  function closeFull100Modal() {
-    document.getElementById('modal100').style.display = 'none';
+  function switch100Mode(mode) {
+    const isSelected = mode === 'selected';
+    const rSingle = document.querySelector('input[name="full100Mode"][value="single"]');
+    const rSel = document.querySelector('input[name="full100Mode"][value="selected"]');
+    if (rSingle && !isSelected) rSingle.checked = true;
+    if (rSel && isSelected) rSel.checked = true;
+    document.getElementById('mode100SingleWrap').style.display = isSelected ? 'none' : 'block';
+    document.getElementById('mode100SelectedWrap').style.display = isSelected ? 'block' : 'none';
+    update100ConfirmSummary();
   }
 
-  async function markEntireAll100Now(btn) {
-    if (!confirm('Grant 100% Full Attendance for ALL enrolled students across all sessions? This will immediately override any absences to 100% Present.')) return;
-    const orig = btn ? btn.innerHTML : '';
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = 'Applying 100%...';
-    }
-    try {
-      const res = await fetch('/api/admin/attendance/full-100', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: null, course_id: null, session_count: 30 })
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message || 'Failed to apply 100% attendance');
-      alert(data.message || '100% Attendance successfully granted for all students!');
-      location.reload();
-    } catch (err) {
-      alert(err.message);
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = orig;
+  function filter100Enrollments() {
+    const cid = (document.getElementById('modal100CourseId') || {}).value || '';
+    const bid = (document.getElementById('modal100BatchId') || {}).value || '';
+    populateCascadedStudents('modal100StudentId', cid, bid, (document.getElementById('modal100StudentId') || {}).value || null);
+    document.querySelectorAll('.modal100-row').forEach(row => {
+      const matchCourse = !cid || row.dataset.course === cid;
+      const matchBatch = !bid || row.dataset.batchId === bid;
+      const show = matchCourse && matchBatch;
+      row.style.display = show ? 'flex' : 'none';
+      if (!show) {
+        const cb = row.querySelector('.modal100-entry-cb');
+        if (cb) cb.checked = false;
+      }
+    });
+  }
+
+  function toggle100SelectAll(master) {
+    document.querySelectorAll('.modal100-row').forEach(row => {
+      if (row.style.display !== 'none') {
+        const cb = row.querySelector('.modal100-entry-cb');
+        if (cb) cb.checked = master.checked;
+      }
+    });
+    update100ConfirmSummary();
+  }
+
+  function update100ConfirmSummary() {
+    const modeEl = document.querySelector('input[name="full100Mode"]:checked');
+    const mode = modeEl ? modeEl.value : 'single';
+    const courseSel = document.getElementById('modal100CourseId');
+    const courseLabel = courseSel && courseSel.selectedIndex > 0 ? courseSel.options[courseSel.selectedIndex].text : 'All Enrolled Courses of Student';
+    const reason = (document.getElementById('modal100Reason') || {}).value || '(Reason required)';
+    const box = document.getElementById('modal100ConfirmBox');
+    const badge = document.getElementById('modal100SelectedCount');
+
+    if (mode === 'selected') {
+      const checked = Array.from(document.querySelectorAll('.modal100-entry-cb:checked'));
+      if (badge) badge.textContent = `${checked.length} selected`;
+      const courseSet = [...new Set(checked.map(c => c.dataset.courseTitle).filter(Boolean))].join(', ') || courseLabel;
+      if (box) {
+        box.innerHTML = checked.length > 0
+          ? `<strong>Confirmation Preview:</strong> ${checked.length} selected enrollment(s) &bull; Course(s): <strong>${courseSet}</strong> &bull; Elapsed dates within each enrollment through <strong><%= todayDate %></strong> (Holidays preserved) &bull; Reason: <strong>${reason}</strong>`
+          : 'Select at least one enrolled student above and enter an audit reason.';
+      }
+    } else {
+      const stuSel = document.getElementById('modal100StudentId');
+      const stuLabel = stuSel && stuSel.selectedIndex > 0 ? stuSel.options[stuSel.selectedIndex].text : '(Select a student)';
+      if (box) {
+        box.innerHTML = `<strong>Confirmation Preview:</strong> Student: <strong>${stuLabel}</strong> &bull; Course: <strong>${courseLabel}</strong> &bull; Elapsed dates within enrollment through <strong><%= todayDate %></strong> (Holidays preserved) &bull; Reason: <strong>${reason}</strong>`;
       }
     }
   }
@@ -512,27 +750,13 @@
     const studentId = parseInt(btn.dataset.student, 10);
     const courseId = parseInt(btn.dataset.course, 10);
     const name = btn.dataset.name || 'this student';
-    if (!confirm(`Are you sure you want to grant 100% Full Attendance for ${name}? This will override all absences and set records to 100%.`)) return;
+    const reason = prompt(`Enter audit reason for granting 100% course attendance to ${name}:`, 'Admin verified full-course completion');
+    if (!reason || !reason.trim()) return;
+    if (!confirm(`Confirm 100% Full Attendance?\n\nStudent: ${name}\nDate Scope: Elapsed enrollment dates through <%= todayDate %> (Holidays preserved)\nReason: ${reason.trim()}`)) return;
     const res = await fetch('/api/admin/attendance/full-100', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, course_id: courseId, session_count: 30 })
-    });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to grant 100% attendance');
-    alert(data.message || '100% Attendance successfully granted!');
-    location.reload();
-  }
-
-  async function apply100CurrentStudent() {
-    const studentId = document.getElementById('attStudentId').value;
-    const courseId = document.getElementById('attCourseId').value;
-    if (!studentId) return alert('Please select a student first.');
-    if (!confirm('Grant 100% Full Attendance for this student?')) return;
-    const res = await fetch('/api/admin/attendance/full-100', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, course_id: courseId, session_count: 30 })
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ student_id: studentId, course_id: courseId, session_count: 365, reason: reason.trim() })
     });
     const data = await res.json();
     if (!data.success) return alert(data.message || 'Failed to grant 100% attendance');
@@ -542,22 +766,44 @@
 
   document.getElementById('form100').addEventListener('submit', async function (e) {
     e.preventDefault();
+    const modeEl = document.querySelector('input[name="full100Mode"]:checked');
+    const mode = modeEl ? modeEl.value : 'single';
+    const courseId = document.getElementById('modal100CourseId').value;
+    const sessionCount = parseInt(document.getElementById('modal100SessionCount').value, 10) || 180;
+    const reason = document.getElementById('modal100Reason').value.trim();
+
+    if (!reason) return alert('Please enter an audit reason / justification.');
+
+    let payload = {
+      course_id: courseId ? parseInt(courseId, 10) : null,
+      session_count: sessionCount,
+      reason
+    };
+
+    if (mode === 'selected') {
+      const entries = Array.from(document.querySelectorAll('.modal100-entry-cb:checked')).map(cb => ({
+        student_id: parseInt(cb.dataset.student, 10),
+        course_id: parseInt(cb.dataset.course, 10)
+      }));
+      if (entries.length === 0) return alert('Select at least one enrolled student.');
+      if (!confirm(`Confirm Selected Students 100% Attendance?\n\nStudents affected: ${entries.length}\nDate Scope: Elapsed enrollment dates through <%= todayDate %>\nReason: ${reason}`)) return;
+      payload.entries = entries;
+    } else {
+      const studentId = document.getElementById('modal100StudentId').value;
+      if (!studentId) return alert('Please select a specific target student.');
+      if (!confirm(`Confirm Individual Student 100% Attendance?\n\nStudent ID: #${studentId}\nDate Scope: Elapsed enrollment dates through <%= todayDate %>\nReason: ${reason}`)) return;
+      payload.student_id = parseInt(studentId, 10);
+    }
+
     const btn = document.getElementById('btnConfirm100');
     const orig = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = 'Applying 100% Attendance...';
     try {
-      const studentId = document.getElementById('modal100StudentId').value;
-      const courseId = document.getElementById('modal100CourseId').value;
-      const sessionCount = document.getElementById('modal100SessionCount').value;
       const res = await fetch('/api/admin/attendance/full-100', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          student_id: studentId ? parseInt(studentId, 10) : null,
-          course_id: courseId ? parseInt(courseId, 10) : null,
-          session_count: parseInt(sessionCount, 10) || 30
-        })
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message || 'Update failed');

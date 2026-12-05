@@ -63,14 +63,16 @@ class Referral {
       FROM students s
       LEFT JOIN registrations r ON r.id = (
         SELECT r2.id FROM registrations r2
-        WHERE r2.student_id = s.id AND r2.status != 'cancelled'
+        WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
         ORDER BY r2.created_at DESC, r2.id DESC
         LIMIT 1
       )
       LEFT JOIN courses c ON r.course_id = c.id
-      WHERE LOWER(COALESCE(r.referral_code, '')) = LOWER(?)
+      WHERE s.deleted_at IS NULL AND (
+         LOWER(COALESCE(r.referral_code, '')) = LOWER(?)
          OR LOWER(COALESCE(s.referral_code, '')) = LOWER(?)
          ${employeeId ? 'OR s.referred_by = ?' : ''}
+      )
       ORDER BY COALESCE(r.created_at, s.created_at) DESC
     `).all(...(employeeId ? [codeStr, codeStr, employeeId] : [codeStr, codeStr]));
   }

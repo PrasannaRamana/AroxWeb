@@ -55,9 +55,16 @@ function errorHandler(err, req, res, next) {
     });
   }
 
-  // Web error page - renders standalone error template
+  // Web error page - use light ERP portal chrome/theme for any ERP portal URL or user
   const statusCode = err.statusCode || 500;
-  const layout = false;
+  const rawUrl = String(req.originalUrl || req.path || '').toLowerCase();
+  const portalPrefix = rawUrl.startsWith('/admin')
+    ? 'admin'
+    : (rawUrl.startsWith('/employee') ? 'employee' : (rawUrl.startsWith('/student') ? 'student' : ''));
+  const isErpPath = Boolean(portalPrefix);
+  const layout = (req.user && isErpPath)
+    ? (portalPrefix === 'admin' ? 'layouts/admin' : (portalPrefix === 'employee' ? 'layouts/employee' : 'layouts/student'))
+    : false;
 
   // Determine the correct error message
   let errorMessage;
@@ -78,17 +85,19 @@ function errorHandler(err, req, res, next) {
       code: statusCode,
       message: err.message || errorMessage,
       pageTitle: 'Error',
+      isErpPath,
+      portalPrefix,
       user: user
     });
   } catch (renderErr) {
-    // Fallback: if EJS rendering itself fails, send plain HTML
+    // Fallback: if EJS rendering itself fails, send clean light HTML
     logger.error('Error rendering error page:', renderErr);
     res.status(statusCode).send(
-      '<!DOCTYPE html><html><head><title>Error ' + statusCode + '</title></head><body style="font-family:sans-serif;text-align:center;padding:60px 20px;">' +
+      '<!DOCTYPE html><html><head><title>Error ' + statusCode + '</title></head><body style="font-family:sans-serif;text-align:center;padding:60px 20px;background:#F8FAFC;color:#0F172A;">' +
       '<h1 style="font-size:4rem;color:#155EEF;">' + statusCode + '</h1>' +
       '<h2>' + (statusCode === 404 ? 'Page Not Found' : 'Something Went Wrong') + '</h2>' +
-      '<p>' + (err.message || errorMessage) + '</p>' +
-      '<a href="/" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#155EEF;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;">Back to Home</a>' +
+      '<p style="color:#475569;">' + (err.message || errorMessage) + '</p>' +
+      '<a href="' + (portalPrefix ? '/' + portalPrefix + '/dashboard' : '/') + '" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#0F172A;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;">Back to ' + (portalPrefix ? 'Dashboard' : 'Home') + '</a>' +
       '</body></html>'
     );
   }

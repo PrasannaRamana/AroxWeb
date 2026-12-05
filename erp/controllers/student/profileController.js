@@ -6,12 +6,13 @@ exports.index = (req, res) => {
     const db = getDb();
     
     // Get student details
-    const student = db.prepare('SELECT * FROM students WHERE user_id = ?').get(req.user.id);
+    const student = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
     
     res.render('student/profile', {
       layout: 'layouts/student',
       title: 'Profile Settings | AROX ERP',
       pageTitle: 'Profile Settings',
+      currentPath: '/student/settings',
       user: req.user,
       student: student || null
     });

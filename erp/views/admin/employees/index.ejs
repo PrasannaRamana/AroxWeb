@@ -3,7 +3,7 @@
     <div style="font-size: 24px; font-weight: 750;">Employees & Staff Directory</div>
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Manage team members, roles, permissions, departments and assignments</div>
   </div>
-  <button onclick="openCreateEmployeeModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
+  <button onclick="openCreateEmployeeModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
     <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i> Add New Employee
   </button>
 </div>
@@ -19,7 +19,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="briefcase"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Staff</div>
@@ -30,7 +30,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="user-check"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Active Members</div>
@@ -41,7 +41,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="user-cog"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Operations & Training</div>
@@ -52,7 +52,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="shield-check"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Administrators</div>
@@ -92,14 +92,7 @@
       <option value="newest">Newest First</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= employees ? employees.length : 0 %> employees</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -140,7 +133,10 @@
         </thead>
         <tbody>
           <% if (employees && employees.length > 0) { %>
-            <% employees.forEach(emp => { %>
+            <% employees.forEach(emp => {
+              const empRole = String(emp.role_name || 'employee').toLowerCase();
+              const empDisplayName = formatDisplayName(emp.first_name, emp.last_name, emp.email);
+            %>
               <tr data-search="<%= (emp.first_name + ' ' + (emp.last_name || '') + ' ' + emp.email + ' ' + (emp.phone || '') + ' ' + (emp.designation || '') + ' ' + (emp.department || '')).toLowerCase() %>"
                   data-status="<%= (emp.status || 'active').toLowerCase() %>"
                   data-department="<%= (emp.department || '').toLowerCase() %>"
@@ -152,7 +148,7 @@
                       <%= (emp.first_name || 'E').charAt(0).toUpperCase() %>
                     </div>
                     <div>
-                      <div style="font-weight: 700; color: #000; font-size: 14px;"><%= emp.first_name %> <%= emp.last_name || '' %></div>
+                      <div style="font-weight: 700; color: #000; font-size: 14px;"><%= empDisplayName %></div>
                       <div style="font-size: 11px; color: #64748B;">ID: #EMP-<%= emp.id %></div>
                     </div>
                   </div>
@@ -180,9 +176,13 @@
                   <% } %>
                 </td>
                 <td>
-                  <span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: #F1F5F9; color: #000; border: 1px solid #CBD5E1;">
-                    <%= emp.role_name || (emp.role_id === 1 ? 'super_admin' : (emp.role_id === 2 ? 'admin' : 'employee')) %>
-                  </span>
+                  <% if (empRole === 'super_admin' || Number(emp.role_id) === 1) { %>
+                    <span style="display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #0F172A; color: #FFFFFF;">Main Admin</span>
+                  <% } else if (empRole === 'admin') { %>
+                    <span style="display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">Admin</span>
+                  <% } else { %>
+                    <span style="display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #F1F5F9; color: #0F172A; border: 1px solid #CBD5E1;">Employee</span>
+                  <% } %>
                 </td>
                 <td>
                   <% if (emp.status === 'active') { %>
@@ -192,12 +192,15 @@
                   <% } %>
                 </td>
                 <td style="text-align: right;">
-                  <div style="display: inline-flex; gap: 6px;">
+                  <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
                     <button onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
                       Edit
                     </button>
-                    <% if (user && user.id !== emp.id) { %>
-                      <button onclick="deleteEmployee('<%= emp.id %>', '<%= emp.first_name %> <%= emp.last_name %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
+                    <button onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; cursor: pointer;">
+                      Reset Pass
+                    </button>
+                    <% if (user && Number(user.id) !== Number(emp.id) && empRole !== 'super_admin' && Number(emp.role_id) !== 1) { %>
+                      <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
                         Delete
                       </button>
                     <% } %>
@@ -219,7 +222,10 @@
 <!-- 2. KANBAN / GRID VIEW (Apple + Google Cards) -->
 <div class="catalogue-kanban-view" data-catalogue="employees" style="display: none;">
   <% if (employees && employees.length > 0) { %>
-    <% employees.forEach(emp => { %>
+    <% employees.forEach(emp => {
+      const empRole = String(emp.role_name || 'employee').toLowerCase();
+      const empDisplayName = formatDisplayName(emp.first_name, emp.last_name, emp.email);
+    %>
       <div class="kanban-item-card"
            data-search="<%= (emp.first_name + ' ' + (emp.last_name || '') + ' ' + emp.email + ' ' + (emp.phone || '') + ' ' + (emp.designation || '') + ' ' + (emp.department || '')).toLowerCase() %>"
            data-status="<%= (emp.status || 'active').toLowerCase() %>"
@@ -232,7 +238,7 @@
               <%= (emp.first_name || 'E').charAt(0).toUpperCase() %>
             </div>
             <div>
-              <div class="kanban-card-title"><%= emp.first_name %> <%= emp.last_name || '' %></div>
+              <div class="kanban-card-title"><%= empDisplayName %></div>
               <div class="kanban-card-subtitle">#EMP-<%= emp.id %></div>
             </div>
           </div>
@@ -247,8 +253,8 @@
           <div style="font-weight: 700; color: #000; font-size: 14px;"><%= emp.designation || 'Staff Member' %></div>
           <div class="kanban-chip-row" style="margin-top: 4px;">
             <span class="kanban-chip"><i data-lucide="building-2"></i> <%= emp.department || 'Operations' %></span>
-            <span class="kanban-chip" style="background:#000; color:#fff; text-transform: uppercase;">
-              <%= emp.role_name || (emp.role_id === 1 ? 'super_admin' : (emp.role_id === 2 ? 'admin' : 'employee')) %>
+            <span class="kanban-chip" style="background:<%= empRole === 'admin' ? '#1D4ED8' : '#000' %>; color:#fff; text-transform: uppercase;">
+              <%= empRole === 'super_admin' ? 'Main Admin' : (empRole === 'admin' ? 'Admin' : 'Employee') %>
             </span>
           </div>
           <div style="margin-top: 8px; font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 3px;">
@@ -261,12 +267,15 @@
           <a href="mailto:<%= emp.email %>" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; text-decoration: none; border-radius: 8px;">
             <i data-lucide="mail" style="width: 13px; height: 13px;"></i> Email
           </a>
-          <div style="display: inline-flex; gap: 6px;">
+          <div style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
             <button onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; border-radius: 8px; cursor: pointer;">
               Edit
             </button>
-            <% if (user && user.id !== emp.id) { %>
-              <button onclick="deleteEmployee('<%= emp.id %>', '<%= emp.first_name %> <%= emp.last_name %>')" class="erp-btn" style="padding: 6px 12px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer;">
+            <button onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; border-radius: 8px; cursor: pointer;">
+              Reset Pass
+            </button>
+            <% if (user && Number(user.id) !== Number(emp.id) && empRole !== 'super_admin' && Number(emp.role_id) !== 1) { %>
+              <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 6px 12px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer;">
                 Delete
               </button>
             <% } %>
@@ -299,8 +308,8 @@
           <input type="text" id="modalEmpFirst" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name *</label>
-          <input type="text" id="modalEmpLast" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name</label>
+          <input type="text" id="modalEmpLast" placeholder="Optional" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
       </div>
 
@@ -318,20 +327,40 @@
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Designation</label>
-          <input type="text" id="modalEmpDesignation" placeholder="e.g. Senior Lead Trainer" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <select id="modalEmpDesignationSelect" onchange="toggleEmpOtherField('Designation')" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
+            <option value="">Select Designation...</option>
+            <option value="Senior Lead Trainer">Senior Lead Trainer</option>
+            <option value="Technical Mentor">Technical Mentor</option>
+            <option value="AI & ML Instructor">AI &amp; ML Instructor</option>
+            <option value="Full Stack Developer & Mentor">Full Stack Developer &amp; Mentor</option>
+            <option value="Business Development Executive">Business Development Executive</option>
+            <option value="Operations Coordinator">Operations Coordinator</option>
+            <option value="Program Manager">Program Manager</option>
+            <option value="__other__">Other — Specify</option>
+          </select>
+          <input type="text" id="modalEmpDesignation" placeholder="Specify custom designation" style="display: none; width: 100%; margin-top: 6px; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Department</label>
-          <input type="text" id="modalEmpDepartment" placeholder="e.g. Engineering & Mentorship" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <select id="modalEmpDepartmentSelect" onchange="toggleEmpOtherField('Department')" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
+            <option value="">Select Department...</option>
+            <option value="Engineering & Mentorship">Engineering &amp; Mentorship</option>
+            <option value="AI & Data Science">AI &amp; Data Science</option>
+            <option value="Training & Placement">Training &amp; Placement</option>
+            <option value="Sales & CRM">Sales &amp; CRM</option>
+            <option value="Operations & Support">Operations &amp; Support</option>
+            <option value="Management & Admin">Management &amp; Admin</option>
+            <option value="__other__">Other — Specify</option>
+          </select>
+          <input type="text" id="modalEmpDepartment" placeholder="Specify custom department" style="display: none; width: 100%; margin-top: 6px; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">System Role</label>
-          <select id="modalEmpRole" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
+          <select id="modalEmpRole" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #334155;" disabled>
             <option value="employee">Employee / Trainer</option>
-            <option value="admin">Administrator</option>
           </select>
         </div>
         <div>
@@ -343,9 +372,14 @@
         </div>
       </div>
 
+      <div style="margin-bottom: 20px;">
+        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code</label>
+        <input type="text" id="modalEmpReferralCode" placeholder="Auto-generated if left blank" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; text-transform: uppercase;">
+      </div>
+
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" onclick="closeEmployeeModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="empSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Employee</button>
+        <button type="submit" id="empSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Employee</button>
       </div>
     </form>
   </div>
@@ -358,7 +392,41 @@
     const emp = allEmployeesMap[id];
     if (!emp) return console.warn('Employee not found:', id);
     const role = emp.role_name || (emp.role_id === 4 ? 'employee' : 'admin');
-    openEditEmployeeModal(emp.id, emp.first_name, emp.last_name || '', emp.email, emp.phone || '', role, emp.designation || '', emp.department || '', emp.status);
+    openEditEmployeeModal(emp.id, emp.first_name, emp.last_name || '', emp.email, emp.phone || '', role, emp.designation || '', emp.department || '', emp.status, emp.referral_code || '');
+  }
+
+  function toggleEmpOtherField(kind) {
+    const sel = document.getElementById('modalEmp' + kind + 'Select');
+    const inp = document.getElementById('modalEmp' + kind);
+    if (!sel || !inp) return;
+    if (sel.value === '__other__') {
+      inp.style.display = 'block';
+      inp.focus();
+    } else {
+      inp.style.display = 'none';
+      inp.value = sel.value || '';
+    }
+  }
+
+  function setEmpDropdownField(kind, val) {
+    const sel = document.getElementById('modalEmp' + kind + 'Select');
+    const inp = document.getElementById('modalEmp' + kind);
+    if (!sel || !inp) return;
+    const clean = (val || '').trim();
+    const matchOpt = Array.from(sel.options).find(o => o.value && o.value !== '__other__' && o.value.toLowerCase() === clean.toLowerCase());
+    if (!clean) {
+      sel.value = '';
+      inp.value = '';
+      inp.style.display = 'none';
+    } else if (matchOpt) {
+      sel.value = matchOpt.value;
+      inp.value = matchOpt.value;
+      inp.style.display = 'none';
+    } else {
+      sel.value = '__other__';
+      inp.value = clean;
+      inp.style.display = 'block';
+    }
   }
 
   function openCreateEmployeeModal() {
@@ -368,24 +436,26 @@
     document.getElementById('modalEmpLast').value = '';
     document.getElementById('modalEmpEmail').value = '';
     document.getElementById('modalEmpPhone').value = '';
-    document.getElementById('modalEmpDesignation').value = '';
-    document.getElementById('modalEmpDepartment').value = '';
+    setEmpDropdownField('Designation', '');
+    setEmpDropdownField('Department', '');
     document.getElementById('modalEmpRole').value = 'employee';
     document.getElementById('modalEmpStatus').value = 'active';
+    document.getElementById('modalEmpReferralCode').value = '';
     document.getElementById('employeeModal').style.display = 'flex';
   }
 
-  function openEditEmployeeModal(id, first, last, email, phone, role, designation, department, status) {
-    document.getElementById('employeeModalTitle').textContent = `Edit Employee: ${first} ${last}`;
+  function openEditEmployeeModal(id, first, last, email, phone, role, designation, department, status, referralCode) {
+    document.getElementById('employeeModalTitle').textContent = `Edit Employee: ${first} ${last || ''}`.trim();
     document.getElementById('modalEmpId').value = id;
     document.getElementById('modalEmpFirst').value = first;
     document.getElementById('modalEmpLast').value = last;
     document.getElementById('modalEmpEmail').value = email;
     document.getElementById('modalEmpPhone').value = phone;
-    document.getElementById('modalEmpDesignation').value = designation;
-    document.getElementById('modalEmpDepartment').value = department;
-    document.getElementById('modalEmpRole').value = role.includes('admin') ? 'admin' : 'employee';
+    setEmpDropdownField('Designation', designation);
+    setEmpDropdownField('Department', department);
+    document.getElementById('modalEmpRole').value = 'employee';
     document.getElementById('modalEmpStatus').value = status || 'active';
+    document.getElementById('modalEmpReferralCode').value = referralCode || '';
     document.getElementById('employeeModal').style.display = 'flex';
   }
 
@@ -402,19 +472,20 @@
     const phone = document.getElementById('modalEmpPhone').value.trim();
     const designation = document.getElementById('modalEmpDesignation').value.trim();
     const department = document.getElementById('modalEmpDepartment').value.trim();
-    const role = document.getElementById('modalEmpRole').value;
     const status = document.getElementById('modalEmpStatus').value;
+    const referral_code = document.getElementById('modalEmpReferralCode').value.trim().toUpperCase();
 
-    const payload = { first_name, last_name, email, phone, designation, department, role, status };
+    const payload = { first_name, last_name, email, phone, designation, department, role: 'employee', status };
+    if (referral_code) payload.referral_code = referral_code;
     const btn = document.getElementById('empSubmitBtn');
     btn.disabled = true;
 
     try {
-      const url = id ? `/admin/users/${id}` : '/admin/users';
+      const url = id ? `/admin/employees/${id}` : '/admin/employees';
       const method = id ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -430,11 +501,14 @@
   }
 
   async function deleteEmployee(id, name) {
-    if (!confirm(`Are you sure you want to delete ${name}?`)) return;
+    if (!confirm(`Are you sure you want to permanently delete "${name}"? Their account will be removed from the database and they will no longer be able to log in.`)) return;
     try {
-      const res = await fetch(`/admin/users/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/admin/employees/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Role': 'admin', 'Accept': 'application/json' }
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      if (!res.ok) throw new Error(data.error || data.message || 'Failed to delete employee');
       window.location.reload();
     } catch (err) {
       alert(err.message);

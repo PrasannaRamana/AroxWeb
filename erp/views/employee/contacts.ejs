@@ -20,7 +20,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="address-book"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Directory</div>
@@ -31,7 +31,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="graduation-cap"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Student Contacts</div>
@@ -42,7 +42,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="building-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Corporate Clients</div>
@@ -53,7 +53,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="phone"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Direct Dial / WhatsApp</div>
@@ -84,14 +84,7 @@
       <option value="newest">Newest First</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= contacts ? contacts.length : 0 %> contacts</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -172,7 +165,7 @@
                       <i data-lucide="message-circle" style="width: 12px; height: 12px;"></i> WhatsApp
                     </a>
                   <% } %>
-                  <a href="/employee/call-reports" class="erp-btn" style="padding: 5px 9px; font-size: 11px; font-weight: 600; background: #000; color: #fff; border-radius: 6px; text-decoration: none;" title="Log Call Report">
+                  <a href="/employee/call-reports" class="erp-btn erp-btn-primary" style="padding: 5px 9px; font-size: 11px; font-weight: 600; border-radius: 6px; text-decoration: none;" title="Log Call Report">
                     Log Call
                   </a>
                 </div>
@@ -239,7 +232,7 @@
                 </a>
               <% } %>
             </div>
-            <a href="/employee/call-reports" class="erp-btn" style="padding: 5px 10px; font-size: 11px; background: #000; color: #fff; border-radius: 6px; text-decoration: none;">
+            <a href="/employee/call-reports" class="erp-btn erp-btn-primary" style="padding: 5px 10px; font-size: 11px; border-radius: 6px; text-decoration: none;">
               Log Call
             </a>
           </div>

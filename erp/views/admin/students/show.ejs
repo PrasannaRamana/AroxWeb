@@ -8,69 +8,246 @@
       <h1 style="font-size: 1.5rem; font-weight: 700; margin: 0; color: #0f172a;">Student Profile</h1>
     </div>
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <button type="button" id="btnStudent100Att" onclick="grantStudent100Attendance(<%= student.id %>, this)" class="erp-btn" style="background: #16A34A; color: #FFFFFF; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; border: none;">
-        ⚡ 100% Full Attendance
+      <button type="button" onclick="openAdminResetPasswordModal('/admin/students/<%= student.id %>/reset-password', '<%= formatDisplayName(student.first_name, student.last_name, student.email) %>', '<%= student.email %>')" class="erp-btn erp-btn-secondary" style="border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+        🔑 Reset Password
       </button>
-      <button type="button" onclick="openEditStudentModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 4.2a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L9 18.4l-4.5.8.8-4.5L15.2 4.2Z" fill="currentColor" fill-opacity="0.2"/><path d="M13 20h7.5"/></svg>
-        Edit Student Details
+      <button type="button" data-delete-name="<%= formatDisplayName(student.first_name, student.last_name, student.email) %>" onclick="deleteCurrentStudent('<%= student.id %>', this.dataset.deleteName)" class="erp-btn" style="border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer;">
+        Delete Student
       </button>
     </div>
   </div>
 
   <!-- Profile Hero Card -->
-  <div class="erp-card" style="padding: 28px;">
-    <div style="display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap;">
-      <div style="width: 76px; height: 76px; border-radius: 50%; background: #0f172a; color: white; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.12);">
-        <%= (student.first_name || 'S').charAt(0).toUpperCase() %>
+  <style>
+    .stu-hero-card {
+      padding: 24px 26px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+    }
+    .stu-hero-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .stu-hero-identity {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      min-width: 0;
+      flex: 1 1 320px;
+    }
+    .stu-hero-avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #0F172A;
+      color: #FFFFFF;
+      border: 3px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .stu-hero-vbar {
+      width: 2px;
+      height: 44px;
+      background: #CBD5E1;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+    .stu-hero-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 500;
+      margin-top: 6px;
+    }
+    .stu-hero-meta-sep {
+      width: 1px;
+      height: 14px;
+      background: #CBD5E1;
+    }
+    .stu-hero-grid-3 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.78fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .stu-hero-info-box {
+      background: #F8FAFC;
+      border: 1px solid #EEF2F6;
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .stu-hero-info-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      color: #1D4ED8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .stu-hero-info-body {
+      border-left: 1px solid #E2E8F0;
+      padding-left: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+    .stu-hero-info-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748B;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+    .stu-hero-info-val {
+      font-weight: 750;
+      color: #0F172A;
+      font-size: 14px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    @media (max-width: 960px) {
+      .stu-hero-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .stu-hero-card {
+        padding: 18px;
+      }
+      .stu-hero-vbar,
+      .stu-hero-meta-sep {
+        display: none;
+      }
+    }
+  </style>
+
+  <%
+    const stuHeroName = formatDisplayName(student.first_name, student.last_name, student.email);
+    const stuHeroStatusLow = String(student.status || 'active').toLowerCase();
+    const stuHeroStatusGood = stuHeroStatusLow === 'active';
+    const stuEnrolledDate = student.created_at
+      ? new Date(student.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'N/A';
+    const stuAddressExtra = [student.city, student.state, student.pincode].filter(Boolean).join(', ');
+  %>
+
+  <div class="erp-card stu-hero-card">
+    <!-- Top Row: Avatar, Identity + Contact Meta on Left & Edit CTA on Right -->
+    <div class="stu-hero-header">
+      <div class="stu-hero-identity">
+        <div class="stu-hero-avatar">
+          <% if (student.photo) { %>
+            <img src="<%= student.photo %>" alt="Student Photo" style="width:100%; height:100%; object-fit:cover;">
+          <% } else { %>
+            <%= (student.first_name || 'S').charAt(0).toUpperCase() %>
+          <% } %>
+        </div>
+        <span class="stu-hero-vbar" aria-hidden="true"></span>
+        <div style="min-width: 0; flex: 1;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <h2 style="font-size: 22px; font-weight: 800; margin: 0; color: #0F172A; letter-spacing: -0.015em;"><%= stuHeroName %></h2>
+            <span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; text-transform: capitalize; background: <%= stuHeroStatusGood ? '#DCFCE7' : '#F1F5F9' %>; color: <%= stuHeroStatusGood ? '#15803D' : '#475569' %>;">
+              <i data-lucide="<%= stuHeroStatusGood ? 'check-circle-2' : 'circle-dashed' %>" style="width: 13px; height: 13px;"></i>
+              <span><%= student.status || 'Active' %></span>
+            </span>
+            <span style="font-family: monospace; font-size: 12px; background: #F1F5F9; border: 1px solid #E2E8F0; padding: 3px 10px; border-radius: 7px; font-weight: 700; color: #334155;">
+              <%= student.student_id || ('ID: ' + student.id) %>
+            </span>
+          </div>
+
+          <div class="stu-hero-meta-row">
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+              <i data-lucide="mail" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
+              <span><%= student.email %></span>
+            </span>
+            <span class="stu-hero-meta-sep" aria-hidden="true"></span>
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+              <i data-lucide="phone" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
+              <span><%= student.whatsapp_no || student.phone || 'N/A' %></span>
+            </span>
+            <span class="stu-hero-meta-sep" aria-hidden="true"></span>
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+              <i data-lucide="calendar" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
+              <span>Enrolled <%= stuEnrolledDate %></span>
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div style="flex: 1; min-width: 260px;">
-        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px;">
-          <h2 style="font-size: 1.4rem; font-weight: 700; margin: 0; color: #0f172a;"><%= student.first_name %> <%= student.last_name %></h2>
-          <span class="erp-badge <%= student.status === 'active' ? 'erp-badge-success' : 'erp-badge-secondary' %>" style="text-transform: capitalize;">
-            <%= student.status || 'Active' %>
-          </span>
-          <span style="font-family: monospace; font-size: 0.82rem; background: #f1f5f9; padding: 3px 8px; border-radius: 4px; font-weight: 600; color: #475569;">
-            <%= student.student_id || 'ID: ' + student.id %>
-          </span>
-        </div>
+      <button type="button" onclick="openEditStudentModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;">
+        <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
+        <span>Edit Student Details</span>
+      </button>
+    </div>
 
-        <div style="display: flex; gap: 20px; color: #64748b; font-size: 0.88rem; flex-wrap: wrap; margin-bottom: 20px;">
-          <span style="display: flex; align-items: center; gap: 6px;">
-            ✉ <%= student.email %>
-          </span>
-          <span style="display: flex; align-items: center; gap: 6px;">
-            📞 <%= student.whatsapp_no || student.phone || 'N/A' %>
-          </span>
-          <span style="display: flex; align-items: center; gap: 6px;">
-            📅 Enrolled <%= student.created_at ? new Date(student.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A' %>
-          </span>
+    <!-- Middle Row: 3 Academic Summary Cards (College/University, Degree & Department, Year) -->
+    <div class="stu-hero-grid-3">
+      <div class="stu-hero-info-box">
+        <div class="stu-hero-info-icon">
+          <i data-lucide="landmark" style="width: 18px; height: 18px;"></i>
         </div>
+        <div class="stu-hero-info-body">
+          <div class="stu-hero-info-lbl">College / University</div>
+          <div class="stu-hero-info-val"><%= student.college_name || student.college || 'Not specified' %></div>
+        </div>
+      </div>
 
-        <div class="grid-3" style="gap: 16px;">
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px 16px; border-radius: 8px;">
-            <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.04em;">College / University</div>
-            <div style="font-weight: 600; color: #0f172a; font-size: 0.92rem;"><%= student.college_name || student.college || 'Not specified' %></div>
+      <div class="stu-hero-info-box">
+        <div class="stu-hero-info-icon">
+          <i data-lucide="graduation-cap" style="width: 18px; height: 18px;"></i>
+        </div>
+        <div class="stu-hero-info-body">
+          <div class="stu-hero-info-lbl">Degree &amp; Department</div>
+          <div class="stu-hero-info-val">
+            <%= student.degree || 'Degree N/A' %><% if (student.department) { %> &bull; <%= student.department %><% } %>
           </div>
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px 16px; border-radius: 8px;">
-            <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.04em;">Degree & Department</div>
-            <div style="font-weight: 600; color: #0f172a; font-size: 0.92rem;">
-              <%= student.degree || 'Degree N/A' %> <%= student.department ? '• ' + student.department : '' %>
-            </div>
-            <% if (student.year_of_study) { %>
-              <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Year: <%= student.year_of_study %></div>
-            <% } %>
-          </div>
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px 16px; border-radius: 8px;">
-            <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.04em;">Permanent Address</div>
-            <div style="font-size: 0.88rem; color: #334155; line-height: 1.4;">
-              <%= student.address || 'Address not provided' %>
-              <% if (student.city || student.state) { %>
-                <div style="font-size: 0.78rem; color: #64748b;"><%= [student.city, student.state, student.pincode].filter(Boolean).join(', ') %></div>
-              <% } %>
-            </div>
-          </div>
+        </div>
+      </div>
+
+      <div class="stu-hero-info-box">
+        <div class="stu-hero-info-icon">
+          <i data-lucide="layers" style="width: 18px; height: 18px;"></i>
+        </div>
+        <div class="stu-hero-info-body">
+          <div class="stu-hero-info-lbl">Year</div>
+          <div class="stu-hero-info-val"><%= student.year_of_study || 'Not specified' %></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Full-Width Permanent Address Card -->
+    <div class="stu-hero-info-box">
+      <div class="stu-hero-info-icon">
+        <i data-lucide="map-pin" style="width: 18px; height: 18px;"></i>
+      </div>
+      <div class="stu-hero-info-body">
+        <div class="stu-hero-info-lbl">Permanent Address</div>
+        <div class="stu-hero-info-val" style="font-weight: 500; color: <%= student.address ? '#0F172A' : '#334155' %>;">
+          <%= student.address || 'Address not provided' %><%= stuAddressExtra ? (' — ' + stuAddressExtra) : '' %>
         </div>
       </div>
     </div>
@@ -86,51 +263,161 @@
       <span class="erp-badge erp-badge-secondary"><%= registrations.length %> Registered</span>
     </div>
 
-    <% if (registrations && registrations.length > 0) { %>
-      <div class="grid-2" style="gap: 16px;">
-        <% registrations.forEach(reg => { %>
-          <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease;">
-            <div>
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 10px;">
-                <div>
-                  <span class="erp-badge <%= reg.course_type === 'internship' ? 'erp-badge-primary' : 'erp-badge-secondary' %>" style="font-size: 0.7rem; margin-bottom: 6px; display: inline-block;">
-                    <%= reg.course_type === 'internship' ? 'Internship' : 'Training' %>
-                  </span>
-                  <h4 style="font-size: 1.05rem; font-weight: 700; margin: 0; color: #0f172a;"><%= reg.course_title || 'Enrolled Course' %></h4>
-                  <div style="font-size: 0.8rem; color: #64748b; margin-top: 4px;">Batch: <strong><%= reg.batch_name || 'General' %></strong></div>
-                </div>
+    <style>
+      .stu-reg-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        min-width: 0;
+      }
+      .stu-reg-meta-strip {
+        background: #F8FAFC;
+        border: 1px solid #EEF2F6;
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        align-items: center;
+      }
+      .stu-reg-meta-cell {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        padding-right: 10px;
+        border-right: 1px solid #E2E8F0;
+      }
+      .stu-reg-meta-cell:last-child {
+        padding-right: 0;
+        border-right: none;
+      }
+      @media (max-width: 640px) {
+        .stu-reg-meta-strip {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .stu-reg-meta-cell {
+          padding-right: 0;
+          padding-bottom: 8px;
+          border-right: none;
+          border-bottom: 1px solid #E2E8F0;
+        }
+        .stu-reg-meta-cell:last-child {
+          padding-bottom: 0;
+          border-bottom: none;
+        }
+      }
+    </style>
 
-                <div>
-                  <% if (reg.status === 'completed' || reg.status === 'active') { %>
-                    <span class="erp-badge erp-badge-success">Active</span>
-                  <% } else if (reg.status === 'pending_payment' || reg.status === 'pending') { %>
-                    <span class="erp-badge erp-badge-warning">Pending Payment</span>
-                  <% } else if (reg.status === 'rejected' || reg.status === 'cancelled') { %>
-                    <span class="erp-badge erp-badge-danger"><%= reg.status %></span>
-                  <% } else { %>
-                    <span class="erp-badge erp-badge-secondary"><%= reg.status %></span>
-                  <% } %>
+    <% if (registrations && registrations.length > 0) { %>
+      <div class="grid-2" style="gap: 18px;">
+        <% registrations.forEach(reg => {
+          const progType = String(reg.course_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training';
+          const statusLow = String(reg.status || 'pending').toLowerCase();
+          const statusLabel = statusLow === 'completed' ? 'Completed' : (statusLow === 'active' ? 'Active' : (statusLow === 'confirmed' ? 'Confirmed' : (statusLow === 'cancelled' || statusLow === 'rejected' ? 'Cancelled' : 'Pending')));
+          const statusIsGood = ['completed', 'active', 'confirmed'].includes(statusLow);
+          const statusBg = statusLow === 'completed' ? '#DBEAFE' : (statusIsGood ? '#DCFCE7' : (statusLow === 'cancelled' || statusLow === 'rejected' ? '#FEE2E2' : '#FEF3C7'));
+          const statusColor = statusLow === 'completed' ? '#1D4ED8' : (statusIsGood ? '#15803D' : (statusLow === 'cancelled' || statusLow === 'rejected' ? '#B91C1C' : '#92400E'));
+          const batchDisp = reg.assigned_batch_name || (reg.batch_id ? reg.batch_name : '') || 'Unassigned';
+          const startDisp = reg.start_date ? new Date(reg.start_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pending';
+          const totalAmt = Number(reg.total_amount || 0);
+          const paidAmt = Number(reg.paid_amount || 0);
+          const balAmt = Number(reg.balance_amount || 0);
+          const feeBg = totalAmt <= 0 ? '#FFFBEB' : (balAmt > 0 ? '#FEF2F2' : '#ECFDF5');
+          const feeBorder = totalAmt <= 0 ? '#FDE68A' : (balAmt > 0 ? '#FECACA' : '#BBF7D0');
+          const feeColor = totalAmt <= 0 ? '#92400E' : (balAmt > 0 ? '#B91C1C' : '#15803D');
+        %>
+          <div class="stu-reg-card">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <!-- Row 1: Program Pill & Status Pill -->
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #EFF6FF; color: #1D4ED8;">
+                  <i data-lucide="graduation-cap" style="width: 14px; height: 14px;"></i>
+                  <span><%= progType === 'internship' ? 'Internship' : 'Training' %></span>
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: <%= statusBg %>; color: <%= statusColor %>;">
+                  <i data-lucide="<%= statusIsGood ? 'check-circle-2' : 'clock' %>" style="width: 13px; height: 13px;"></i>
+                  <span><%= statusLabel %></span>
+                </span>
+              </div>
+
+              <!-- Row 2: Title & Batch Pill -->
+              <div>
+                <h4 style="font-size: 17px; font-weight: 800; margin: 0 0 6px 0; color: #0F172A; line-height: 1.3;"><%= reg.course_title || 'Enrolled Course' %></h4>
+                <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748B;">
+                  <i data-lucide="layers" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
+                  <span>Batch:</span>
+                  <span style="display: inline-block; padding: 2px 10px; border-radius: 99px; font-weight: 700; font-size: 12px; background: <%= reg.assigned_batch_name ? '#EFF6FF' : '#F1F5F9' %>; color: <%= reg.assigned_batch_name ? '#1D4ED8' : '#64748B' %>;">
+                    <%= batchDisp %>
+                  </span>
                 </div>
               </div>
 
-              <div style="font-size: 0.82rem; color: #64748b; margin-bottom: 14px;">
-                Registration ID: <code style="font-weight: 700; color: #0f172a;"><%= reg.registration_id %></code>
-                <% if (reg.start_date) { %>
-                  • Started: <%= new Date(reg.start_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %>
-                <% } %>
+              <!-- Row 3: 3-Column Rounded Meta Strip with Dividers -->
+              <div class="stu-reg-meta-strip">
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="id-card" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Registration ID</div>
+                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= reg.registration_id %></div>
+                  </div>
+                </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="calendar" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Started</div>
+                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A;"><%= startDisp %></div>
+                  </div>
+                </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="users" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Batch</div>
+                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= batchDisp %></div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div style="border-top: 1px solid #f1f5f9; padding-top: 14px; display: flex; justify-content: space-between; align-items: center;">
-              <div>
-                <span style="font-size: 0.75rem; color: #64748b; text-transform: uppercase; font-weight: 600;">Fee Status: </span>
-                <span style="font-weight: 700; font-size: 0.88rem; color: <%= (reg.balance_amount || 0) > 0 ? '#b91c1c' : '#15803d' %>;">
-                  ₹<%= (reg.paid_amount || 0).toLocaleString('en-IN') %> paid <% if ((reg.balance_amount || 0) > 0) { %>(₹<%= (reg.balance_amount || 0).toLocaleString('en-IN') %> due)<% } %>
+            <!-- Row 4: Tinted Fee Status Pill + Primary Blue Action CTA -->
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="flex: 1 1 200px; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 10px; background: <%= feeBg %>; border: 1px solid <%= feeBorder %>; color: <%= feeColor %>; font-size: 12.5px;">
+                <i data-lucide="wallet" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
+                <span style="width: 1px; height: 16px; background: currentColor; opacity: 0.25;"></span>
+                <span style="color: #475569; font-weight: 600;">Fee Status:</span>
+                <span style="font-weight: 800;">
+                  <% if (totalAmt <= 0) { %>
+                    Fee Pending
+                  <% } else if (balAmt > 0) { %>
+                    ₹<%= paidAmt.toLocaleString('en-IN') %> paid (₹<%= balAmt.toLocaleString('en-IN') %> due)
+                  <% } else { %>
+                    ₹<%= paidAmt.toLocaleString('en-IN') %> Paid in Full
+                  <% } %>
                 </span>
               </div>
-              <a href="/admin/registrations/<%= reg.id %>" class="erp-btn erp-btn-secondary" style="font-size: 0.8rem; padding: 6px 12px; text-decoration: none;">
-                Manage Registration →
-              </a>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <a href="/admin/registrations/<%= reg.id %>?edit=1" class="erp-btn erp-btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8;">
+                  <i data-lucide="pencil" style="width: 14px; height: 14px;"></i> Edit Course
+                </a>
+                <a href="/admin/registrations/<%= reg.id %>" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
+                  Manage Registration &rarr;
+                </a>
+              </div>
             </div>
           </div>
         <% }) %>
@@ -160,8 +447,8 @@
             <input type="text" name="first_name" id="stuEditFirstName" required class="erp-input" value="<%= student.first_name || '' %>">
           </div>
           <div>
-            <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #334155;">Last Name *</label>
-            <input type="text" name="last_name" id="stuEditLastName" required class="erp-input" value="<%= student.last_name || '' %>">
+            <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #334155;">Last Name</label>
+            <input type="text" name="last_name" id="stuEditLastName" class="erp-input" value="<%= student.last_name || '' %>" placeholder="Optional">
           </div>
         </div>
 
@@ -257,10 +544,15 @@
       btn.innerHTML = 'Applying 100%...';
     }
     try {
+      const reason = prompt('Enter audit reason for granting 100% Full Attendance:', 'Admin verified full-course attendance');
+      if (!reason || !reason.trim()) {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+        return;
+      }
       const res = await fetch('/api/admin/attendance/full-100', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: studentId, session_count: 30 })
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify({ student_id: studentId, session_count: 180, reason: reason.trim() })
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message || 'Failed to apply 100% attendance');
@@ -303,7 +595,7 @@
     try {
       const res = await fetch('/admin/students/<%= student.id %>', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -318,6 +610,21 @@
       showToast(err.message, 'error');
       btn.disabled = false;
       btn.textContent = originalText;
+    }
+  }
+
+  async function deleteCurrentStudent(id, name) {
+    if (!confirm(`Are you sure you want to permanently delete student "${name}"? Their account, enrollments, and login access will be permanently removed from the database.`)) return;
+    try {
+      const res = await fetch(`/admin/students/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Role': 'admin', 'Accept': 'application/json' }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || 'Failed to delete student');
+      window.location.href = '/admin/students';
+    } catch (err) {
+      showToast(err.message, 'error');
     }
   }
 

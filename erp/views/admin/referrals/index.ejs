@@ -1,6 +1,6 @@
 <div class="erp-h1" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
   <div>Referral Codes & Student Affiliations</div>
-  <button onclick="openCreateReferralModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
+  <button onclick="openCreateReferralModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; border: none; cursor: pointer;">
     <i data-lucide="plus" style="width: 16px; height: 16px;"></i> Create Referral Code
   </button>
 </div>
@@ -14,7 +14,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="ticket"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Promo Codes</div>
@@ -25,7 +25,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="zap"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Active Campaigns</div>
@@ -36,7 +36,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="users"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Referred Students</div>
@@ -47,7 +47,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="percent"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Avg Discount</div>
@@ -59,36 +59,248 @@
   </div>
 </div>
 
-<!-- Employee-Wise Referred Students Section -->
-<div id="employee-referrals" style="margin-bottom: 32px;">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-    <div>
-      <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="users-round" style="width: 19px; height: 19px; color: #155EEF;"></i>
-        Employee-Wise Referred Students
-      </h2>
-      <p style="margin: 3px 0 0; font-size: 12.5px; color: #64748B;">Each employee with their unique referral code and the students taken under their referral.</p>
+<!-- Unified Catalogue Toolbar with View Switcher & Multi-Filters -->
+<div class="catalogue-toolbar" data-catalogue="admin_referrals">
+  <div class="catalogue-filters-group">
+    <div class="catalogue-search-wrap">
+      <i data-lucide="search" class="catalogue-search-icon"></i>
+      <input type="text" class="catalogue-search-input" placeholder="Search by referral code, campaign, email...">
     </div>
-    <div style="position: relative; min-width: 240px;">
-      <i data-lucide="search" style="width: 14px; height: 14px; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #94A3B8;"></i>
-      <input type="text" id="empRefFilterInput" oninput="filterEmployeeReferralSections(this.value)" placeholder="Filter by employee, code, or student..."
-             style="width: 100%; padding: 7px 12px 7px 32px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 12.5px; background: #fff;">
-    </div>
+
+    <select class="catalogue-select" data-filter="status" title="Filter by Status">
+      <option value="all">All Statuses (<%= totalCodes %>)</option>
+      <option value="active">Active Codes (<%= activeCodes %>)</option>
+      <option value="inactive">Inactive Codes</option>
+    </select>
+
+    <select class="catalogue-select" data-filter="sort" title="Sort by">
+      <option value="newest">Sort: Newest First</option>
+      <option value="code">Sort: Code (A-Z)</option>
+      <option value="redeemed_desc">Sort: Most Redeemed</option>
+      <option value="discount_desc">Sort: Highest Discount</option>
+    </select>
+
   </div>
 
+  <div class="catalogue-view-switcher">
+    <button type="button" class="view-btn active" data-view="list" title="Table / List View">
+      <i data-lucide="list"></i> List
+    </button>
+    <button type="button" class="view-btn" data-view="kanban" title="Kanban / Grid View">
+      <i data-lucide="layout-grid"></i> Kanban
+    </button>
+  </div>
+</div>
+
+<!-- 1. LIST VIEW (Responsive Data Table) -->
+<div class="catalogue-list-view" data-catalogue="admin_referrals">
+  <div class="erp-card" style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; overflow: hidden; margin-bottom: 24px;">
+    <div class="erp-table-container" style="border: none; border-radius: 0; margin-bottom: 0;">
+      <table class="erp-table">
+        <thead>
+          <tr>
+            <th style="color: #000;">Code</th>
+            <th style="color: #000;">Referrer / Campaign</th>
+            <th style="color: #000;">Contact Email</th>
+            <th style="color: #000;">Discount</th>
+            <th style="color: #000;">Usage Limit</th>
+            <th style="color: #000;">Redeemed</th>
+            <th style="color: #000;">Status</th>
+            <th style="text-align: right; color: #000;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (referrals && referrals.length > 0) { %>
+            <% referrals.forEach(ref => { 
+              const rStatus = ref.is_active ? 'active' : 'inactive';
+              const timesUsed = Number(ref.times_used || 0);
+              const discountNum = Number(ref.discount_percent || 0);
+            %>
+              <tr data-search="<%= (ref.code + ' ' + (ref.referrer_name || '') + ' ' + (ref.referrer_email || '')).toLowerCase() %>"
+                  data-status="<%= rStatus %>"
+                  data-code="<%= ref.code.toLowerCase() %>"
+                  data-redeemed_desc="<%= timesUsed %>"
+                  data-discount_desc="<%= discountNum %>"
+                  data-newest="<%= ref.id %>">
+                <td>
+                  <span style="font-family: monospace; font-size: 13px; font-weight: 800; background: #F1F5F9; color: #000; padding: 4px 8px; border-radius: 6px; border: 1px solid #CBD5E1; letter-spacing: 0.05em;">
+                    <%= ref.code %>
+                  </span>
+                </td>
+                <td style="font-weight: 700; color: #000;"><%= ref.referrer_name %></td>
+                <td style="color: #64748B; font-size: 12px;"><%= ref.referrer_email || '—' %></td>
+                <td style="font-weight: 750; color: #000;"><%= ref.discount_percent %>% OFF</td>
+                <td><%= ref.max_uses > 0 ? ref.max_uses : 'Unlimited' %></td>
+                <td>
+                  <button type="button" onclick="viewReferredStudents('<%= ref.id %>', '<%= ref.code %>', '<%= ref.employee_id || '' %>')" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer;">
+                    <i data-lucide="users" style="width: 12px; height: 12px;"></i> <%= timesUsed %> Students &rarr;
+                  </button>
+                </td>
+                <td>
+                  <% if (ref.is_active) { %>
+                    <span style="display: inline-block; padding: 3px 8px; background: #DCFCE7; color: #166534; border-radius: 99px; font-size: 11px; font-weight: 700;">Active</span>
+                  <% } else { %>
+                    <span style="display: inline-block; padding: 3px 8px; background: #F1F5F9; color: #64748B; border-radius: 99px; font-size: 11px; font-weight: 700;">Inactive</span>
+                  <% } %>
+                </td>
+                <td style="text-align: right;">
+                  <div style="display: inline-flex; gap: 6px;">
+                    <button onclick="openEditReferralModal('<%= ref.id %>', '<%= ref.code %>', '<%= ref.referrer_name %>', '<%= ref.referrer_email || '' %>', '<%= ref.discount_percent %>', '<%= ref.max_uses %>', '<%= ref.is_active %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
+                      Edit
+                    </button>
+                    <button onclick="deleteReferralCode('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          <% } %>
+          <tr class="empty-state-row" style="display: <%= (!referrals || referrals.length === 0) ? '' : 'none' %>;">
+            <td colspan="8" style="text-align: center; padding: 36px; color: #64748B;">
+              No matching referral codes found.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 2. KANBAN / GRID VIEW (Material 3 Cards) -->
+<div class="catalogue-kanban-view" data-catalogue="admin_referrals">
+  <% if (referrals && referrals.length > 0) { %>
+    <% referrals.forEach(ref => { 
+      const rStatus = ref.is_active ? 'active' : 'inactive';
+      const timesUsed = Number(ref.times_used || 0);
+      const discountNum = Number(ref.discount_percent || 0);
+    %>
+      <div class="kanban-item-card"
+           data-search="<%= (ref.code + ' ' + (ref.referrer_name || '') + ' ' + (ref.referrer_email || '')).toLowerCase() %>"
+           data-status="<%= rStatus %>"
+           data-code="<%= ref.code.toLowerCase() %>"
+           data-redeemed_desc="<%= timesUsed %>"
+           data-discount_desc="<%= discountNum %>"
+           data-newest="<%= ref.id %>">
+        <div class="kanban-card-top">
+          <div>
+            <span style="font-family: monospace; font-size: 15px; font-weight: 800; background: #000; color: #fff; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.05em; display: inline-block;">
+              <%= ref.code %>
+            </span>
+            <div class="kanban-card-title" style="margin-top: 8px;"><%= ref.referrer_name %></div>
+          </div>
+          <% if (ref.is_active) { %>
+            <span style="font-size: 10px; font-weight: 750; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; background: #DCFCE7; color: #166534;">Active</span>
+          <% } else { %>
+            <span style="font-size: 10px; font-weight: 750; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; background: #F1F5F9; color: #64748B;">Inactive</span>
+          <% } %>
+        </div>
+
+        <div class="kanban-card-body">
+          <div class="kanban-chip-row">
+            <div class="kanban-chip" style="font-weight: 750; color: #000;">
+              <%= ref.discount_percent %>% DISCOUNT
+            </div>
+            <div class="kanban-chip">
+              <i data-lucide="user-check" style="width: 11px; height: 11px;"></i>
+              <%= ref.max_uses > 0 ? `${timesUsed} / ${ref.max_uses} used` : `${timesUsed} redeemed` %>
+            </div>
+            <% if (ref.referrer_email) { %>
+              <div class="kanban-chip">
+                <i data-lucide="mail" style="width: 11px; height: 11px;"></i>
+                <%= ref.referrer_email %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="kanban-card-footer">
+          <button type="button" onclick="viewReferredStudents('<%= ref.id %>', '<%= ref.code %>', '<%= ref.employee_id || '' %>')" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer;">
+            <i data-lucide="users" style="width: 12px; height: 12px;"></i> <%= timesUsed %> Students &rarr;
+          </button>
+
+          <div style="display: inline-flex; gap: 6px;">
+            <button onclick="openEditReferralModal('<%= ref.id %>', '<%= ref.code %>', '<%= ref.referrer_name %>', '<%= ref.referrer_email || '' %>', '<%= ref.discount_percent %>', '<%= ref.max_uses %>', '<%= ref.is_active %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
+              Edit
+            </button>
+            <button onclick="deleteReferralCode('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  <% } %>
+  <div class="kanban-empty-state" style="display: <%= (!referrals || referrals.length === 0) ? 'block' : 'none' %>;">
+    <i data-lucide="ticket" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
+    <div style="font-weight: 700; font-size: 15px; color: #000;">No Referral Codes Found</div>
+    <div style="font-size: 12px; color: #64748B; margin-top: 4px;">Create an alphanumeric code or clear filter parameters.</div>
+  </div>
+</div>
+
+<!-- Modal: Create / Edit Referral Code -->
+<div id="referralModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
+  <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 480px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h3 id="referralModalTitle" style="margin: 0; font-size: 18px; font-weight: 700; color: #000;">Create Referral Code</h3>
+      <button onclick="closeReferralModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer; color: #64748B;">&times;</button>
+    </div>
+
+    <form id="referralForm" onsubmit="handleReferralSubmit(event)">
+      <input type="hidden" id="modalReferralId" value="">
+      
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code * (Alphanumeric)</label>
+        <input type="text" id="modalReferralCode" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; font-weight: 700; text-transform: uppercase;" placeholder="e.g. CAMPUS2026">
+        <span style="font-size: 11px; color: #64748B;">Normalized to uppercase letters, numbers, and dashes.</span>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referrer / Campaign Name *</label>
+        <input type="text" id="modalReferrerName" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;" placeholder="e.g. Campus Ambassador Program">
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referrer Contact Email</label>
+        <input type="email" id="modalReferrerEmail" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;" placeholder="ambassador@college.edu">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Discount %</label>
+          <input type="number" id="modalDiscountPercent" min="0" max="100" value="10" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Max Uses (0 = unlimited)</label>
+          <input type="number" id="modalMaxUses" min="0" value="100" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+        </div>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">
+          <input type="checkbox" id="modalIsActive" checked>
+          <span>Referral Code is Active</span>
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" onclick="closeReferralModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
+        <button type="submit" id="modalSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Code</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- On-demand Employee-Wise Referred Students Templates (rendered only inside overlay when clicked) -->
+<div id="emp-referral-templates" hidden aria-hidden="true" style="display: none;">
   <% if (typeof employeeReferrals !== 'undefined' && employeeReferrals && employeeReferrals.length > 0) { %>
-    <div style="display: flex; flex-direction: column; gap: 16px;">
-      <% employeeReferrals.forEach(group => {
-           const emp = group.employee;
-           const studentsList = group.students || [];
-           const searchHaystack = (
-             (emp.first_name || '') + ' ' + (emp.last_name || '') + ' ' +
-             (emp.email || '') + ' ' + (group.referral_code || '') + ' ' +
-             studentsList.map(st => `${st.first_name} ${st.last_name} ${st.email} ${st.student_id || ''} ${st.course_title || ''}`).join(' ')
-           ).toLowerCase();
-      %>
-        <section id="emp-<%= emp.id %>" class="erp-card emp-referral-section" data-emp-search="<%= searchHaystack %>"
-                 style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;">
+    <% employeeReferrals.forEach(group => {
+         const emp = group.employee;
+         const studentsList = group.students || [];
+    %>
+      <template id="emp-ref-tpl-<%= emp.id %>" data-emp-id="<%= emp.id %>" data-ref-code="<%= (group.referral_code || '').toUpperCase() %>">
+        <section id="emp-<%= emp.id %>" class="erp-card emp-referral-section"
+                 style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; margin: 0;">
           <div style="padding: 16px 20px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 12px;">
               <div style="width: 40px; height: 40px; border-radius: 10px; background: #0F172A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0;">
@@ -172,277 +384,25 @@
             </div>
           <% } %>
         </section>
-      <% }) %>
-    </div>
-  <% } else { %>
-    <div class="erp-card" style="padding: 24px; text-align: center; color: #64748B; background: #fff; border: 1px solid #E2E8F0;">
-      No active employees found to display referral groups.
-    </div>
-  <% } %>
-</div>
-
-<script>
-  function filterEmployeeReferralSections(query) {
-    const q = (query || '').trim().toLowerCase();
-    document.querySelectorAll('.emp-referral-section').forEach(sec => {
-      const text = sec.getAttribute('data-emp-search') || '';
-      sec.style.display = (!q || text.includes(q)) ? 'block' : 'none';
-    });
-  }
-</script>
-
-<!-- Unified Catalogue Toolbar with View Switcher & Multi-Filters -->
-<div class="catalogue-toolbar" data-catalogue="admin_referrals">
-  <div class="catalogue-search-wrap">
-    <i data-lucide="search" class="catalogue-search-icon"></i>
-    <input type="text" class="catalogue-search-input" placeholder="Search by referral code, campaign, email...">
-  </div>
-
-  <div class="catalogue-filters-group">
-    <select class="catalogue-select" data-filter="status" title="Filter by Status">
-      <option value="all">All Statuses (<%= totalCodes %>)</option>
-      <option value="active">Active Codes (<%= activeCodes %>)</option>
-      <option value="inactive">Inactive Codes</option>
-    </select>
-
-    <select class="catalogue-select" data-filter="sort" title="Sort by">
-      <option value="newest">Sort: Newest First</option>
-      <option value="code">Sort: Code (A-Z)</option>
-      <option value="redeemed_desc">Sort: Most Redeemed</option>
-      <option value="discount_desc">Sort: Highest Discount</option>
-    </select>
-
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw"></i> Reset
-    </button>
-  </div>
-
-  <div class="catalogue-view-switcher">
-    <button type="button" class="view-btn active" data-view="list" title="Table / List View">
-      <i data-lucide="list"></i> List
-    </button>
-    <button type="button" class="view-btn" data-view="kanban" title="Kanban / Grid View">
-      <i data-lucide="layout-grid"></i> Kanban
-    </button>
-  </div>
-
-  <div class="catalogue-count-badge">
-    Showing <%= totalCodes %> referral codes
-  </div>
-</div>
-
-<!-- 1. LIST VIEW (Responsive Data Table) -->
-<div class="catalogue-list-view" data-catalogue="admin_referrals">
-  <div class="erp-card" style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; overflow: hidden; margin-bottom: 24px;">
-    <div class="erp-table-container" style="border: none; border-radius: 0; margin-bottom: 0;">
-      <table class="erp-table">
-        <thead>
-          <tr>
-            <th style="color: #000;">Code</th>
-            <th style="color: #000;">Referrer / Campaign</th>
-            <th style="color: #000;">Contact Email</th>
-            <th style="color: #000;">Discount</th>
-            <th style="color: #000;">Usage Limit</th>
-            <th style="color: #000;">Redeemed</th>
-            <th style="color: #000;">Status</th>
-            <th style="text-align: right; color: #000;">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if (referrals && referrals.length > 0) { %>
-            <% referrals.forEach(ref => { 
-              const rStatus = ref.is_active ? 'active' : 'inactive';
-              const timesUsed = Number(ref.times_used || 0);
-              const discountNum = Number(ref.discount_percent || 0);
-            %>
-              <tr data-search="<%= (ref.code + ' ' + (ref.referrer_name || '') + ' ' + (ref.referrer_email || '')).toLowerCase() %>"
-                  data-status="<%= rStatus %>"
-                  data-code="<%= ref.code.toLowerCase() %>"
-                  data-redeemed_desc="<%= timesUsed %>"
-                  data-discount_desc="<%= discountNum %>"
-                  data-newest="<%= ref.id %>">
-                <td>
-                  <span style="font-family: monospace; font-size: 13px; font-weight: 800; background: #F1F5F9; color: #000; padding: 4px 8px; border-radius: 6px; border: 1px solid #CBD5E1; letter-spacing: 0.05em;">
-                    <%= ref.code %>
-                  </span>
-                </td>
-                <td style="font-weight: 700; color: #000;"><%= ref.referrer_name %></td>
-                <td style="color: #64748B; font-size: 12px;"><%= ref.referrer_email || '—' %></td>
-                <td style="font-weight: 750; color: #000;"><%= ref.discount_percent %>% OFF</td>
-                <td><%= ref.max_uses > 0 ? ref.max_uses : 'Unlimited' %></td>
-                <td>
-                  <button onclick="viewReferredStudents('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #000; color: #fff; border-radius: 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer;">
-                    <i data-lucide="users" style="width: 12px; height: 12px;"></i> <%= timesUsed %> Students &rarr;
-                  </button>
-                </td>
-                <td>
-                  <% if (ref.is_active) { %>
-                    <span style="display: inline-block; padding: 3px 8px; background: #DCFCE7; color: #166534; border-radius: 99px; font-size: 11px; font-weight: 700;">Active</span>
-                  <% } else { %>
-                    <span style="display: inline-block; padding: 3px 8px; background: #F1F5F9; color: #64748B; border-radius: 99px; font-size: 11px; font-weight: 700;">Inactive</span>
-                  <% } %>
-                </td>
-                <td style="text-align: right;">
-                  <div style="display: inline-flex; gap: 6px;">
-                    <button onclick="openEditReferralModal('<%= ref.id %>', '<%= ref.code %>', '<%= ref.referrer_name %>', '<%= ref.referrer_email || '' %>', '<%= ref.discount_percent %>', '<%= ref.max_uses %>', '<%= ref.is_active %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
-                      Edit
-                    </button>
-                    <button onclick="deleteReferralCode('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            <% }); %>
-          <% } %>
-          <tr class="empty-state-row" style="display: <%= (!referrals || referrals.length === 0) ? '' : 'none' %>;">
-            <td colspan="8" style="text-align: center; padding: 36px; color: #64748B;">
-              No matching referral codes found.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- 2. KANBAN / GRID VIEW (Material 3 Cards) -->
-<div class="catalogue-kanban-view" data-catalogue="admin_referrals">
-  <% if (referrals && referrals.length > 0) { %>
-    <% referrals.forEach(ref => { 
-      const rStatus = ref.is_active ? 'active' : 'inactive';
-      const timesUsed = Number(ref.times_used || 0);
-      const discountNum = Number(ref.discount_percent || 0);
-    %>
-      <div class="kanban-item-card"
-           data-search="<%= (ref.code + ' ' + (ref.referrer_name || '') + ' ' + (ref.referrer_email || '')).toLowerCase() %>"
-           data-status="<%= rStatus %>"
-           data-code="<%= ref.code.toLowerCase() %>"
-           data-redeemed_desc="<%= timesUsed %>"
-           data-discount_desc="<%= discountNum %>"
-           data-newest="<%= ref.id %>">
-        <div class="kanban-card-top">
-          <div>
-            <span style="font-family: monospace; font-size: 15px; font-weight: 800; background: #000; color: #fff; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.05em; display: inline-block;">
-              <%= ref.code %>
-            </span>
-            <div class="kanban-card-title" style="margin-top: 8px;"><%= ref.referrer_name %></div>
-          </div>
-          <% if (ref.is_active) { %>
-            <span style="font-size: 10px; font-weight: 750; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; background: #DCFCE7; color: #166534;">Active</span>
-          <% } else { %>
-            <span style="font-size: 10px; font-weight: 750; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; background: #F1F5F9; color: #64748B;">Inactive</span>
-          <% } %>
-        </div>
-
-        <div class="kanban-card-body">
-          <div class="kanban-chip-row">
-            <div class="kanban-chip" style="font-weight: 750; color: #000;">
-              <%= ref.discount_percent %>% DISCOUNT
-            </div>
-            <div class="kanban-chip">
-              <i data-lucide="user-check" style="width: 11px; height: 11px;"></i>
-              <%= ref.max_uses > 0 ? `${timesUsed} / ${ref.max_uses} used` : `${timesUsed} redeemed` %>
-            </div>
-            <% if (ref.referrer_email) { %>
-              <div class="kanban-chip">
-                <i data-lucide="mail" style="width: 11px; height: 11px;"></i>
-                <%= ref.referrer_email %>
-              </div>
-            <% } %>
-          </div>
-        </div>
-
-        <div class="kanban-card-footer">
-          <button onclick="viewReferredStudents('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #000; color: #fff; border-radius: 6px; font-size: 11px; font-weight: 600; border: none; cursor: pointer;">
-            <i data-lucide="users" style="width: 12px; height: 12px;"></i> <%= timesUsed %> Students &rarr;
-          </button>
-
-          <div style="display: inline-flex; gap: 6px;">
-            <button onclick="openEditReferralModal('<%= ref.id %>', '<%= ref.code %>', '<%= ref.referrer_name %>', '<%= ref.referrer_email || '' %>', '<%= ref.discount_percent %>', '<%= ref.max_uses %>', '<%= ref.is_active %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
-              Edit
-            </button>
-            <button onclick="deleteReferralCode('<%= ref.id %>', '<%= ref.code %>')" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
-              Delete
-            </button>
-          </div>
-        </div>
-      </div>
+      </template>
     <% }) %>
   <% } %>
-  <div class="kanban-empty-state" style="display: <%= (!referrals || referrals.length === 0) ? 'block' : 'none' %>;">
-    <i data-lucide="ticket" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
-    <div style="font-weight: 700; font-size: 15px; color: #000;">No Referral Codes Found</div>
-    <div style="font-size: 12px; color: #64748B; margin-top: 4px;">Create an alphanumeric code or clear filter parameters.</div>
-  </div>
 </div>
 
-<!-- Modal: Create / Edit Referral Code -->
-<div id="referralModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
-  <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 480px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-      <h3 id="referralModalTitle" style="margin: 0; font-size: 18px; font-weight: 700; color: #000;">Create Referral Code</h3>
-      <button onclick="closeReferralModal()" style="border: none; background: transparent; font-size: 20px; cursor: pointer; color: #64748B;">&times;</button>
-    </div>
-
-    <form id="referralForm" onsubmit="handleReferralSubmit(event)">
-      <input type="hidden" id="modalReferralId" value="">
-      
-      <div style="margin-bottom: 14px;">
-        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code * (Alphanumeric)</label>
-        <input type="text" id="modalReferralCode" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; font-weight: 700; text-transform: uppercase;" placeholder="e.g. CAMPUS2026">
-        <span style="font-size: 11px; color: #64748B;">Normalized to uppercase letters, numbers, and dashes.</span>
-      </div>
-
-      <div style="margin-bottom: 14px;">
-        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referrer / Campaign Name *</label>
-        <input type="text" id="modalReferrerName" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;" placeholder="e.g. Campus Ambassador Program">
-      </div>
-
-      <div style="margin-bottom: 14px;">
-        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referrer Contact Email</label>
-        <input type="email" id="modalReferrerEmail" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;" placeholder="ambassador@college.edu">
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Discount %</label>
-          <input type="number" id="modalDiscountPercent" min="0" max="100" value="10" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Max Uses (0 = unlimited)</label>
-          <input type="number" id="modalMaxUses" min="0" value="100" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">
-          <input type="checkbox" id="modalIsActive" checked>
-          <span>Referral Code is Active</span>
-        </label>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" onclick="closeReferralModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="modalSubmitBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; background: #000; color: #fff; border-radius: 6px; font-weight: 600; cursor: pointer;">Save Code</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Modal: View Referred Students -->
-<div id="referredStudentsModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
-  <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+<!-- Modal: View Referred Students / Employee Referral Section Overlay -->
+<div id="referredStudentsModal" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.58); backdrop-filter: blur(2px); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
+  <div style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 980px; max-height: 88vh; display: flex; flex-direction: column; padding: 22px 24px; box-shadow: 0 24px 48px -12px rgba(0,0,0,0.28); overflow: hidden;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; flex-shrink: 0;">
       <div>
-        <h3 id="referredCodeHeading" style="margin: 0; font-size: 18px; font-weight: 700; color: #000;">Referred Students for Code</h3>
-        <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Students who registered with this code on the website.</p>
+        <h3 id="referredCodeHeading" style="margin: 0; font-size: 18px; font-weight: 750; color: #000;">Referred Students</h3>
+        <p id="referredCodeSubheading" style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Students registered using this referral code.</p>
       </div>
-      <button onclick="closeReferredStudentsModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
+      <button type="button" onclick="closeReferredStudentsModal()" aria-label="Close overlay" style="width: 34px; height: 34px; border-radius: 8px; border: 1px solid #E2E8F0; background: #F8FAFC; font-size: 20px; line-height: 1; cursor: pointer; color: #334155;">&times;</button>
     </div>
 
-    <div style="flex: 1; overflow-y: auto;">
-      <div id="referredStudentsLoading" style="text-align: center; padding: 24px; color: #64748B;">Loading referred students...</div>
+    <div style="flex: 1; overflow-y: auto; overscroll-behavior: contain;">
+      <div id="referredEmployeeSectionHost" style="display: none;"></div>
+      <div id="referredStudentsLoading" style="text-align: center; padding: 24px; color: #64748B; display: none;">Loading referred students...</div>
       <table id="referredStudentsTable" class="erp-table" style="display: none; width: 100%;">
         <thead>
           <tr>
@@ -462,6 +422,7 @@
 
 <script>
   function openCreateReferralModal() {
+    const modal = document.getElementById('referralModal');
     document.getElementById('referralModalTitle').textContent = 'Create Referral Code';
     document.getElementById('modalReferralId').value = '';
     document.getElementById('modalReferralCode').value = '';
@@ -471,10 +432,12 @@
     document.getElementById('modalDiscountPercent').value = '10';
     document.getElementById('modalMaxUses').value = '100';
     document.getElementById('modalIsActive').checked = true;
-    document.getElementById('referralModal').style.display = 'flex';
+    modal.style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.open(modal);
   }
 
   function openEditReferralModal(id, code, name, email, discount, maxUses, isActive) {
+    const modal = document.getElementById('referralModal');
     document.getElementById('referralModalTitle').textContent = `Edit Referral Code: ${code}`;
     document.getElementById('modalReferralId').value = id;
     document.getElementById('modalReferralCode').value = code;
@@ -484,11 +447,14 @@
     document.getElementById('modalDiscountPercent').value = discount;
     document.getElementById('modalMaxUses').value = maxUses;
     document.getElementById('modalIsActive').checked = isActive == 1;
-    document.getElementById('referralModal').style.display = 'flex';
+    modal.style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.open(modal);
   }
 
   function closeReferralModal() {
-    document.getElementById('referralModal').style.display = 'none';
+    const modal = document.getElementById('referralModal');
+    modal.style.display = 'none';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.close(modal);
   }
 
   async function handleReferralSubmit(e) {
@@ -537,16 +503,44 @@
     }
   }
 
-  async function viewReferredStudents(id, code) {
-    document.getElementById('referredCodeHeading').textContent = `Referred Students for "${code}"`;
-    document.getElementById('referredStudentsModal').style.display = 'flex';
-    document.getElementById('referredStudentsLoading').style.display = 'block';
-    document.getElementById('referredStudentsTable').style.display = 'none';
+  async function viewReferredStudents(id, code, employeeId) {
+    const modal = document.getElementById('referredStudentsModal');
+    const host = document.getElementById('referredEmployeeSectionHost');
+    const loadingEl = document.getElementById('referredStudentsLoading');
+    const tableEl = document.getElementById('referredStudentsTable');
+    const headingEl = document.getElementById('referredCodeHeading');
+    const subEl = document.getElementById('referredCodeSubheading');
+
+    host.innerHTML = '';
+    host.style.display = 'none';
+    tableEl.style.display = 'none';
+    loadingEl.style.display = 'none';
+
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const cleanEmpId = String(employeeId || '').trim();
+    const tpl = (cleanEmpId ? document.querySelector(`#emp-referral-templates template[data-emp-id="${CSS.escape(cleanEmpId)}"]`) : null)
+      || (cleanCode ? document.querySelector(`#emp-referral-templates template[data-ref-code="${CSS.escape(cleanCode)}"]`) : null);
+
+    modal.style.display = 'flex';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.open(modal);
+
+    if (tpl && tpl.content) {
+      headingEl.textContent = `Employee-Wise Referred Students (${cleanCode})`;
+      subEl.textContent = 'Showing the corresponding employee referral attribution and referred students.';
+      host.appendChild(tpl.content.cloneNode(true));
+      host.style.display = 'block';
+      return;
+    }
+
+    headingEl.textContent = `Referred Students for "${code}"`;
+    subEl.textContent = 'Students who registered with this code on the website.';
+    loadingEl.textContent = 'Loading referred students...';
+    loadingEl.style.display = 'block';
 
     try {
       const res = await fetch(`/api/referrals/${id}/students`);
       const data = await res.json();
-      document.getElementById('referredStudentsLoading').style.display = 'none';
+      loadingEl.style.display = 'none';
       const tbody = document.getElementById('referredStudentsTbody');
       tbody.innerHTML = '';
 
@@ -563,17 +557,47 @@
           `;
           tbody.appendChild(tr);
         });
-        document.getElementById('referredStudentsTable').style.display = 'table';
+        tableEl.style.display = 'table';
       } else {
-        document.getElementById('referredStudentsLoading').style.display = 'block';
-        document.getElementById('referredStudentsLoading').textContent = `No students have registered with "${code}" yet.`;
+        loadingEl.style.display = 'block';
+        loadingEl.textContent = `No students have registered with "${code}" yet.`;
       }
     } catch (err) {
-      document.getElementById('referredStudentsLoading').textContent = 'Failed to load students: ' + err.message;
+      loadingEl.style.display = 'block';
+      loadingEl.textContent = 'Failed to load students: ' + err.message;
     }
   }
 
   function closeReferredStudentsModal() {
-    document.getElementById('referredStudentsModal').style.display = 'none';
+    const modal = document.getElementById('referredStudentsModal');
+    const host = document.getElementById('referredEmployeeSectionHost');
+    if (host) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+    }
+    modal.style.display = 'none';
+    if (window.AroxOverlayLock) window.AroxOverlayLock.close(modal);
   }
+
+  // Close overlays when clicking the dimmed backdrop or pressing Escape
+  document.addEventListener('DOMContentLoaded', () => {
+    const refStudentsModal = document.getElementById('referredStudentsModal');
+    const refEditModal = document.getElementById('referralModal');
+    if (refStudentsModal) {
+      refStudentsModal.addEventListener('click', (e) => {
+        if (e.target === refStudentsModal) closeReferredStudentsModal();
+      });
+    }
+    if (refEditModal) {
+      refEditModal.addEventListener('click', (e) => {
+        if (e.target === refEditModal) closeReferralModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (refStudentsModal && refStudentsModal.style.display !== 'none') closeReferredStudentsModal();
+        if (refEditModal && refEditModal.style.display !== 'none') closeReferralModal();
+      }
+    });
+  });
 </script>

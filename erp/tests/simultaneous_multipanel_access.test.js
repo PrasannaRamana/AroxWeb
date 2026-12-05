@@ -92,14 +92,24 @@ async function runSimultaneousAccessTests() {
     // -------------------------------------------------------------
     // Step 1: Login as Admin
     // -------------------------------------------------------------
-    const adminLoginRes = await makeRequest(server, {
+    let adminLoginRes = await makeRequest(server, {
       method: 'POST',
       path: '/api/auth/login'
     }, {
-      email: 'admin@aroxtech.com',
-      password: 'Admin@123',
+      email: 'admin@arox.com',
+      password: 'admin',
       role: 'admin'
     });
+    if (adminLoginRes.status !== 200) {
+      adminLoginRes = await makeRequest(server, {
+        method: 'POST',
+        path: '/api/auth/login'
+      }, {
+        email: 'admin@aroxtech.com',
+        password: 'Admin@123',
+        role: 'admin'
+      });
+    }
 
     const adminCookies = extractCookies(adminLoginRes.headers['set-cookie']);
     Object.assign(cookieJar, adminCookies);
@@ -208,9 +218,10 @@ async function runSimultaneousAccessTests() {
     // -------------------------------------------------------------
     // Step 7: Admin makes write API call with X-Role: admin (NO 403!)
     // -------------------------------------------------------------
+    const targetReg = getDb().prepare('SELECT id, course_id FROM registrations WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1').get() || { id: 1, course_id: 1 };
     const adminApiRes = await makeRequest(server, {
       method: 'PUT',
-      path: '/api/registrations/1',
+      path: `/api/registrations/${targetReg.id}`,
       headers: {
         'Cookie': allCookiesHeader,
         'Referer': `http://127.0.0.1:${port}/admin/internships`,
@@ -221,7 +232,7 @@ async function runSimultaneousAccessTests() {
       last_name: 'Sharma',
       email: 'student@arox.com',
       phone: '9876543210',
-      course_id: 1,
+      course_id: targetReg.course_id,
       batch_name: 'Multi-Panel-Sync-Batch',
       start_date: '2026-10-01',
       end_date: '2026-12-31',

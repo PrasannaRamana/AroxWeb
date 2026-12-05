@@ -1,5 +1,127 @@
 <%- include('../../partials/generator-nav', { currentGenerator: 'certificate' }) %>
 
+<!-- Certificate Eligibility & Admin Approval Queue -->
+<div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 20px 24px; margin-bottom: 24px; box-shadow: var(--erp-shadow-subtle);">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--erp-divider);">
+    <div>
+      <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: var(--erp-text-primary); display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
+        Certificate Approval &amp; Issuance Queue
+      </h3>
+      <p style="margin: 2px 0 0; font-size: 12px; color: var(--erp-text-secondary);">
+        Eligible students are queued automatically without auto-issuance. Approve, Hold, or Reject credentials and download permanent PDF / PNG files.
+      </p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #FEF3C7; color: #92400E;">
+        Pending: <%= (typeof certificateQueue !== 'undefined' && certificateQueue) ? certificateQueue.filter(c => c.approval_status === 'pending_approval').length : 0 %>
+      </span>
+      <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #DCFCE7; color: #166534;">
+        Approved &amp; Issued: <%= (typeof certificateQueue !== 'undefined' && certificateQueue) ? certificateQueue.filter(c => c.approval_status === 'approved' && c.status === 'issued').length : 0 %>
+      </span>
+    </div>
+  </div>
+
+  <% if (typeof eligibleCandidates !== 'undefined' && eligibleCandidates && eligibleCandidates.length > 0) { %>
+    <div style="margin-bottom: 16px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 12px 16px;">
+      <div style="font-size: 12px; font-weight: 800; color: #166534; margin-bottom: 8px;">Ready for Certificate Approval (<%= eligibleCandidates.length %> Eligible Enrollment(s))</div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <% eligibleCandidates.forEach(ev => { %>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #fff; border: 1px solid #DCFCE7; border-radius: 8px; padding: 8px 12px; font-size: 12.5px;">
+            <div>
+              <strong><%= ev.registration.student_name %></strong> (<span style="font-family: monospace;"><%= ev.registration.student_code %></span>) &bull;
+              <span><%= ev.registration.course_title %></span> &bull;
+              <span style="color: #16A34A; font-weight: 700;">Attn: <%= ev.metrics.attendancePercent %>% • Fees Cleared</span>
+            </div>
+            <button type="button" onclick="approveRegistrationDirect(<%= ev.registration.id %>)" class="erp-btn erp-btn-primary" style="padding: 5px 12px; font-size: 11.5px;">
+              Approve &amp; Issue Certificate
+            </button>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  <% } %>
+
+  <div style="overflow-x: auto;">
+    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px;">
+      <thead>
+        <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B;">
+          <th style="padding: 10px 12px;">Certificate ID</th>
+          <th style="padding: 10px 12px;">Student</th>
+          <th style="padding: 10px 12px;">Program &amp; Batch</th>
+          <th style="padding: 10px 12px;">Approval Status</th>
+          <th style="padding: 10px 12px;">Artifacts</th>
+          <th style="padding: 10px 12px; text-align: right;">Admin Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (typeof certificateQueue !== 'undefined' && certificateQueue && certificateQueue.length > 0) { %>
+          <% certificateQueue.forEach(cq => { 
+            const appStat = cq.approval_status || 'pending_approval';
+          %>
+            <tr style="border-bottom: 1px solid #E2E8F0;">
+              <td style="padding: 10px 12px; font-family: monospace; font-weight: 700; color: #000;"><%= cq.certificate_id %></td>
+              <td style="padding: 10px 12px;">
+                <div style="font-weight: 700; color: #000;"><%= cq.student_name %></div>
+                <div style="font-size: 11px; color: #64748B;"><%= cq.student_code %></div>
+              </td>
+              <td style="padding: 10px 12px;">
+                <div style="font-weight: 600; color: #000;"><%= cq.course_title %></div>
+                <div style="font-size: 11px; color: #64748B; display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:2px;">
+                  <span><%= cq.batch_name || 'Standard' %></span>
+                  <span style="font-size:9.5px; font-weight:700; text-transform:uppercase; padding:1px 6px; border-radius:4px; background:<%= (cq.program_type || cq.course_category) === 'internship' ? '#EFF6FF' : '#F1F5F9' %>; color:<%= (cq.program_type || cq.course_category) === 'internship' ? '#1D4ED8' : '#334155' %>;">
+                    <%= (cq.program_type || cq.course_category) === 'internship' ? 'Internship' : 'Training' %>
+                  </span>
+                </div>
+                <% if (cq.reg_requirements) { %>
+                  <div style="font-size:10px; color:#475569; margin-top:2px;">Selected: <%= cq.reg_requirements %></div>
+                <% } %>
+              </td>
+              <td style="padding: 10px 12px;">
+                <% if (appStat === 'approved' && cq.status === 'issued') { %>
+                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #DCFCE7; color: #166534;">ISSUED</span>
+                <% } else if (appStat === 'on_hold') { %>
+                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #FEF3C7; color: #92400E;">ON HOLD</span>
+                  <% if (cq.hold_reason) { %><div style="font-size: 10.5px; color: #92400E; margin-top: 2px;"><%= cq.hold_reason %></div><% } %>
+                <% } else if (appStat === 'rejected') { %>
+                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #FEE2E2; color: #B91C1C;">REJECTED</span>
+                  <% if (cq.rejected_reason) { %><div style="font-size: 10.5px; color: #B91C1C; margin-top: 2px;"><%= cq.rejected_reason %></div><% } %>
+                <% } else { %>
+                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #DBEAFE; color: #1E40AF;">PENDING APPROVAL</span>
+                <% } %>
+              </td>
+              <td style="padding: 10px 12px;">
+                <% if (appStat === 'approved' && cq.status === 'issued') { %>
+                  <div style="display: inline-flex; gap: 6px;">
+                    <a href="/api/certificates/<%= cq.id %>/download?format=pdf" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1;">PDF</a>
+                    <a href="/api/certificates/<%= cq.id %>/download?format=png" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1;">PNG</a>
+                    <a href="/verify-certificate?id=<%= encodeURIComponent(cq.certificate_id) %>" target="_blank" style="font-size: 11px; font-weight: 700; color: #155EEF; padding: 3px 6px;">Verify</a>
+                  </div>
+                <% } else { %>
+                  <span style="font-size: 11px; color: #94A3B8;">Locked until approved</span>
+                <% } %>
+              </td>
+              <td style="padding: 10px 12px; text-align: right; white-space: nowrap;">
+                <% if (appStat !== 'approved') { %>
+                  <button type="button" onclick="approveCertificateRow(<%= cq.id %>)" style="padding: 4px 10px; font-size: 11px; font-weight: 700; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; cursor: pointer;">Approve &amp; Issue</button>
+                  <button type="button" onclick="holdCertificateRow(<%= cq.id %>)" style="padding: 4px 8px; font-size: 11px; font-weight: 600; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; border-radius: 6px; cursor: pointer;">Hold</button>
+                  <button type="button" onclick="rejectCertificateRow(<%= cq.id %>)" style="padding: 4px 8px; font-size: 11px; font-weight: 600; background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA; border-radius: 6px; cursor: pointer;">Reject</button>
+                <% } else { %>
+                  <span style="font-size: 11px; color: #16A34A; font-weight: 700;">Approved by <%= cq.approved_by_name || 'Admin' %></span>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        <% } else { %>
+          <tr>
+            <td colspan="6" style="padding: 20px; text-align: center; color: #64748B;">No certificate requests in queue yet.</td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <div style="display: grid; grid-template-columns: 2fr 3fr; gap: 24px;">
   
   <!-- Left Side: Control Panel -->
@@ -62,8 +184,12 @@
 
       <div>
         <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Appreciation Text</label>
-        <textarea id="inputDescription" class="erp-input" rows="3" style="font-size: 13px; resize: vertical;">During this internship, he/she was found to be dedicated, enthusiastic and hardworking. We wish him/her all the best for future endeavors.</textarea>
+        <textarea id="inputDescription" class="erp-input" rows="3" style="font-size: 13px; resize: vertical;">During this program, he/she was found to be dedicated, enthusiastic and hardworking. We wish him/her all the best for future endeavors.</textarea>
       </div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; cursor: pointer;">
+        <input type="checkbox" id="inputAdminOverride">
+        <span>Admin Override (bypass eligibility criteria if manually approved)</span>
+      </label>
     </div>
   </div>
 
@@ -81,8 +207,11 @@
       <iframe id="certFrame" src="/cert/index.html" style="width: 794px; height: 1123px; border: none; position: absolute; top: 0; left: 0; transform-origin: center center;"></iframe>
     </div>
 
-    <div style="padding: 10px 16px; background: var(--erp-bg); border-top: 1px solid var(--erp-divider); display: flex; gap: 8px; justify-content: center; flex-shrink: 0;">
-      <button onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+    <div style="padding: 10px 16px; background: var(--erp-bg); border-top: 1px solid var(--erp-divider); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; flex-shrink: 0;">
+      <button onclick="issueGeneratorCertificate()" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+        <i data-lucide="award" style="width: 14px; height: 14px;"></i> Issue &amp; Save to Student Portal
+      </button>
+      <button onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF
       </button>
       <button onclick="openFullscreen()" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
@@ -284,6 +413,79 @@
       scaleFullscreenCert();
     }
   });
+
+  async function issueGeneratorCertificate() {
+    var studentId = document.getElementById('studentQuickFill').value;
+    if (!studentId) return alert('Please select a student in Quick Fill first.');
+    var certId = document.getElementById('inputCertId').value;
+    var domain = document.getElementById('inputDomain').value;
+    var issueDate = document.getElementById('inputIssueDate').value;
+    var overrideCb = document.getElementById('inputAdminOverride');
+    var allowOverride = Boolean(overrideCb && overrideCb.checked);
+    try {
+      var res = await fetch('/api/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify({ student_id: parseInt(studentId, 10), certId: certId, domain: domain, issueDate: issueDate, override: allowOverride })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to issue certificate');
+      alert('Certificate issued and stored! ID: ' + (data.certId || certId));
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function approveCertificateRow(id) {
+    if (!confirm('Approve and issue official PDF + PNG certificate for this student?')) return;
+    const res = await fetch('/api/certificates/' + id + '/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Failed to approve certificate');
+    window.location.reload();
+  }
+
+  async function approveRegistrationDirect(regId) {
+    if (!confirm('Approve eligibility and issue official PDF + PNG certificate for this enrollment?')) return;
+    const res = await fetch('/api/certificates/approve-registration/' + regId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Failed to approve certificate');
+    window.location.reload();
+  }
+
+  async function holdCertificateRow(id) {
+    const reason = prompt('Enter reason for putting certificate on hold:');
+    if (!reason || !reason.trim()) return;
+    const res = await fetch('/api/certificates/' + id + '/hold', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ reason: reason.trim() })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Failed to hold certificate');
+    window.location.reload();
+  }
+
+  async function rejectCertificateRow(id) {
+    const reason = prompt('Enter rejection reason:');
+    if (!reason || !reason.trim()) return;
+    const res = await fetch('/api/certificates/' + id + '/reject', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+      body: JSON.stringify({ reason: reason.trim() })
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Failed to reject certificate');
+    window.location.reload();
+  }
 
   lucide.createIcons();
 </script>

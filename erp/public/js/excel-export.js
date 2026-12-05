@@ -277,11 +277,13 @@
       'background:#107C41',
       'color:#FFFFFF',
       'border:1px solid #0E6B37',
-      'border-radius:8px',
+      'border-radius:9px',
       'font-size:12.5px',
       'font-weight:700',
       'cursor:pointer',
       'white-space:nowrap',
+      'flex-shrink:0',
+      'box-sizing:border-box',
       'box-shadow:0 1px 2px rgba(16,124,65,0.18)',
       'transition:background 0.15s ease'
     ].join(';');
@@ -302,14 +304,9 @@
     // 1. Pages with .catalogue-toolbar
     const toolbar = document.querySelector('.catalogue-toolbar');
     if (toolbar) {
-      const directBadge = Array.from(toolbar.children).find(el => el.classList.contains('catalogue-count-badge'));
-      if (directBadge) {
-        toolbar.insertBefore(btn, directBadge);
-        return;
-      }
-      const nestedBadge = toolbar.querySelector('.catalogue-count-badge');
-      if (nestedBadge && nestedBadge.parentNode) {
-        nestedBadge.parentNode.insertBefore(btn, nestedBadge);
+      const viewSwitcher = toolbar.querySelector('.catalogue-view-switcher');
+      if (viewSwitcher && viewSwitcher.parentNode === toolbar) {
+        toolbar.insertBefore(btn, viewSwitcher);
         return;
       }
       toolbar.appendChild(btn);

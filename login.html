@@ -691,16 +691,8 @@
           <div class="forgot-row"><a href="#" class="forgot-link" onclick="handleForgot(event)">Forgot Password?</a></div>
           <button type="submit" class="btn-submit">Login</button>
           <div class="demo-logins-wrap">
-            <span class="demo-logins-label">Demo Logins:</span>
+            <span class="demo-logins-label">Admin Quick Login:</span>
             <div class="demo-pills-row">
-              <button type="button" class="demo-pill-btn" data-demo-role="student" onclick="autofillDemo('student')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.2 12 4.5l9.5 4.7L12 13.9 2.5 9.2Z" fill="currentColor" fill-opacity="0.34"/><path d="M6.5 11.5v4.3c0 1.8 2.5 3.2 5.5 3.2s5.5-1.4 5.5-3.2v-4.3" fill="currentColor" fill-opacity="0.16"/><path d="M20.5 9.8v5.6"/><circle cx="20.5" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>
-                <span>Student</span>
-              </button>
-              <button type="button" class="demo-pill-btn" data-demo-role="employee" onclick="autofillDemo('employee')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8" fill="currentColor" fill-opacity="0.24"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" fill="currentColor" fill-opacity="0.16"/></svg>
-                <span>Employee</span>
-              </button>
               <button type="button" class="demo-pill-btn" data-demo-role="admin" onclick="autofillDemo('admin')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 6v5.5c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6L12 2.8Z" fill="currentColor" fill-opacity="0.2"/><path d="m9 12 2.1 2.1 4-4.2" stroke-width="2.1"/></svg>
                 <span>Admin</span>
@@ -745,8 +737,8 @@
               <svg class="ec" style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 6.8C2.9 8.4 2.2 10.1 2.2 12c0 0 3.6 6.5 9.8 6.5 1.9 0 3.6-.5 5-1.3"/><path d="M19.8 14.9C21.1 13.4 21.8 12 21.8 12s-3.6-6.5-9.8-6.5c-1.1 0-2.1.2-3 .5"/><circle cx="12" cy="12" r="2.7" fill="currentColor" fill-opacity="0.2"/><path d="m3 3 18 18"/></svg>
             </button>
           </div>
-          <label for="drg-ref" class="sr-only">Referral code (optional)</label>
-          <div class="pill-wrap">
+          <label for="drg-ref" class="sr-only reg-referral-wrap">Referral code (optional)</label>
+          <div class="pill-wrap reg-referral-wrap" id="drg-ref-wrap">
             <span class="pill-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9Z" fill="currentColor" fill-opacity="0.14"/><path d="M13 7v2m0 6v2m0-5v0"/></svg></span>
             <span class="pill-div"></span>
             <input type="text" id="drg-ref" name="reg_referral_code" class="pill-input" placeholder="Employee referral code (optional)" style="text-transform:uppercase;" autocomplete="off" readonly />
@@ -839,16 +831,8 @@
           <div class="forgot-row"><a href="#" class="forgot-link" onclick="handleForgot(event)">Forgot Password?</a></div>
           <button type="submit" class="btn-submit">Login</button>
           <div class="demo-logins-wrap">
-            <span class="demo-logins-label">Demo Logins:</span>
+            <span class="demo-logins-label">Admin Quick Login:</span>
             <div class="demo-pills-row">
-              <button type="button" class="demo-pill-btn" data-demo-role="student" onclick="autofillDemo('student')">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.2 12 4.5l9.5 4.7L12 13.9 2.5 9.2Z" fill="currentColor" fill-opacity="0.34"/><path d="M6.5 11.5v4.3c0 1.8 2.5 3.2 5.5 3.2s5.5-1.4 5.5-3.2v-4.3" fill="currentColor" fill-opacity="0.16"/><path d="M20.5 9.8v5.6"/><circle cx="20.5" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>
-                <span>Student</span>
-              </button>
-              <button type="button" class="demo-pill-btn" data-demo-role="employee" onclick="autofillDemo('employee')">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8" fill="currentColor" fill-opacity="0.24"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" fill="currentColor" fill-opacity="0.16"/></svg>
-                <span>Employee</span>
-              </button>
               <button type="button" class="demo-pill-btn" data-demo-role="admin" onclick="autofillDemo('admin')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 6v5.5c0 4.8 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5 7.5-9.8V6L12 2.8Z" fill="currentColor" fill-opacity="0.2"/><path d="m9 12 2.1 2.1 4-4.2" stroke-width="2.1"/></svg>
                 <span>Admin</span>
@@ -891,8 +875,8 @@
               <svg class="ec" style="display:none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 6.8C2.9 8.4 2.2 10.1 2.2 12c0 0 3.6 6.5 9.8 6.5 1.9 0 3.6-.5 5-1.3"/><path d="M19.8 14.9C21.1 13.4 21.8 12 21.8 12s-3.6-6.5-9.8-6.5c-1.1 0-2.1.2-3 .5"/><circle cx="12" cy="12" r="2.7" fill="currentColor" fill-opacity="0.2"/><path d="m3 3 18 18"/></svg>
             </button>
           </div>
-          <label for="mrg-ref" class="sr-only">Referral code (optional)</label>
-          <div class="pill-wrap">
+          <label for="mrg-ref" class="sr-only reg-referral-wrap">Referral code (optional)</label>
+          <div class="pill-wrap reg-referral-wrap" id="mrg-ref-wrap">
             <span class="pill-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9Z" fill="currentColor" fill-opacity="0.14"/><path d="M13 7v2m0 6v2m0-5v0"/></svg></span>
             <span class="pill-div"></span>
             <input type="text" id="mrg-ref" name="m_reg_referral_code" class="pill-input" placeholder="Referral code (optional)" style="text-transform:uppercase;" autocomplete="off" readonly />
@@ -943,6 +927,20 @@
       });
     }
 
+    /* ── Toggle referral code field visibility for Student-only registration ── */
+    function syncRegisterReferralVisibility(role) {
+      const showRef = role === 'student';
+      document.querySelectorAll('.reg-referral-wrap').forEach(el => {
+        el.style.display = showRef ? '' : 'none';
+      });
+      ['drg-ref', 'mrg-ref'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (!inp) return;
+        inp.disabled = !showRef;
+        if (!showRef) inp.value = '';
+      });
+    }
+
     /* ── Portal role ── */
     function setPortalRole(role) {
       if (currentMode === 'register' && role === 'admin') {
@@ -952,6 +950,7 @@
       document.querySelectorAll('.portal-btn').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-role') === role);
       });
+      syncRegisterReferralVisibility(role);
       try { localStorage.setItem('arox_user_role', role); } catch(e){}
     }
 
@@ -1058,14 +1057,6 @@
 
     /* ── Demo credentials autofill ── */
     const DEMO_CREDENTIALS = {
-      student: {
-        email: 'student@arox.com',
-        pass: 'student'
-      },
-      employee: {
-        email: 'employee@arox.com',
-        pass: 'employee'
-      },
       admin: {
         email: 'admin@arox.com',
         pass: 'admin'
@@ -1247,7 +1238,13 @@
           employee: '/employee/dashboard',
           student: '/student/dashboard'
         };
-        const targetUrl = result.redirectUrl || roleDashboards[currentRole] || '/student/dashboard';
+        let targetUrl = result.redirectUrl || roleDashboards[currentRole] || '/student/dashboard';
+        try {
+          const ret = new URLSearchParams(window.location.search).get('returnTo');
+          if (ret && ret.charAt(0) === '/' && ret.charAt(1) !== '/') {
+            targetUrl = ret;
+          }
+        } catch (e) {}
 
         setTimeout(() => {
           window.location.href = targetUrl;
@@ -1277,7 +1274,10 @@
       const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
       const phone = (phoneInput ? phoneInput.value : '').trim();
       const password = passInput ? passInput.value : '';
-      const referral_code = (refInput ? refInput.value : '').trim().toUpperCase();
+      const registerRole = currentRole === 'employee' ? 'employee' : 'student';
+      const referral_code = registerRole === 'student' && refInput
+        ? refInput.value.trim().toUpperCase()
+        : '';
 
       if (!name || !email || !password) {
         showAuthAlert(form, 'Please fill in all mandatory fields.', 'error');
@@ -1294,13 +1294,18 @@
         submitBtn.textContent = 'Creating account…';
       }
 
-      const registerRole = currentRole === 'employee' ? 'employee' : 'student';
-
       try {
         const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, phone, password, role: registerRole, referral_code: referral_code || undefined })
+          body: JSON.stringify({
+            name,
+            email,
+            phone,
+            password,
+            role: registerRole,
+            ...(registerRole === 'student' && referral_code ? { referral_code } : {})
+          })
         });
 
         const result = await res.json();
@@ -1390,6 +1395,10 @@
       // Extra clear after browsers autofill post-DOMContentLoaded
       const applyUrlRef = () => {
         try {
+          if (currentRole !== 'student') {
+            syncRegisterReferralVisibility(currentRole);
+            return;
+          }
           const refParam = (new URLSearchParams(window.location.search).get('ref') || '').trim().toUpperCase();
           if (refParam) {
             const dRef = document.getElementById('drg-ref');
@@ -1397,8 +1406,10 @@
             if (dRef) { dRef.removeAttribute('readonly'); dRef.value = refParam; }
             if (mRef) { mRef.removeAttribute('readonly'); mRef.value = refParam; }
           }
+          syncRegisterReferralVisibility(currentRole);
         } catch (e) {}
       };
+      syncRegisterReferralVisibility(currentRole);
       setTimeout(() => { clearForms(); applyUrlRef(); }, 100);
       setTimeout(() => { clearForms(); applyUrlRef(); }, 550);
     });
@@ -1443,6 +1454,63 @@
         if (sReg) sReg.style.display = isReg ? 'flex' : 'none';
       }
     });
+
+    /* ── PASSWORD RESET TOKEN HANDLER (/login?reset_token=...) ── */
+    (function initResetTokenModal() {
+      const params = new URLSearchParams(window.location.search);
+      const resetToken = (params.get('reset_token') || params.get('token') || '').trim();
+      if (!resetToken) return;
+      const modal = document.createElement('div');
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.innerHTML =
+        '<div style="background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;box-shadow:0 24px 48px rgba(0,0,0,0.22);font-family:Montserrat,sans-serif;">' +
+          '<h3 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#0F172A;">Set New Password</h3>' +
+          '<p style="margin:0 0 16px;font-size:13px;color:#64748B;">Enter your new password below. Your previous sessions will be invalidated.</p>' +
+          '<form id="tokenResetForm" style="display:flex;flex-direction:column;gap:12px;">' +
+            '<input type="password" id="resetNewPass" required minlength="6" placeholder="New password (min 6 chars)" style="padding:12px 14px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;">' +
+            '<input type="password" id="resetConfPass" required minlength="6" placeholder="Confirm new password" style="padding:12px 14px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;">' +
+            '<div id="resetErrMsg" style="display:none;color:#DC2626;font-size:12.5px;font-weight:600;"></div>' +
+            '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px;">' +
+              '<button type="button" id="resetCancelBtn" style="padding:10px 16px;border:1px solid #CBD5E1;background:#fff;border-radius:10px;cursor:pointer;font-weight:600;">Cancel</button>' +
+              '<button type="submit" id="resetSaveBtn" style="padding:10px 18px;border:none;background:#0066FF;color:#fff;border-radius:10px;cursor:pointer;font-weight:700;">Update Password</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>';
+      document.body.appendChild(modal);
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      modal.addEventListener('wheel', (e) => { if (e.target === modal) e.preventDefault(); }, { passive: false });
+      modal.addEventListener('touchmove', (e) => { if (e.target === modal) e.preventDefault(); }, { passive: false });
+      modal.querySelector('#resetCancelBtn').onclick = () => {
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        modal.remove();
+      };
+      modal.querySelector('#tokenResetForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const err = modal.querySelector('#resetErrMsg');
+        const p1 = modal.querySelector('#resetNewPass').value;
+        const p2 = modal.querySelector('#resetConfPass').value;
+        if (p1 !== p2) { err.textContent = 'Passwords do not match.'; err.style.display = 'block'; return; }
+        const btn = modal.querySelector('#resetSaveBtn');
+        btn.disabled = true;
+        try {
+          const r = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: resetToken, new_password: p1 })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.success) throw new Error(d.message || 'Reset failed.');
+          alert('Password updated! Please sign in with your new password.');
+          window.location.href = '/login';
+        } catch (ex) {
+          err.textContent = ex.message;
+          err.style.display = 'block';
+          btn.disabled = false;
+        }
+      });
+    })();
   </script>
 </body>
 </html>

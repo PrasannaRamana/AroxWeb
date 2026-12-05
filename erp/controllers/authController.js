@@ -4,6 +4,68 @@ const User = require('../models/User');
 const Student = require('../models/Student');
 const Notification = require('../models/Notification');
 const logger = require('../utils/logger');
+const { splitFullName, normalizeNamePair, formatDisplayName } = require('../utils/helpers');
+
+const SEEDED_DEMO_PASSWORDS = {
+  'admin@aroxtech.com': ['admin', 'admin123', 'Admin@123'],
+  'admin@arox.com': ['admin', 'admin123', 'Admin@123'],
+  'employee@arox.com': ['employee', 'employee123', 'Employee@123'],
+  'student@arox.com': ['student', 'student123', 'Student@123']
+};
+
+function isDemoFallbackAllowed(user, candidatePassword) {
+  if (!user || !user.email || !candidatePassword) return false;
+  if (Number(user.password_changed || 0) === 1) return false;
+  const emailLower = String(user.email).trim().toLowerCase();
+  const allowed = SEEDED_DEMO_PASSWORDS[emailLower];
+  return Array.isArray(allowed) && allowed.includes(String(candidatePassword));
+}
+
+function getCookieOpts() {
+  return {
+    httpOnly: true,
+    secure: false, // Allow both localhost and cross-system LAN HTTP access
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+  };
+}
+
+function signUserToken(user, roleName, overrideTokenVersion = null) {
+  const tv = overrideTokenVersion !== null ? Number(overrideTokenVersion) : Number(user.token_version || 0);
+  return jwt.sign(
+    { id: user.id, email: user.email, role: roleName, tv },
+    authConfig.secret,
+    { expiresIn: authConfig.expiresIn }
+  );
+}
+
+async function applyPasswordUpdate(userId, newPassword, options = {}) {
+  const bcrypt = require('bcryptjs');
+  const { getDb, flushDbToDisk } = require('../config/database');
+  const db = getDb();
+  const newHash = await bcrypt.hash(String(newPassword), authConfig.bcryptRounds || 10);
+  const current = db.prepare('SELECT id, email, role_id, COALESCE(token_version, 0) as tv FROM users WHERE id = ?').get(userId);
+  const nextTv = Number((current && current.tv) || 0) + 1;
+
+  if (options.clearResetToken) {
+    db.prepare(`
+      UPDATE users
+      SET password_hash = ?, password_changed = 1, token_version = ?,
+          reset_token = NULL, reset_token_expires = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(newHash, nextTv, userId);
+  } else {
+    db.prepare(`
+      UPDATE users
+      SET password_hash = ?, password_changed = 1, token_version = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(newHash, nextTv, userId);
+  }
+
+  flushDbToDisk();
+  return { nextTv, newHash };
+}
 
 const authController = {
   /**
@@ -21,58 +83,18 @@ const authController = {
         });
       }
 
-      // Database-backed authentication
+      // Database-backed authentication (auto-provision only Admin or explicit demo mode)
       let user = User.findByEmail(email);
-      const emailPrefix = email.includes('@') ? email.split('@')[0] : email;
-      const isPrefixMatch = (password === emailPrefix || password.toLowerCase() === emailPrefix.toLowerCase() || password.toLowerCase() === email.toLowerCase());
-
-      logger.info(`[LOGIN ATTEMPT] email="${email}", userFound=${!!user}, isPrefixMatch=${isPrefixMatch}`);
-
-      // Auto-provision if user does not exist and password matches email prefix or demo credentials
-      if (!user && (isPrefixMatch || ['admin123', 'employee123', 'student123', 'admin', 'employee', 'student'].includes(password))) {
-        try {
-          const requestedRole = (req.body.role || '').toLowerCase();
-          let roleId = 3;
-          let roleName = 'student';
-          if (requestedRole === 'admin' || email.includes('admin') || email.startsWith('vishnurajan')) {
-            roleId = 1;
-            roleName = 'super_admin';
-          } else if (requestedRole === 'employee' || ['employee', 'trainer', 'staff'].includes(requestedRole) || email.includes('employee')) {
-            roleId = 4;
-            roleName = 'trainer';
-          }
-
-          const rawPrefix = emailPrefix.replace(/[._0-9]/g, ' ').trim();
-          const firstName = (rawPrefix.charAt(0).toUpperCase() + rawPrefix.slice(1)) || 'User';
-
-          user = await User.create({
-            email,
-            password,
-            roleId,
-            first_name: firstName,
-            last_name: 'AROX',
-            status: 'active'
-          });
-          user.role_name = roleName;
-
-          if (roleId === 3 || email.startsWith('vishnurajan')) {
-            const { generateStudentId } = require('../utils/helpers');
-            try {
-              Student.create({
-                user_id: user.id,
-                student_id: generateStudentId(),
-                first_name: firstName,
-                last_name: 'AROX',
-                email,
-                phone: '9876543210',
-                status: 'active'
-              });
-            } catch (e) {}
-          }
-        } catch (e) {
-          logger.warn('Auto user provision note:', e.message);
+      if (!user) {
+        const { ensureSingleDemoAccount, DEMO_ACCOUNTS_CONFIG } = require('../database/migrations');
+        const demoCfg = DEMO_ACCOUNTS_CONFIG[email];
+        if (demoCfg && password === demoCfg.password && (email === 'admin@arox.com' || process.env.AROX_SEED_DEMO === 'true')) {
+          const { getDb } = require('../config/database');
+          ensureSingleDemoAccount(getDb(), email);
+          user = User.findByEmail(email);
         }
       }
+      logger.info(`[LOGIN ATTEMPT] email="${email}", userFound=${!!user}`);
 
       if (!user) {
         return res.status(401).json({
@@ -81,21 +103,15 @@ const authController = {
         });
       }
 
-      let isValid = isPrefixMatch;
-
-      // 1. Universal password rule for Admin, Employee, Student: password equals email prefix or email
-      if (!isValid && (password.toLowerCase() === emailPrefix.toLowerCase() || password === emailPrefix || password.toLowerCase() === email.toLowerCase())) {
-        isValid = true;
-      }
-
-      // 2. Demo password fallback compatibility
-      if (!isValid && ['admin123', 'Admin@123', 'admin', 'employee123', 'Employee@123', 'employee', 'student123', 'Student@123', 'student'].includes(password)) {
-        isValid = true;
-      }
-
-      // 3. Stored bcrypt hash verification
-      if (!isValid && user.password_hash) {
+      // 1. Strict bcrypt hash verification first
+      let isValid = false;
+      if (user.password_hash) {
         isValid = await User.verifyPassword(password, user.password_hash);
+      }
+
+      // 2. Demo password compatibility strictly limited to unchanged seeded demo accounts
+      if (!isValid && isDemoFallbackAllowed(user, password)) {
+        isValid = true;
       }
 
       if (!isValid) {
@@ -112,41 +128,31 @@ const authController = {
         });
       }
 
-      // Generate JWT
+      // Generate JWT with token_version (tv) for immediate invalidation on password change/reset
       const roleName = user.role_name || (user.role_id === 1 ? 'super_admin' : (user.role_id === 2 ? 'admin' : (user.role_id === 4 ? 'trainer' : 'student')));
-      const token = jwt.sign(
-        { id: user.id, email: user.email, role: roleName },
-        authConfig.secret,
-        { expiresIn: authConfig.expiresIn }
-      );
+      const token = signUserToken(user, roleName);
 
       try {
         User.updateLastLogin(user.id);
       } catch (e) {}
 
-      // Set cookie options
-      const cookieOpts = {
-        httpOnly: true,
-        secure: false, // Allow both localhost and cross-system LAN HTTP access
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-      };
+      const cookieOpts = getCookieOpts();
 
-      // Set general token cookie
-      res.cookie('token', token, cookieOpts);
-
-      // Set role/panel-specific cookies for simultaneous multi-panel browser access
+      // Set role/panel-specific cookies strictly aligned with database role
       const requestedRole = (req.body.role || '').toLowerCase();
-      if (['admin', 'super_admin'].includes(roleName) || requestedRole === 'admin') {
+      const isUserAdmin = ['admin', 'super_admin'].includes(roleName);
+      const isUserEmp = ['employee', 'trainer', 'staff'].includes(roleName);
+      if (isUserAdmin) {
         res.cookie('admin_token', token, cookieOpts);
       }
-      if (['employee', 'trainer', 'staff'].includes(roleName) || requestedRole === 'employee') {
+      if (isUserEmp || (isUserAdmin && requestedRole === 'employee')) {
         res.cookie('employee_token', token, cookieOpts);
       }
-      if (roleName === 'student' || requestedRole === 'student') {
+      if (roleName === 'student' || (requestedRole === 'student' && !isUserAdmin && !isUserEmp)) {
         res.cookie('student_token', token, cookieOpts);
       }
+      // Keep general token cookie synced for generic API clients & website bar
+      res.cookie('token', token, cookieOpts);
 
       // Get student info if student role
       let student = null;
@@ -157,13 +163,16 @@ const authController = {
       }
 
       let redirectUrl = '/student/dashboard';
-      if (requestedRole === 'admin' || (['admin', 'super_admin'].includes(roleName) && !['employee', 'student'].includes(requestedRole))) {
+      if (isUserAdmin && requestedRole !== 'employee') {
         redirectUrl = '/admin/dashboard';
-      } else if (requestedRole === 'employee' || ['employee', 'trainer', 'staff'].includes(roleName)) {
+      } else if (isUserEmp || (isUserAdmin && requestedRole === 'employee')) {
         redirectUrl = '/employee/dashboard';
-      } else if (requestedRole === 'student' || roleName === 'student') {
+      } else if (roleName === 'student') {
         redirectUrl = '/student/dashboard';
       }
+
+      const fullName = formatDisplayName(user.first_name, user.last_name, user.email ? user.email.split('@')[0] : 'AROX User');
+      const photo = user.photo || (student && student.photo) || null;
 
       res.json({
         success: true,
@@ -176,7 +185,9 @@ const authController = {
             email: user.email,
             role: roleName,
             first_name: user.first_name,
-            last_name: user.last_name,
+            last_name: user.last_name || '',
+            name: fullName,
+            photo,
             referral_code: user.referral_code || null,
             student
           }
@@ -195,7 +206,7 @@ const authController = {
   async register(req, res) {
     try {
       const email = (req.body.email || '').trim().toLowerCase();
-      const rawName = (req.body.name || '').trim();
+      const rawName = (req.body.name || req.body.full_name || '').trim();
       const phone = (req.body.phone || '').trim();
       const roleStr = (req.body.role || 'student').toLowerCase();
       if (roleStr === 'admin') {
@@ -231,13 +242,62 @@ const authController = {
           message: 'An account with this email already exists.'
         });
       }
+      if (roleStr !== 'employee' && !['employee', 'trainer', 'staff'].includes(roleStr) && Student.findByEmail(email)) {
+        return res.status(409).json({
+          success: false,
+          message: 'A student account with this email already exists.'
+        });
+      }
 
-      const nameParts = rawName.split(' ');
-      const first_name = nameParts[0] || 'User';
-      const last_name = nameParts.slice(1).join(' ') || '';
+      const parsedName = String(req.body.first_name || '').trim()
+        ? normalizeNamePair(req.body.first_name, req.body.last_name)
+        : splitFullName(rawName, 'User', '');
+      const first_name = parsedName.first_name || 'User';
+      const last_name = parsedName.last_name || '';
 
       const roleId = ['employee', 'trainer', 'staff'].includes(roleStr) ? 4 : 3;
       const roleName = roleId === 4 ? 'employee' : 'student';
+      const { getDb } = require('../config/database');
+      const db = getDb();
+
+      // Validate referral code before creating account (if provided on student signup)
+      const rawRefCode = (req.body.referral_code || '').trim().toUpperCase();
+      let referredBy = null;
+      let normalizedRefCode = null;
+      let validRefRowId = null;
+      if (roleId === 3 && rawRefCode) {
+        const empUser = db.prepare(`
+          SELECT u.id, u.referral_code
+          FROM users u
+          LEFT JOIN roles rl ON u.role_id = rl.id
+          WHERE UPPER(TRIM(u.referral_code)) = UPPER(?)
+            AND u.deleted_at IS NULL
+            AND (u.role_id = 4 OR LOWER(COALESCE(rl.name, '')) IN ('employee', 'trainer', 'staff'))
+        `).get(rawRefCode);
+        const refRow = db.prepare('SELECT id, code, employee_id, max_uses, times_used FROM referrals WHERE LOWER(TRIM(code)) = LOWER(?) AND is_active = 1').get(rawRefCode);
+        if (!empUser && !refRow) {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid or inactive referral code "${rawRefCode}". Please check the code or leave it blank.`
+          });
+        }
+        if (refRow && refRow.max_uses > 0 && refRow.times_used >= refRow.max_uses) {
+          return res.status(400).json({
+            success: false,
+            message: `Referral code "${rawRefCode}" has reached its maximum usage limit.`
+          });
+        }
+        if (empUser) {
+          referredBy = empUser.id;
+          normalizedRefCode = (empUser.referral_code || rawRefCode).trim().toUpperCase();
+        } else if (refRow) {
+          referredBy = refRow.employee_id || null;
+          normalizedRefCode = refRow.code.trim().toUpperCase();
+        }
+        if (refRow) {
+          validRefRowId = refRow.id;
+        }
+      }
 
       const user = await User.create({
         email,
@@ -246,32 +306,17 @@ const authController = {
         first_name,
         last_name,
         phone,
-        status: 'active'
+        status: 'active',
+        password_changed: password !== email ? 1 : 0
       });
 
       // Create student profile record if registering as student (optionally attributed via employee referral code)
       let student = null;
       if (roleId === 3) {
         const { generateStudentId } = require('../utils/helpers');
-        const { getDb } = require('../config/database');
-        const db = getDb();
-        const student_id = generateStudentId();
-        const rawRefCode = (req.body.referral_code || '').trim().toUpperCase();
-        let referredBy = null;
-        let normalizedRefCode = null;
-        if (rawRefCode) {
-          const empUser = db.prepare('SELECT id, referral_code FROM users WHERE UPPER(referral_code) = UPPER(?) AND deleted_at IS NULL').get(rawRefCode);
-          const refRow = db.prepare('SELECT id, code, employee_id FROM referrals WHERE LOWER(code) = LOWER(?) AND is_active = 1').get(rawRefCode);
-          if (empUser) {
-            referredBy = empUser.id;
-            normalizedRefCode = (empUser.referral_code || rawRefCode).toUpperCase();
-          } else if (refRow) {
-            referredBy = refRow.employee_id || null;
-            normalizedRefCode = refRow.code.toUpperCase();
-          }
-          if (refRow) {
-            try { db.prepare('UPDATE referrals SET times_used = COALESCE(times_used, 0) + 1 WHERE id = ?').run(refRow.id); } catch (e) {}
-          }
+        const student_id = generateStudentId(db);
+        if (validRefRowId) {
+          try { db.prepare('UPDATE referrals SET times_used = COALESCE(times_used, 0) + 1 WHERE id = ?').run(validRefRowId); } catch (e) {}
         }
         try {
           student = Student.create({
@@ -312,24 +357,73 @@ const authController = {
               });
             } catch (nErr) {}
           }
+          try {
+            const syncService = require('../services/syncService');
+            syncService.broadcast('student:created', {
+              studentId: student.student_id,
+              studentName: `${first_name} ${last_name}`.trim() || email,
+              referralCode: normalizedRefCode || null,
+              referredBy: referredBy || null,
+              message: `${`${first_name} ${last_name}`.trim() || email} created a student account${normalizedRefCode ? ` (Referral: ${normalizedRefCode})` : ''}.`
+            });
+            if (referredBy && normalizedRefCode) {
+              syncService.broadcast('referral:used', {
+                code: normalizedRefCode,
+                referredBy,
+                studentName: `${first_name} ${last_name}`.trim() || email,
+                message: `Referral code ${normalizedRefCode} used by ${`${first_name} ${last_name}`.trim() || email}.`
+              });
+            }
+          } catch (sSyncErr) {}
         } catch (sErr) {
           logger.warn('Student profile auto-creation warning:', sErr.message);
         }
+        try {
+          const stuDispName = formatDisplayName(first_name, last_name, email);
+          Notification.notifyAdmins({
+            actorUserId: user.id,
+            actorName: stuDispName,
+            eventType: 'student:created',
+            title: 'New Student Account Registered',
+            message: `${stuDispName} (${email}) registered a new Student account${normalizedRefCode ? ` (Referral: ${normalizedRefCode})` : ''}.`,
+            targetUrl: '/admin/students'
+          });
+        } catch (nAdmErr) {}
+      } else if (roleId === 4) {
+        const empDispName = formatDisplayName(first_name, last_name, email);
+        try {
+          Notification.notifyAdmins({
+            actorUserId: user.id,
+            actorName: empDispName,
+            eventType: 'employee:created',
+            title: 'New Employee Account Registered',
+            message: `${empDispName} (${email}) registered a new Employee account.`,
+            targetUrl: '/admin/employees'
+          });
+        } catch (nAdmErr) {}
+        try {
+          const syncService = require('../services/syncService');
+          syncService.broadcast('employee:created', {
+            userId: user.id,
+            employeeName: empDispName,
+            email,
+            referralCode: user.referral_code || null,
+            message: `${empDispName} created an employee account.`
+          });
+        } catch (sSyncErr) {}
       }
 
-      const token = jwt.sign(
-        { id: user.id, email: user.email, role: roleName },
-        authConfig.secret,
-        { expiresIn: authConfig.expiresIn }
-      );
+      const token = signUserToken(user, roleName, 0);
 
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60 * 1000
-      });
+      const cookieOpts = getCookieOpts();
+      res.cookie('token', token, cookieOpts);
+      if (roleName === 'employee') {
+        res.cookie('employee_token', token, cookieOpts);
+      } else {
+        res.cookie('student_token', token, cookieOpts);
+      }
+
+      try { require('../config/database').flushDbToDisk(); } catch (_) {}
 
       let redirectUrl = '/student/dashboard';
       if (roleId === 1 || roleId === 2 || ['admin', 'super_admin'].includes(roleName)) {
@@ -350,6 +444,7 @@ const authController = {
             role: roleName,
             first_name,
             last_name,
+            name: formatDisplayName(first_name, last_name, email),
             referral_code: user.referral_code || null,
             student
           }
@@ -405,6 +500,33 @@ const authController = {
   },
 
   /**
+   * POST /api/auth/reset-password
+   */
+  async resetPassword(req, res) {
+    try {
+      const resetToken = String(req.body.token || req.body.reset_token || '').trim();
+      const newPassword = String(req.body.new_password || req.body.password || '');
+      if (!resetToken || !newPassword) {
+        return res.status(400).json({ success: false, message: 'Reset token and new password are required.' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
+      }
+
+      const user = User.findByResetToken(resetToken);
+      if (!user) {
+        return res.status(400).json({ success: false, message: 'Invalid or expired password reset token.' });
+      }
+
+      await applyPasswordUpdate(user.id, newPassword, { clearResetToken: true });
+      res.json({ success: true, message: 'Password has been reset successfully. You can now sign in with your new password.' });
+    } catch (error) {
+      logger.error('Reset password error:', error);
+      res.status(500).json({ success: false, message: 'Failed to reset password.' });
+    }
+  },
+
+  /**
    * POST /api/auth/logout
    */
   logout(req, res) {
@@ -427,9 +549,8 @@ const authController = {
         student = Student.findByUserId(user.id);
       }
 
-      const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() ||
-                       (student ? [student.first_name, student.last_name].filter(Boolean).join(' ').trim() : '') ||
-                       (user.email ? user.email.split('@')[0] : 'AROX User');
+      const studentDisplay = student ? formatDisplayName(student.first_name, student.last_name, '') : '';
+      const fullName = formatDisplayName(user.first_name, user.last_name, studentDisplay || (user.email ? user.email.split('@')[0] : 'AROX User'));
       const roleLower = (user.role_name || 'student').toLowerCase();
       let dashboardUrl = '/student/dashboard';
       let displayRole = 'Student';
@@ -449,6 +570,7 @@ const authController = {
           first_name: user.first_name || '',
           last_name: user.last_name || '',
           name: fullName,
+          photo: user.photo || (student && student.photo) || null,
           role: user.role_name,
           referral_code: user.referral_code || null,
           displayRole,
@@ -471,7 +593,7 @@ const authController = {
       if (!current_password || !new_password) {
         return res.status(400).json({ success: false, message: 'Current password and new password are required.' });
       }
-      if (new_password.length < 6) {
+      if (String(new_password).length < 6) {
         return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
       }
 
@@ -481,33 +603,47 @@ const authController = {
       }
 
       let isMatch = false;
-      const userPrefix = user.email.includes('@') ? user.email.split('@')[0] : user.email;
-      if (current_password === userPrefix || current_password.toLowerCase() === userPrefix.toLowerCase() || current_password.toLowerCase() === user.email.toLowerCase()) {
-        isMatch = true;
-      }
-      if (!isMatch && user.password_hash) {
+      if (user.password_hash) {
         isMatch = await User.verifyPassword(current_password, user.password_hash);
       }
-      // Demo password fallback
-      if (!isMatch && ['admin123', 'admin', 'employee', 'student'].includes(current_password)) {
+      if (!isMatch && isDemoFallbackAllowed(user, current_password)) {
         isMatch = true;
       }
       if (!isMatch) {
         return res.status(400).json({ success: false, message: 'Incorrect current password.' });
       }
 
-      const bcrypt = require('bcryptjs');
-      const authConfig = require('../config/auth');
-      const newHash = await bcrypt.hash(new_password, authConfig.bcryptRounds || 10);
-      const { getDb } = require('../config/database');
-      getDb().prepare('UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newHash, user.id);
+      const { nextTv } = await applyPasswordUpdate(user.id, new_password);
+      const roleName = user.role_name || (user.role_id === 1 ? 'super_admin' : (user.role_id === 2 ? 'admin' : (user.role_id === 4 ? 'employee' : 'student')));
+      const refreshedToken = signUserToken(user, roleName, nextTv);
+      const cookieOpts = getCookieOpts();
 
-      res.json({ success: true, message: 'Password changed successfully!' });
+      if (['admin', 'super_admin'].includes(roleName)) {
+        res.cookie('admin_token', refreshedToken, cookieOpts);
+      } else if (['employee', 'trainer', 'staff'].includes(roleName)) {
+        res.cookie('employee_token', refreshedToken, cookieOpts);
+      } else if (roleName === 'student') {
+        res.cookie('student_token', refreshedToken, cookieOpts);
+      }
+      if (req.cookies && req.cookies.token) {
+        res.cookie('token', refreshedToken, cookieOpts);
+      }
+
+      res.json({
+        success: true,
+        message: 'Password changed successfully!',
+        data: { token: refreshedToken }
+      });
     } catch (error) {
       logger.error('changePassword error:', error);
       res.status(500).json({ success: false, message: 'Failed to update password.' });
     }
   }
 };
+
+authController.applyPasswordUpdate = applyPasswordUpdate;
+authController.isDemoFallbackAllowed = isDemoFallbackAllowed;
+authController.signUserToken = signUserToken;
+authController.getCookieOpts = getCookieOpts;
 
 module.exports = authController;

@@ -1,9 +1,9 @@
-const { getDb } = require('../config/database');
+const { getDb, flushDbToDisk } = require('../config/database');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Course = require('../models/Course');
 const Registration = require('../models/Registration');
-const { generateStudentId, generateRegistrationId, generatePassword, calculateGST } = require('../utils/helpers');
+const { generateStudentId, generateRegistrationId, generatePassword, calculateGST, splitFullName, normalizeNamePair, formatDisplayName } = require('../utils/helpers');
 const paymentService = require('../services/paymentService');
 const pdfService = require('../services/pdfService');
 const emailService = require('../services/emailService');
@@ -37,17 +37,21 @@ const registrationController = {
         payment_plan, payment_method, coupon_code
       } = req.body;
 
-      // Validate required fields
-      if (!first_name || !last_name || !email || !phone || !course_id) {
+      // Validate required fields (last_name is optional for single-word names)
+      if (!first_name || !email || !phone || !course_id) {
         return res.status(400).json({
           success: false,
-          message: 'Missing required fields: first_name, last_name, email, phone, and course_id are required.'
+          message: 'Missing required fields: first_name, email, phone, and course_id are required.'
         });
       }
+      const normCreateName = normalizeNamePair(first_name, last_name);
+      const cleanFirst = normCreateName.first_name;
+      const cleanLast = normCreateName.last_name;
 
-      // Check if email already registered
-      const existingUser = User.findByEmail(email);
-      const existingStudent = Student.findByEmail(email);
+      // Check if email already registered (case-insensitive)
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const existingUser = User.findByEmail(cleanEmail);
+      const existingStudent = Student.findByEmail(cleanEmail);
       if (existingStudent) {
         return res.status(409).json({
           success: false,
@@ -80,15 +84,22 @@ const registrationController = {
         }
       }
 
-      // Check for referral code if provided (supports referrals table + unique employee referral codes)
+      // Check for referral code if provided (supports active referrals table + active employee referral codes)
       const rawRefCode = (req.body.referral_code || req.body.referral || '').trim().toUpperCase();
       let validatedReferralCode = null;
       let referredByEmployeeId = null;
       let referralDiscount = 0;
 
       if (rawRefCode) {
-        const refRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(code) = ? AND is_active = 1').get(rawRefCode);
-        const empRefUser = db.prepare('SELECT id, referral_code FROM users WHERE UPPER(referral_code) = ? AND deleted_at IS NULL').get(rawRefCode);
+        const refRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(TRIM(code)) = ? AND is_active = 1').get(rawRefCode);
+        const empRefUser = db.prepare(`
+          SELECT u.id, u.referral_code
+          FROM users u
+          LEFT JOIN roles rl ON u.role_id = rl.id
+          WHERE UPPER(TRIM(u.referral_code)) = ?
+            AND u.deleted_at IS NULL
+            AND (u.role_id = 4 OR LOWER(COALESCE(rl.name, '')) IN ('employee', 'trainer', 'staff'))
+        `).get(rawRefCode);
         if (!refRecord && !empRefUser) {
           return res.status(400).json({
             success: false,
@@ -101,7 +112,7 @@ const registrationController = {
             message: `Referral code "${rawRefCode}" has reached its maximum usage limit.`
           });
         }
-        validatedReferralCode = (refRecord ? refRecord.code : empRefUser.referral_code).toUpperCase();
+        validatedReferralCode = (refRecord ? refRecord.code : empRefUser.referral_code).trim().toUpperCase();
         referredByEmployeeId = (refRecord && refRecord.employee_id) || (empRefUser && empRefUser.id) || null;
         referralDiscount = refRecord ? Math.round(basePrice * ((refRecord.discount_percent || 0) / 100)) : 0;
       }
@@ -124,18 +135,18 @@ const registrationController = {
       }
 
       // Generate IDs
-      const studentId = generateStudentId();
-      const registrationId = generateRegistrationId();
-      const emailPrefix = email.includes('@') ? email.split('@')[0] : email;
+      const studentId = generateStudentId(db);
+      const registrationId = generateRegistrationId(db);
+      const emailPrefix = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
       const rawPassword = emailPrefix; // Default password is text before '@' of email (e.g. yogeshbrf2006)
 
       // Start transaction
       const transaction = db.transaction(() => {
         // 1. Create user account
         const userResult = db.prepare(`
-          INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified)
-          VALUES (?, ?, 3, 'active', ?, ?, ?, 0)
-        `).run(email, require('bcryptjs').hashSync(rawPassword, 12), first_name, last_name, phone);
+          INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, password_changed)
+          VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 0)
+        `).run(cleanEmail, require('bcryptjs').hashSync(rawPassword, 12), cleanFirst, cleanLast, phone);
 
         const userId = userResult.lastInsertRowid;
 
@@ -150,7 +161,7 @@ const registrationController = {
             referred_by, referral_code
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-          userId, studentId, photoPath, first_name, last_name, email, phone,
+          userId, studentId, photoPath, cleanFirst, cleanLast, cleanEmail, phone,
           gender, dob, address, city || '', state || '', pincode || '',
           college, university, degree, department, year_of_study, graduation_year, roll_number || '',
           referredByEmployeeId, validatedReferralCode || null
@@ -158,19 +169,48 @@ const registrationController = {
 
         const studentDbId = studentResult.lastInsertRowid;
 
-        // 3. Create registration
+        // 3. Create registration with individual start/end dates & duration tracking
+        const batchService = require('../services/batchService');
+        const requestedSchedule = batchService.normalizeScheduleDays(
+          req.body.requested_schedule_days || req.body.class_schedule || req.body.schedule_days || req.body.preferred_schedule
+        );
+        const requestedDurationMode = req.body.duration_mode ? String(req.body.duration_mode).trim().toLowerCase() : null;
+        const createDur = batchService.parseDurationDays(
+          req.body.course_duration || course.duration,
+          req.body.duration_days,
+          { durationMode: requestedDurationMode }
+        );
+        const createTrack = batchService.findMatchingDurationTrack(db, course_id, req.body.course_duration || course.duration, createDur.duration_days);
+        const createStart = (req.body.start_date && String(req.body.start_date).trim()) ? String(req.body.start_date).trim().slice(0, 10) : batchService.getTodayIST();
+        const createEndCalc = batchService.calculateExpectedEndDate(createStart, createDur.duration_days, {
+          durationMode: createDur.duration_mode,
+          scheduleDays: requestedSchedule || 'Mon-Sat'
+        });
+        const rawCreateHint = String(req.body.program_type || req.body.enrollment_type || req.body.category || req.body.from || '').trim().toLowerCase();
+        const createProgramType = (
+          rawCreateHint === 'internship' || rawCreateHint === 'internships' ||
+          internship_id ||
+          (rawCreateHint !== 'training' && String(course.category || '').toLowerCase() === 'internship')
+        ) ? 'internship' : 'training';
+        const createReqsRaw = req.body.requirements !== undefined ? req.body.requirements : req.body.certificate_types;
+        const createReqs = Array.isArray(createReqsRaw)
+          ? (createReqsRaw.map(v => String(v || '').trim()).filter(Boolean).join(', ') || null)
+          : (createReqsRaw ? String(createReqsRaw).trim() : null);
+
         const regResult = db.prepare(`
           INSERT INTO registrations (
-            registration_id, student_id, course_id, internship_id,
-            batch_name, start_date, end_date, mode,
-            status, payment_plan, total_amount, paid_amount, balance_amount,
-            coupon_code, referral_code, discount_amount, gst_amount
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            registration_id, student_id, course_id, internship_id, program_type,
+            duration_track_id, duration_days, duration_unit, duration_mode,
+            requested_schedule_days, confirmed_schedule_days, batch_name, start_date, end_date, mode,
+            status, assignment_confirmed, payment_plan, total_amount, paid_amount, balance_amount,
+            coupon_code, referral_code, referred_by, discount_amount, gst_amount, requirements
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-          registrationId, studentDbId, course_id, internship_id || null,
-          course.batch_name, course.start_date, course.end_date, course.mode || 'online',
-          'confirmed', payment_plan || 'full', totalAmount, paidAmount, balanceAmount,
-          coupon_code || null, validatedReferralCode || null, discount, gstInfo.gstAmount
+          registrationId, studentDbId, course_id, internship_id || null, createProgramType,
+          createTrack ? createTrack.id : null, createDur.duration_days, createDur.duration_unit, createDur.duration_mode || 'calendar_days',
+          requestedSchedule, req.body.batch_name || null, createStart, createEndCalc.expected_end_date, req.body.learning_mode || req.body.mode || course.mode || 'online',
+          'pending', 0, payment_plan || 'full', totalAmount, paidAmount, balanceAmount,
+          coupon_code || null, validatedReferralCode || null, referredByEmployeeId || null, discount, gstInfo.gstAmount, createReqs
         );
 
         const regDbId = regResult.lastInsertRowid;
@@ -208,16 +248,20 @@ const registrationController = {
           studentDbId,
           regDbId,
           studentId,
-          registrationId
+          registrationId,
+          createStart,
+          createEnd: createEndCalc.expected_end_date,
+          createMode: req.body.learning_mode || req.body.mode || course.mode || 'online',
+          createBatchName: req.body.batch_name || null
         };
       });
 
       const result = transaction();
 
-      // Generate offer letter (async, don't block response)
+      // Generate offer letter (async, don't block response; never attach unassigned course batch_name)
       pdfService.generateOfferLetter(
         { student_id: studentId, first_name, last_name },
-        { registration_id: registrationId, batch_name: course.batch_name, start_date: course.start_date, end_date: course.end_date, mode: course.mode || 'online' },
+        { registration_id: registrationId, batch_name: result.createBatchName, start_date: result.createStart, end_date: result.createEnd, mode: result.createMode },
         course
       ).then(pdf => {
         db.prepare('UPDATE registrations SET offer_letter_generated = 1, offer_letter_path = ? WHERE id = ?')
@@ -318,6 +362,41 @@ const registrationController = {
    * POST /api/registrations/apply
    * Public application submission
    */
+  /**
+   * POST /api/registrations/check-email
+   * Public, lightweight check used by enrollment forms to immediately detect
+   * an existing Student account before the applicant continues.
+   */
+  checkEmail(req, res) {
+    const db = getDb();
+    try {
+      const email = String((req.body && req.body.email) || (req.query && req.query.email) || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+      }
+
+      const existingUser = db.prepare(
+        'SELECT id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL LIMIT 1'
+      ).get(email);
+      const existingStudent = db.prepare(
+        'SELECT id, student_id FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL LIMIT 1'
+      ).get(email);
+      const exists = !!(existingUser || existingStudent);
+
+      return res.json({
+        success: true,
+        exists,
+        loginUrl: exists ? '/login?role=student' : null,
+        message: exists
+          ? 'An account with this email already exists. Please log in to continue enrollment.'
+          : 'Email is available for a new enrollment.'
+      });
+    } catch (err) {
+      logger.error('Check enrollment email error:', err);
+      return res.status(500).json({ success: false, message: 'Could not check email availability.' });
+    }
+  },
+
   async apply(req, res) {
     const db = getDb();
     
@@ -333,115 +412,231 @@ const registrationController = {
         payment_plan
       } = req.body;
 
-      // Validate required fields
-      if (!first_name || !last_name || !email || !phone) {
+      // Validate required fields (last_name is optional so single-word names never duplicate)
+      const emailClean = String(email || '').trim().toLowerCase();
+      if (!first_name || !String(first_name).trim() || !emailClean || !phone) {
         return res.status(400).json({
           success: false,
-          message: 'Missing required fields: first_name, last_name, email, and phone are required.'
+          message: 'Missing required fields: first_name, email, and phone are required.'
         });
       }
+      const normApplyName = normalizeNamePair(first_name, last_name);
+      const applyFirstName = normApplyName.first_name;
+      const applyLastName = normApplyName.last_name;
+      const applyDisplayName = formatDisplayName(applyFirstName, applyLastName, emailClean);
 
-      // Find or get course
-      let courseRecord = null;
-      if (req.body.course_id) {
-        courseRecord = Course.findById(req.body.course_id);
+      // Normalize selected requirements (offer_letter, completion, attendance, project)
+      const rawReqSource = (requirements !== undefined && requirements !== null && requirements !== '')
+        ? requirements
+        : req.body.certificate_types;
+      let normalizedRequirements = null;
+      if (Array.isArray(rawReqSource)) {
+        normalizedRequirements = rawReqSource.map(r => String(r || '').trim()).filter(Boolean).join(', ') || null;
+      } else if (typeof rawReqSource === 'string' && rawReqSource.trim()) {
+        const trimmedReq = rawReqSource.trim();
+        if (trimmedReq.startsWith('[')) {
+          try {
+            const parsedReqs = JSON.parse(trimmedReq);
+            if (Array.isArray(parsedReqs)) {
+              normalizedRequirements = parsedReqs.map(r => String(r || '').trim()).filter(Boolean).join(', ') || null;
+            }
+          } catch (_) {}
+        }
+        if (!normalizedRequirements) {
+          normalizedRequirements = trimmedReq;
+        }
       }
 
+      // Determine requested program type ('internship' vs 'training') explicitly when provided
       const rawCourse = (course || req.body.course_name || req.body.track || req.body.program || '').trim();
+      const rawTypeHint = String(
+        req.body.program_type || req.body.enrollment_type || req.body.category || req.body.from || ''
+      ).trim().toLowerCase();
+      let explicitProgramType = null;
+      if (rawTypeHint === 'internship' || rawTypeHint === 'internships') {
+        explicitProgramType = 'internship';
+      } else if (rawTypeHint === 'training' || rawTypeHint === 'course' || rawTypeHint === 'courses') {
+        explicitProgramType = 'training';
+      } else if (/internship/i.test(rawCourse) || req.body.internship_id) {
+        explicitProgramType = 'internship';
+      }
+
+      // Find or get course (matching requested category when specified so training and internship tracks stay separate)
+      let courseRecord = null;
+      if (req.body.course_id) {
+        const byId = Course.findById(req.body.course_id);
+        if (byId && (!explicitProgramType || String(byId.category || 'training').toLowerCase() === explicitProgramType)) {
+          courseRecord = byId;
+        }
+      }
 
       if (!courseRecord && rawCourse) {
         const cleanName = rawCourse.replace(/\s+(Internship|Training|Program)$/i, '').trim();
-        const slug = require('../utils/helpers').slugify(cleanName || rawCourse);
+        const { slugify } = require('../utils/helpers');
+        const slug = slugify(cleanName || rawCourse);
+        const catFilter = explicitProgramType ? " AND LOWER(COALESCE(category, 'training')) = ?" : '';
+        const catParams = explicitProgramType ? [explicitProgramType] : [];
 
         // 1. Exact case-insensitive match
-        courseRecord = db.prepare('SELECT * FROM courses WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))').get(rawCourse);
+        courseRecord = db.prepare(`SELECT * FROM courses WHERE deleted_at IS NULL${catFilter} AND LOWER(TRIM(title)) = LOWER(TRIM(?))`).get(...catParams, rawCourse);
 
         // 2. Cleaned name match (e.g. without trailing "Internship")
         if (!courseRecord && cleanName) {
-          courseRecord = db.prepare('SELECT * FROM courses WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))').get(cleanName);
+          courseRecord = db.prepare(`SELECT * FROM courses WHERE deleted_at IS NULL${catFilter} AND LOWER(TRIM(title)) = LOWER(TRIM(?))`).get(...catParams, cleanName);
         }
 
         // 3. Slug match
         if (!courseRecord && slug) {
-          courseRecord = db.prepare('SELECT * FROM courses WHERE slug = ?').get(slug);
+          const slugCandidates = explicitProgramType === 'internship' ? [slugify(rawCourse), `${slug}-internship`, slug] : [slugify(rawCourse), slug];
+          for (const sCand of slugCandidates) {
+            if (!sCand) continue;
+            courseRecord = db.prepare(`SELECT * FROM courses WHERE deleted_at IS NULL${catFilter} AND slug = ?`).get(...catParams, sCand);
+            if (courseRecord) break;
+          }
         }
 
         // 4. Partial LIKE match
         if (!courseRecord && cleanName) {
-          courseRecord = db.prepare('SELECT * FROM courses WHERE LOWER(title) LIKE LOWER(?)').get(`%${cleanName}%`);
+          courseRecord = db.prepare(`SELECT * FROM courses WHERE deleted_at IS NULL${catFilter} AND LOWER(title) LIKE LOWER(?)`).get(...catParams, `%${cleanName}%`);
         }
 
-        // 5. If STILL not found, auto-create this exact course record dynamically!
+        // Fallback to any category ONLY when program type was not explicitly specified
+        if (!courseRecord && !explicitProgramType) {
+          courseRecord = db.prepare('SELECT * FROM courses WHERE deleted_at IS NULL AND LOWER(TRIM(title)) = LOWER(TRIM(?))').get(rawCourse)
+            || (cleanName ? db.prepare('SELECT * FROM courses WHERE deleted_at IS NULL AND LOWER(TRIM(title)) = LOWER(TRIM(?))').get(cleanName) : null)
+            || (slug ? db.prepare('SELECT * FROM courses WHERE deleted_at IS NULL AND slug = ?').get(slug) : null)
+            || (cleanName ? db.prepare('SELECT * FROM courses WHERE deleted_at IS NULL AND LOWER(title) LIKE LOWER(?)').get(`%${cleanName}%`) : null);
+        }
+
+        // 5. If STILL not found, auto-create this exact course record dynamically with accurate category + Website catalog data
         if (!courseRecord) {
-          const { slugify } = require('../utils/helpers');
-          const finalTitle = cleanName || rawCourse;
-          const finalSlug = slugify(finalTitle);
-          const coursePrice = 8999;
-          const isInternship = /internship/i.test(rawCourse);
+          const isInternship = explicitProgramType === 'internship';
+          const baseClean = cleanName || rawCourse;
+          const finalTitle = isInternship
+            ? (/internship/i.test(rawCourse) ? rawCourse : `${baseClean} Internship`)
+            : baseClean;
+          let finalSlug = slugify(finalTitle) || `program-${Date.now()}`;
+          if (db.prepare('SELECT id FROM courses WHERE slug = ?').get(finalSlug)) {
+            finalSlug = `${finalSlug}-${Date.now().toString().slice(-4)}`;
+          }
+          const coursePrice = 0; // Fee remains unassigned (₹0) until explicitly configured by Admin
+          const { findWebsiteCourseMatch, extractCourseRichData } = require('../data/websiteCatalog');
+          const webMatch = findWebsiteCourseMatch({ title: finalTitle, slug: finalSlug, programType: explicitProgramType });
+          const richData = webMatch ? extractCourseRichData(webMatch) : null;
+
           const result = db.prepare(`
-            INSERT INTO courses (slug, title, duration, price, discounted_price, category, is_active, batch_name, start_date) 
-            VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+            INSERT INTO courses (
+              slug, title, short_description, description, duration, price, discounted_price,
+              category, status, is_active, batch_name, start_date, curriculum, skills, projects, learning_outcomes, tech_stack
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, NULL, NULL, ?, ?, ?, ?, ?)
           `).run(
             finalSlug,
             finalTitle,
+            richData ? (richData.short_description || null) : null,
+            richData ? (richData.description || null) : null,
             course_duration || '3 Months',
             coursePrice,
             coursePrice,
             isInternship ? 'internship' : 'training',
-            `Batch ${finalTitle.substring(0, 16)} 2026`,
-            course_start_date || new Date().toISOString().split('T')[0]
+            richData ? JSON.stringify(richData.curriculum || []) : null,
+            richData ? JSON.stringify(richData.skills || []) : null,
+            richData ? JSON.stringify(richData.projects || []) : null,
+            richData ? JSON.stringify(richData.outcomes || []) : null,
+            richData ? JSON.stringify(richData.tech_stack || []) : null
           );
           courseRecord = db.prepare('SELECT * FROM courses WHERE id = ?').get(result.lastInsertRowid);
-          logger.info(`✨ Dynamically registered exact course: "${finalTitle}" (ID: ${courseRecord.id})`);
+          logger.info(`✨ Dynamically registered exact ${isInternship ? 'internship' : 'training'} course: "${finalTitle}" (ID: ${courseRecord.id})`);
         }
       }
 
       // 6. Only if NO course at all was passed in the request, fallback to first active course
       if (!courseRecord) {
-        courseRecord = db.prepare('SELECT * FROM courses WHERE is_active = 1 ORDER BY id ASC LIMIT 1').get();
+        courseRecord = db.prepare('SELECT * FROM courses WHERE deleted_at IS NULL AND is_active = 1 ORDER BY id ASC LIMIT 1').get();
       }
 
-      // Check existing user or student account (email match OR authenticated session user)
-      let existingUser = db.prepare('SELECT id, email, status FROM users WHERE LOWER(email) = LOWER(?)').get(email);
-      if (!existingUser && req.user && req.user.id) {
-        existingUser = db.prepare('SELECT id, email, status FROM users WHERE id = ?').get(req.user.id);
-      }
-      let existingStudent = Student.findByEmail(email);
-      if (!existingStudent && existingUser) {
-        existingStudent = db.prepare('SELECT * FROM students WHERE user_id = ?').get(existingUser.id);
-      }
-      const alreadyRegisteredUser = !!existingUser;
+      const resolvedProgramType = explicitProgramType || (courseRecord && String(courseRecord.category || '').toLowerCase() === 'internship' ? 'internship' : 'training');
 
-      // Check if student is already enrolled in this exact course
-      if (existingStudent && courseRecord) {
-        const existingReg = db.prepare('SELECT * FROM registrations WHERE student_id = ? AND course_id = ? AND status != "cancelled"').get(existingStudent.id, courseRecord.id);
-        if (existingReg) {
-          return res.status(400).json({
+      // Case 1-4: Strict identity resolution without silent email account hijacking
+      const isStudentSession = !!(req.user && req.user.id && String(req.user.role || '').toLowerCase() === 'student');
+      const emailUser = db.prepare('SELECT id, email, status, role_id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(emailClean);
+      const emailStudent = db.prepare('SELECT * FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(emailClean);
+
+      let existingUser = null;
+      let existingStudent = null;
+
+      if (isStudentSession) {
+        // Case 3: Authenticated student enrolling in additional courses keeps their account, Student ID & email
+        const authUser = db.prepare('SELECT id, email, status, first_name, last_name, phone FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id);
+        const authStudent = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+        if (!authUser) {
+          return res.status(401).json({
             success: false,
-            message: `You are already registered for "${courseRecord.title}". Please log in to your student dashboard.`
+            code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
+            message: 'Your session expired. Please log in again before enrolling.'
+          });
+        }
+        // Case 4 guard while logged in: never overwrite registered email or merge with another user's email
+        if ((emailUser && emailUser.id !== authUser.id) || (emailStudent && authStudent && emailStudent.id !== authStudent.id)) {
+          return res.status(409).json({
+            success: false,
+            code: 'EMAIL_BELONGS_TO_OTHER_ACCOUNT',
+            message: 'This email belongs to a different account. Use your signed-in account email or log out before applying.'
+          });
+        }
+        existingUser = authUser;
+        existingStudent = authStudent;
+      } else {
+        // Case 2: Guest submission using an already-registered email MUST authenticate first (no OTP, use existing password)
+        if (emailUser || emailStudent) {
+          return res.status(409).json({
+            success: false,
+            code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
+            message: 'An account with this email already exists. Please log in with your Student Portal password to link this enrollment to your Student ID.',
+            loginUrl: '/login?role=student'
           });
         }
       }
 
-      // Check and validate referral code if provided (supports referrals table, unique employee referral codes, or existing student referral)
+      const alreadyRegisteredUser = !!existingUser;
+      const effectiveEmail = existingUser ? existingUser.email : emailClean;
+
+      // Case 5: Block active/confirmed/pending duplicate enrollments of same program & type; allow different programs or training+internship separately
+      if (existingStudent && courseRecord) {
+        const existingReg = db.prepare(`
+          SELECT * FROM registrations
+          WHERE student_id = ? AND course_id = ? AND deleted_at IS NULL
+            AND LOWER(COALESCE(NULLIF(TRIM(program_type), ''), ?)) = LOWER(?)
+            AND LOWER(COALESCE(status, 'pending')) NOT IN ('cancelled', 'completed')
+          ORDER BY id DESC LIMIT 1
+        `).get(existingStudent.id, courseRecord.id, resolvedProgramType, resolvedProgramType);
+        if (existingReg) {
+          return res.status(409).json({
+            success: false,
+            code: 'ALREADY_ENROLLED',
+            existingRegistrationId: existingReg.id,
+            existingCourseUrl: `/student/courses/${existingReg.id}`,
+            message: `You are already enrolled in "${courseRecord.title}". Visit My Courses to open this enrollment.`
+          });
+        }
+      }
+
+      // Validate enrollment referral code strictly from this enrollment submission.
+      // Never inherit or overwrite an existing student's original account-registration referrer.
       let validatedReferralCode = null;
       let referredByEmployeeId = null;
       let referralDiscountPercent = 0;
-      let rawRefCode = (req.body.referral_code || req.body.referral || '').trim().toUpperCase();
-      if (!rawRefCode && existingStudent) {
-        if (existingStudent.referral_code) {
-          rawRefCode = String(existingStudent.referral_code).trim().toUpperCase();
-        } else if (existingStudent.referred_by) {
-          const fallbackEmp = db.prepare('SELECT id, referral_code FROM users WHERE id = ? AND deleted_at IS NULL').get(existingStudent.referred_by);
-          if (fallbackEmp) {
-            referredByEmployeeId = fallbackEmp.id;
-            if (fallbackEmp.referral_code) rawRefCode = String(fallbackEmp.referral_code).trim().toUpperCase();
-          }
-        }
-      }
+      const rawRefCode = (req.body.referral_code || req.body.referral || '').trim().toUpperCase();
+
       if (rawRefCode) {
-        const refRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(code) = ? AND is_active = 1').get(rawRefCode);
-        const empRefUser = db.prepare('SELECT id, referral_code FROM users WHERE UPPER(referral_code) = ? AND deleted_at IS NULL').get(rawRefCode);
+        const refRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(TRIM(code)) = ? AND is_active = 1').get(rawRefCode);
+        const empRefUser = db.prepare(`
+          SELECT u.id, u.referral_code
+          FROM users u
+          LEFT JOIN roles rl ON u.role_id = rl.id
+          WHERE UPPER(TRIM(u.referral_code)) = ?
+            AND u.deleted_at IS NULL
+            AND (u.role_id = 4 OR LOWER(COALESCE(rl.name, '')) IN ('employee', 'trainer', 'staff'))
+        `).get(rawRefCode);
         if (!refRecord && !empRefUser) {
           return res.status(400).json({
             success: false,
@@ -454,38 +649,45 @@ const registrationController = {
             message: `Referral code "${rawRefCode}" has reached its maximum usage limit.`
           });
         }
-        validatedReferralCode = (refRecord ? refRecord.code : empRefUser.referral_code).toUpperCase();
+        validatedReferralCode = (refRecord ? refRecord.code : empRefUser.referral_code).trim().toUpperCase();
         referredByEmployeeId = (refRecord && refRecord.employee_id) || (empRefUser && empRefUser.id) || null;
         referralDiscountPercent = refRecord ? (refRecord.discount_percent || 0) : 0;
       }
 
-      // Compute pricing — Initially, the registered student does NOT have any payments mentioned
-      // Total amount, paid amount, and balance are set to 0.
-      // Admin or Employee will later assign payment details, which will then reflect to the student.
+      // Compute pricing — Initially, total, paid, balance stay 0 until Admin assigns fees
       const totalAmount = 0;
       const paidAmount = 0;
       const balanceAmount = 0;
       const paymentPlan = 'full';
 
-      // Generate IDs
-      const studentId = generateStudentId();
-      const registrationId = generateRegistrationId();
-      const emailPrefix = email.includes('@') ? email.split('@')[0] : email;
-      const rawPassword = emailPrefix; // Default password is text before '@' of email (e.g. yogeshbrf2006)
+      // Generate collision-safe IDs
+      const studentId = generateStudentId(db);
+      const registrationId = generateRegistrationId(db);
+      const emailPrefix = effectiveEmail.includes('@') ? effectiveEmail.split('@')[0] : effectiveEmail;
+      const rawPassword = emailPrefix; // Initial password is text before '@' of email for new accounts
 
-      // Start transaction
+      // Start atomic transaction (includes concurrency/retry duplicate guard)
       const transaction = db.transaction(() => {
-        // 1. Create user account if not existing
+        // 1. Resolve or create user account safely
         let userId = existingUser ? existingUser.id : null;
         if (!userId) {
+          const concurrentUser = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(effectiveEmail);
+          const concurrentStu = db.prepare('SELECT id FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(effectiveEmail);
+          if (concurrentUser || concurrentStu) {
+            const err = new Error('An account with this email already exists. Please log in with your Student Portal password to link this enrollment to your Student ID.');
+            err.statusCode = 409;
+            err.code = 'LOGIN_REQUIRED_EXISTING_ACCOUNT';
+            err.loginUrl = '/login?role=student';
+            throw err;
+          }
           const userResult = db.prepare(`
-            INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified)
-            VALUES (?, ?, 3, 'active', ?, ?, ?, 0)
-          `).run(email, require('bcryptjs').hashSync(rawPassword, 12), first_name, last_name, phone);
+            INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, password_changed)
+            VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 0)
+          `).run(effectiveEmail, require('bcryptjs').hashSync(rawPassword, 12), applyFirstName, applyLastName, phone);
           userId = userResult.lastInsertRowid;
         }
 
-        // 2. Create student profile if not existing
+        // 2. Create permanent student profile if not existing
         let studentDbId = existingStudent ? existingStudent.id : null;
         let finalStudentId = existingStudent ? existingStudent.student_id : studentId;
         const photoPath = req.file ? `/uploads/photos/${req.file.filename}` : (existingStudent ? existingStudent.photo : null);
@@ -498,58 +700,109 @@ const registrationController = {
               referred_by, referral_code
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
-            userId, finalStudentId, photoPath, first_name, last_name, email, phone,
+            userId, finalStudentId, photoPath, applyFirstName, applyLastName, effectiveEmail, phone,
             gender || null, college || null, university || null, degree || null, department || null, year_of_study || null, graduation_year || null,
             referredByEmployeeId, validatedReferralCode || null
           );
           studentDbId = studentResult.lastInsertRowid;
-        } else {
-          // Keep existing student profile and enrich missing fields or referral attribution
-          db.prepare(`
-            UPDATE students SET
-              photo = COALESCE(photo, ?),
-              gender = COALESCE(NULLIF(gender, ''), ?),
-              college = COALESCE(NULLIF(college, ''), ?),
-              university = COALESCE(NULLIF(university, ''), ?),
-              degree = COALESCE(NULLIF(degree, ''), ?),
-              department = COALESCE(NULLIF(department, ''), ?),
-              graduation_year = COALESCE(NULLIF(graduation_year, ''), ?),
-              phone = COALESCE(NULLIF(phone, ''), ?),
-              referred_by = COALESCE(referred_by, ?),
-              referral_code = COALESCE(NULLIF(referral_code, ''), ?),
-              updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-          `).run(
-            req.file ? `/uploads/photos/${req.file.filename}` : null,
-            gender || null, college || null, university || null, degree || null,
-            department || null, graduation_year || null, phone || null,
-            referredByEmployeeId || null, validatedReferralCode || null,
-            studentDbId
-          );
+        }
+        // Existing student profile details are immutable during enrollment.
+        // They can only be updated from the Student Portal profile panel.
+
+        // Atomic duplicate check for concurrent retries of the exact same course/program_type
+        if (courseRecord) {
+          const concurrentReg = db.prepare(`
+            SELECT id FROM registrations
+            WHERE student_id = ? AND course_id = ? AND deleted_at IS NULL
+              AND LOWER(COALESCE(NULLIF(TRIM(program_type), ''), ?)) = LOWER(?)
+              AND LOWER(COALESCE(status, 'pending')) NOT IN ('cancelled', 'completed')
+            ORDER BY id DESC LIMIT 1
+          `).get(studentDbId, courseRecord.id, resolvedProgramType, resolvedProgramType);
+          if (concurrentReg) {
+            const err = new Error(`You are already enrolled in "${courseRecord.title}". Visit My Courses to open this enrollment.`);
+            err.statusCode = 409;
+            err.code = 'ALREADY_ENROLLED';
+            err.existingRegistrationId = concurrentReg.id;
+            err.existingCourseUrl = `/student/courses/${concurrentReg.id}`;
+            throw err;
+          }
         }
 
-        // 3. Create registration with referral_code
+        // 3. Create distinct registration / enrollment record with individual dates & duration tracking
+        // Batch, mentor, timing & classroom remain Pending Admin Assignment until Admin confirms
+        const batchService = require('../services/batchService');
+        const requestedSchedule = batchService.normalizeScheduleDays(
+          req.body.requested_schedule_days || req.body.class_schedule || req.body.schedule_days || req.body.preferred_schedule
+        );
+        const requestedDurationMode = req.body.duration_mode ? String(req.body.duration_mode).trim().toLowerCase() : null;
+        const parsedDur = batchService.parseDurationDays(
+          course_duration || courseRecord.duration,
+          req.body.duration_days,
+          { durationMode: requestedDurationMode }
+        );
+        const matchingTrack = batchService.findMatchingDurationTrack(
+          db,
+          courseRecord.id,
+          course_duration || courseRecord.duration,
+          parsedDur.duration_days
+        );
+        const effectiveStartDate = (course_start_date && String(course_start_date).trim())
+          ? String(course_start_date).trim().slice(0, 10)
+          : batchService.getTodayIST();
+        const endCalc = batchService.calculateExpectedEndDate(effectiveStartDate, parsedDur.duration_days, {
+          durationMode: parsedDur.duration_mode,
+          scheduleDays: requestedSchedule || 'Mon-Sat'
+        });
+
         const chosenMode = (req.body.learning_mode || req.body.mode || courseRecord.mode || 'online').toLowerCase();
-        const validMode = ['online', 'offline', 'hybrid'].includes(chosenMode) ? chosenMode : (courseRecord.mode || 'online');
+        const validMode = ['online', 'offline', 'hybrid'].includes(chosenMode)
+          ? chosenMode
+          : (chosenMode.includes('offline') ? 'offline' : (chosenMode.includes('hybrid') ? 'hybrid' : (courseRecord.mode || 'online')));
         const regResult = db.prepare(`
           INSERT INTO registrations (
-            registration_id, student_id, course_id, batch_name, mode,
-            start_date, status, payment_plan, total_amount, paid_amount, balance_amount, referral_code
-          ) VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?)
+            registration_id, student_id, course_id, program_type,
+            duration_track_id, duration_days, duration_unit, duration_mode,
+            requested_schedule_days, confirmed_schedule_days, batch_id, batch_name,
+            mode, start_date, end_date, status, assignment_confirmed,
+            payment_plan, total_amount, paid_amount, balance_amount,
+            referral_code, referred_by, requirements, notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-          registrationId, studentDbId, courseRecord.id, courseRecord.batch_name || 'Batch 2026', validMode,
-          course_start_date || courseRecord.start_date || new Date().toISOString().split('T')[0],
-          paymentPlan, totalAmount, paidAmount, balanceAmount, validatedReferralCode || null
+          registrationId, studentDbId, courseRecord.id, resolvedProgramType,
+          matchingTrack ? matchingTrack.id : null,
+          parsedDur.duration_days,
+          parsedDur.duration_unit,
+          parsedDur.duration_mode || 'calendar_days',
+          requestedSchedule,
+          validMode,
+          effectiveStartDate,
+          endCalc.expected_end_date,
+          paymentPlan, totalAmount, paidAmount, balanceAmount, validatedReferralCode || null,
+          referredByEmployeeId || null, normalizedRequirements || null, normalizedRequirements || null
         );
 
         const regDbId = regResult.lastInsertRowid;
 
-        // 4. Increment referral usage if applied
+        // 4. Increment course enrollment counter
+        try {
+          db.prepare('UPDATE courses SET total_enrolled = COALESCE(total_enrolled, 0) + 1 WHERE id = ?').run(courseRecord.id);
+        } catch (e) {}
+
+        // 5. Increment referral usage case-insensitively if applied
         if (validatedReferralCode) {
-          db.prepare('UPDATE referrals SET times_used = times_used + 1, updated_at = CURRENT_TIMESTAMP WHERE code = ?').run(validatedReferralCode);
+          db.prepare('UPDATE referrals SET times_used = COALESCE(times_used, 0) + 1, updated_at = CURRENT_TIMESTAMP WHERE UPPER(code) = UPPER(?)').run(validatedReferralCode);
         }
 
-        return { userId, studentDbId, regDbId, studentId: finalStudentId, registrationId };
+        return {
+          userId,
+          studentDbId,
+          regDbId,
+          studentId: finalStudentId,
+          registrationId,
+          requestedScheduleDays: requestedSchedule || null,
+          durationMode: parsedDur.duration_mode || 'calendar_days',
+          expectedEndDate: endCalc.expected_end_date
+        };
       });
 
       const result = transaction();
@@ -560,37 +813,44 @@ const registrationController = {
       syncService.broadcast('registration:created', {
         registrationId: result.registrationId,
         studentId: result.studentId,
-        studentName: `${first_name} ${last_name}`,
+        studentName: applyDisplayName,
         course: courseRecord.title,
+        category: resolvedProgramType,
+        programType: resolvedProgramType,
+        requestedScheduleDays: result.requestedScheduleDays,
         referralCode: validatedReferralCode,
-        message: `New student registration: ${first_name} ${last_name} enrolled in ${courseRecord.title}${validatedReferralCode ? ` (Referral: ${validatedReferralCode})` : ''}.`
+        referredBy: referredByEmployeeId || null,
+        message: `New student registration: ${applyDisplayName} enrolled in ${courseRecord.title}${validatedReferralCode ? ` (Referral: ${validatedReferralCode})` : ''}.`
       });
 
       Notification.notifyAdmins({
         actorUserId: result.userId,
-        actorName: `${first_name} ${last_name}`.trim(),
+        actorName: applyDisplayName,
         eventType: 'registration:created',
-        title: 'New Internship Application',
-        message: `${first_name} ${last_name} enrolled in ${courseRecord.title}.`,
-        targetUrl: '/admin/internships'
+        title: resolvedProgramType === 'internship' ? 'New Internship Application' : 'New Course Application',
+        message: `${applyDisplayName} enrolled in ${courseRecord.title} (${resolvedProgramType === 'internship' ? 'Internship' : 'Training'}).`,
+        targetUrl: `/admin/internships?type=${resolvedProgramType}`
       });
 
       if (validatedReferralCode) {
         syncService.broadcast('referral:used', {
           code: validatedReferralCode,
-          studentName: `${first_name} ${last_name}`,
-          message: `Referral code ${validatedReferralCode} used by ${first_name} ${last_name}.`
+          referredBy: referredByEmployeeId || null,
+          programType: resolvedProgramType,
+          studentName: applyDisplayName,
+          message: `Referral code ${validatedReferralCode} used by ${applyDisplayName}.`
         });
         if (referredByEmployeeId) {
+          const isInternCat = resolvedProgramType === 'internship';
           Notification.createTargeted({
             recipientUserId: referredByEmployeeId,
             recipientRole: 'employee',
             actorUserId: result.userId,
-            actorName: `${first_name} ${last_name}`.trim(),
+            actorName: applyDisplayName,
             eventType: 'referral:used',
-            title: 'Referred Student Enrolled',
-            message: `${first_name} ${last_name} enrolled in ${courseRecord.title} using referral ${validatedReferralCode}.`,
-            targetUrl: '/employee/students'
+            title: isInternCat ? 'Referred Internship Enrolled' : 'Referred Training Enrolled',
+            message: `${applyDisplayName} enrolled in ${courseRecord.title} (${isInternCat ? 'Internship' : 'Training'}) using referral ${validatedReferralCode}.`,
+            targetUrl: '/employee/internships'
           });
         }
       }
@@ -598,10 +858,12 @@ const registrationController = {
       // Send welcome email only for newly created user accounts (existing users keep their existing password)
       if (!alreadyRegisteredUser) {
         emailService.sendWelcomeEmail(
-          { first_name, last_name, email, student_id: result.studentId },
-          { email, password: rawPassword }
+          { first_name: applyFirstName, last_name: applyLastName, email: effectiveEmail, student_id: result.studentId },
+          { email: effectiveEmail, password: rawPassword }
         ).catch(err => logger.error('Welcome email failed:', err));
       }
+
+      try { flushDbToDisk(); } catch (e) {}
 
       res.status(201).json({
         success: true,
@@ -609,12 +871,20 @@ const registrationController = {
           ? 'Application submitted and linked to your existing account! 🎉'
           : 'Application submitted successfully! 🎉',
         data: {
+          id: result.regDbId,
           studentId: result.studentId,
           registrationId: result.registrationId,
+          courseId: courseRecord.id,
+          courseTitle: courseRecord.title,
+          programType: resolvedProgramType,
+          requestedScheduleDays: result.requestedScheduleDays,
+          durationMode: result.durationMode,
+          expectedEndDate: result.expectedEndDate,
+          existingCourseUrl: `/student/courses/${result.regDbId}`,
           alreadyRegisteredUser,
           referralCode: validatedReferralCode || null,
           credentials: alreadyRegisteredUser ? null : {
-            email,
+            email: effectiveEmail,
             password: rawPassword
           },
           offerLetterUrl: `/api/registrations/${result.registrationId}/offer-letter`,
@@ -622,6 +892,16 @@ const registrationController = {
         }
       });
     } catch (error) {
+      if (error && error.statusCode === 409) {
+        return res.status(409).json({
+          success: false,
+          code: error.code || 'CONFLICT',
+          existingRegistrationId: error.existingRegistrationId,
+          existingCourseUrl: error.existingCourseUrl,
+          loginUrl: error.loginUrl,
+          message: error.message
+        });
+      }
       logger.error('Application error:', error);
       res.status(500).json({ success: false, message: error.message || 'Application failed. Please try again.' });
     }
@@ -631,15 +911,53 @@ const registrationController = {
    * GET /api/registrations/:regId/application-pdf
    */
   async downloadApplicationPdf(req, res) {
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="Application-${req.params.regId}.pdf"`);
-    
-    const PDFDocument = require('pdfkit');
-    const doc = new PDFDocument();
-    doc.pipe(res);
-    doc.fontSize(25).text('Application Form', 100, 100);
-    doc.fontSize(12).text(`Registration ID: ${req.params.regId}`, 100, 150);
-    doc.end();
+    try {
+      const reg = Registration.findByRegistrationId(req.params.regId);
+      const student = reg ? Student.findById(reg.student_id) : null;
+      const PDFDocument = require('pdfkit');
+      const doc = new PDFDocument({ size: 'A4', margin: 50 });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="Application-${req.params.regId}.pdf"`);
+      doc.pipe(res);
+
+      doc.rect(0, 0, doc.page.width, 95).fill('#0F172A');
+      doc.fontSize(22).fillColor('#FFFFFF').font('Helvetica-Bold').text('AROX TECH', 50, 30);
+      doc.fontSize(11).fillColor('#CBD5E1').font('Helvetica').text('Official Course / Internship Application Record', 50, 58);
+
+      doc.y = 120;
+      doc.fontSize(15).fillColor('#0F172A').font('Helvetica-Bold').text('Enrollment Confirmation Summary');
+      doc.moveDown(0.5);
+      doc.moveTo(50, doc.y).lineTo(doc.page.width - 50, doc.y).stroke('#CBD5E1');
+      doc.moveDown(1);
+
+      const rows = [
+        ['Enrollment ID', (reg && reg.registration_id) || req.params.regId],
+        ['Permanent Student ID', (student && student.student_id) || (reg && reg.student_code) || 'Pending'],
+        ['Applicant Name', student ? `${student.first_name || ''} ${student.last_name || ''}`.trim() : 'Applicant'],
+        ['Email', (student && student.email) || (reg && reg.student_email) || 'N/A'],
+        ['Phone', (student && student.phone) || 'N/A'],
+        ['College / Institution', (student && student.college) || 'N/A'],
+        ['Degree & Department', [student && student.degree, student && student.department].filter(Boolean).join(' - ') || 'N/A'],
+        ['Program', (reg && (reg.course_title || reg.internship_title)) || 'AROX Program'],
+        ['Batch', (reg && reg.batch_name) || 'TBA'],
+        ['Mode', ((reg && reg.mode) || 'online').toUpperCase()],
+        ['Referral Code', (reg && reg.referral_code) || (student && student.referral_code) || 'None'],
+        ['Status', ((reg && reg.status) || 'pending').toUpperCase()]
+      ];
+      rows.forEach(([label, val]) => {
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('#334155').text(`${label}:`, 50, doc.y, { continued: true, width: 170 });
+        doc.font('Helvetica').fillColor('#0F172A').text(` ${val}`);
+        doc.moveDown(0.35);
+      });
+
+      doc.end();
+    } catch (err) {
+      logger.error('Application PDF error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, message: 'Failed to generate application PDF.' });
+      }
+    }
   },
 
   async getOfferLetter(req, res) {
@@ -680,12 +998,14 @@ const registrationController = {
 
   async checkDownload(req, res) {
     try {
-      const { student_id, document_type } = req.body;
+      const { student_id, document_type, registration_id } = req.body;
       if (!student_id || !document_type) {
         return res.status(400).json({ success: false, message: 'student_id and document_type are required.' });
       }
+      const regKey = parseInt(registration_id || 0, 10) || 0;
       const db = getDb();
-      const existing = db.prepare('SELECT id FROM certificate_downloads WHERE student_id = ? AND document_type = ?').get(student_id, document_type);
+      const existing = db.prepare('SELECT id FROM certificate_downloads WHERE student_id = ? AND COALESCE(registration_id, 0) = ? AND document_type = ?')
+        .get(student_id, regKey, document_type);
       return res.json({ success: true, downloaded: !!existing });
     } catch (error) {
       logger.error('Check download error:', error);
@@ -695,16 +1015,18 @@ const registrationController = {
 
   async logDownload(req, res) {
     try {
-      const { student_id, document_type } = req.body;
+      const { student_id, document_type, registration_id } = req.body;
       if (!student_id || !document_type) {
         return res.status(400).json({ success: false, message: 'student_id and document_type are required.' });
       }
+      const regKey = parseInt(registration_id || 0, 10) || 0;
       const db = getDb();
-      const existing = db.prepare('SELECT id FROM certificate_downloads WHERE student_id = ? AND document_type = ?').get(student_id, document_type);
+      const existing = db.prepare('SELECT id FROM certificate_downloads WHERE student_id = ? AND COALESCE(registration_id, 0) = ? AND document_type = ?')
+        .get(student_id, regKey, document_type);
       if (existing) {
         return res.json({ success: false, message: 'This document has already been downloaded for this student.' });
       }
-      db.prepare('INSERT INTO certificate_downloads (student_id, document_type) VALUES (?, ?)').run(student_id, document_type);
+      db.prepare('INSERT INTO certificate_downloads (student_id, registration_id, document_type) VALUES (?, ?, ?)').run(student_id, regKey, document_type);
       return res.json({ success: true, message: 'Download logged successfully.' });
     } catch (error) {
       logger.error('Log download error:', error);
@@ -721,19 +1043,34 @@ const registrationController = {
       const { id } = req.params;
       const {
         first_name, last_name, email, phone, college, department, degree, year_of_study,
-        course_id, batch_name, start_date, end_date, mode, status,
-        total_amount, paid_amount, balance_amount, referral_code, notes
+        course_id, program_type, duration_track_id, batch_id, duration_days, batch_name, start_date, end_date, mode, status,
+        confirmed_schedule_days, schedule_days,
+        trainer_id, trainer_name, class_timing, classroom_location, assignment_confirmed, align_to_batch_end,
+        total_amount, paid_amount, balance_amount, payment_method, referral_code, notes
       } = req.body;
+      const batchService = require('../services/batchService');
       const db = getDb();
       const syncService = require('../services/syncService');
       const { logAudit } = require('../services/auditService');
 
       let reg = null;
       if (!isNaN(id) && Number.isInteger(Number(id))) {
-        reg = db.prepare('SELECT r.*, s.id as student_db_id FROM registrations r JOIN students s ON r.student_id = s.id WHERE r.id = ?').get(parseInt(id, 10));
+        reg = db.prepare(`
+          SELECT r.*, s.id as student_db_id, s.first_name, s.last_name, s.student_id as student_code, c.title as course_title
+          FROM registrations r
+          JOIN students s ON r.student_id = s.id
+          JOIN courses c ON r.course_id = c.id
+          WHERE r.id = ?
+        `).get(parseInt(id, 10));
       }
       if (!reg) {
-        reg = db.prepare('SELECT r.*, s.id as student_db_id FROM registrations r JOIN students s ON r.student_id = s.id WHERE r.registration_id = ?').get(String(id));
+        reg = db.prepare(`
+          SELECT r.*, s.id as student_db_id, s.first_name, s.last_name, s.student_id as student_code, c.title as course_title
+          FROM registrations r
+          JOIN students s ON r.student_id = s.id
+          JOIN courses c ON r.course_id = c.id
+          WHERE r.registration_id = ?
+        `).get(String(id));
       }
       if (!reg) {
         return res.status(404).json({ success: false, message: 'Internship / Registration record not found.' });
@@ -741,117 +1078,320 @@ const registrationController = {
 
       const oldValues = { ...reg };
 
-      // Referral code validation, adjustment, and usage count sync
+      // Referral code validation, adjustment, and usage count sync (isolated to this enrollment only)
       let finalReferralCode = reg.referral_code;
+      let finalReferredBy = reg.referred_by || null;
       const oldRef = reg.referral_code ? reg.referral_code.trim().toUpperCase() : null;
       const newRef = referral_code !== undefined ? (String(referral_code).trim().toUpperCase() || null) : undefined;
       let newRefRecord = null;
 
       if (newRef !== undefined && newRef !== oldRef) {
         if (newRef) {
-          newRefRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(code) = ? AND is_active = 1').get(newRef);
-          if (!newRefRecord) {
+          newRefRecord = db.prepare('SELECT * FROM referrals WHERE UPPER(TRIM(code)) = ? AND is_active = 1').get(newRef);
+          const empUserMatch = db.prepare(`
+            SELECT u.id, u.referral_code
+            FROM users u
+            LEFT JOIN roles rl ON u.role_id = rl.id
+            WHERE UPPER(TRIM(u.referral_code)) = ?
+              AND u.deleted_at IS NULL
+              AND (u.role_id = 4 OR LOWER(COALESCE(rl.name, '')) IN ('employee', 'trainer', 'staff'))
+          `).get(newRef);
+          if (!newRefRecord && !empUserMatch) {
             return res.status(400).json({
               success: false,
               message: `Referral code "${newRef}" is invalid or inactive. Please provide an active referral code or leave empty.`
             });
           }
-          if (newRefRecord.max_uses > 0 && newRefRecord.times_used >= newRefRecord.max_uses) {
+          if (newRefRecord && newRefRecord.max_uses > 0 && newRefRecord.times_used >= newRefRecord.max_uses) {
             return res.status(400).json({
               success: false,
               message: `Referral code "${newRef}" has reached its maximum usage limit.`
             });
           }
-          finalReferralCode = newRefRecord.code;
+          finalReferralCode = (newRefRecord ? newRefRecord.code : empUserMatch.referral_code).trim().toUpperCase();
+          finalReferredBy = (newRefRecord && newRefRecord.employee_id) || (empUserMatch && empUserMatch.id) || null;
         } else {
           finalReferralCode = null;
+          finalReferredBy = null;
         }
       }
 
       // Calculate new pricing
       let newTotal = (total_amount !== undefined && total_amount !== '' && !isNaN(total_amount)) ? Math.max(0, parseFloat(total_amount)) : (Number(reg.total_amount) || 0);
       if (newRefRecord && newRefRecord.discount_percent > 0 && total_amount === undefined) {
-        const base = reg.total_amount || 8999;
+        const base = Number(reg.total_amount || 0);
         const disc = Math.round(base * (newRefRecord.discount_percent / 100));
         newTotal = Math.max(0, base - disc);
       }
-      const newPaid = (paid_amount !== undefined && paid_amount !== '' && !isNaN(paid_amount)) ? Math.max(0, parseFloat(paid_amount)) : (Number(reg.paid_amount) || 0);
+      const oldPaid = Number(reg.paid_amount || 0);
+      const newPaid = (paid_amount !== undefined && paid_amount !== '' && !isNaN(paid_amount)) ? Math.max(0, parseFloat(paid_amount)) : oldPaid;
       const newBalance = (balance_amount !== undefined && balance_amount !== '' && !isNaN(balance_amount)) ? Math.max(0, parseFloat(balance_amount)) : Math.max(0, newTotal - newPaid);
+      const rawMethod = payment_method !== undefined ? String(payment_method).trim().toLowerCase() : '';
+      const validPaymentMethods = ['cash', 'upi', 'card', 'netbanking', 'cheque', 'other'];
+      const chosenPaymentMethod = validPaymentMethods.includes(rawMethod) ? rawMethod : null;
+      let recordedPaymentRecord = null;
 
       const tx = db.transaction(() => {
-        // 1. Update Student record if personal info provided
-        db.prepare(`
-          UPDATE students SET
-            first_name = COALESCE(?, first_name),
-            last_name = COALESCE(?, last_name),
-            email = COALESCE(?, email),
-            phone = COALESCE(?, phone),
-            college = COALESCE(?, college),
-            department = COALESCE(?, department),
-            degree = COALESCE(?, degree),
-            year_of_study = COALESCE(?, year_of_study),
-            updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `).run(
-          first_name || null,
-          last_name || null,
-          email || null,
-          phone || null,
-          college || null,
-          department || null,
-          degree || null,
-          year_of_study || null,
-          reg.student_id
-        );
+        // 1. Student profile details are immutable here — they can only be changed from the Students panel.
 
-        // 2. Update Registration / Internship record
+        // 2. Update Registration / Internship record + Batch/Duration/Timeline resolution
+        let selectedBatch = null;
+        if (batch_id !== undefined && batch_id !== '') {
+          const parsedBatchId = parseInt(batch_id, 10);
+          selectedBatch = db.prepare('SELECT * FROM batches WHERE id = ? AND deleted_at IS NULL').get(parsedBatchId);
+          if (!selectedBatch) {
+            const err = new Error('Selected batch not found.');
+            err.statusCode = 404;
+            throw err;
+          }
+          batchService.assertEnrollmentNotInOtherBatch(db, reg, selectedBatch.id, course_id || reg.course_id);
+        } else if (batch_id === undefined && reg.batch_id) {
+          selectedBatch = db.prepare('SELECT * FROM batches WHERE id = ? AND deleted_at IS NULL').get(reg.batch_id);
+        }
+
+        const nextDurationTrackId = duration_track_id !== undefined
+          ? (duration_track_id ? parseInt(duration_track_id, 10) : null)
+          : (selectedBatch && selectedBatch.duration_track_id && batch_id !== undefined ? selectedBatch.duration_track_id : reg.duration_track_id);
+
+        const trackRow = nextDurationTrackId ? db.prepare('SELECT * FROM duration_tracks WHERE id = ?').get(nextDurationTrackId) : null;
+        const resolvedDurationDays = (duration_days !== undefined && duration_days !== '')
+          ? Math.max(1, parseInt(duration_days, 10) || 30)
+          : (trackRow ? Number(trackRow.duration_days) : (reg.duration_days || null));
+
+        const nextStartDate = start_date !== undefined && start_date !== ''
+          ? String(start_date).slice(0, 10)
+          : (reg.start_date ? String(reg.start_date).slice(0, 10) : (selectedBatch && selectedBatch.start_date ? String(selectedBatch.start_date).slice(0, 10) : null));
+
+        let nextEndDate = end_date !== undefined && end_date !== ''
+          ? String(end_date).slice(0, 10)
+          : reg.end_date;
+
+        if ((end_date === undefined || end_date === '') && nextStartDate && resolvedDurationDays && (start_date !== undefined || duration_days !== undefined || duration_track_id !== undefined)) {
+          const calc = batchService.calculateExpectedEndDate(nextStartDate, resolvedDurationDays, {
+            batchStartDate: selectedBatch ? selectedBatch.start_date : null,
+            batchEndDate: selectedBatch ? selectedBatch.end_date : null,
+            alignToBatchEnd: Boolean(align_to_batch_end)
+          });
+          nextEndDate = calc.expected_end_date;
+        }
+
+        const nextBatchName = batch_name !== undefined
+          ? (batch_name ? String(batch_name).trim() : null)
+          : (selectedBatch && batch_id !== undefined ? selectedBatch.name : reg.batch_name);
+
+        let nextTrainerId = trainer_id !== undefined
+          ? (trainer_id ? parseInt(trainer_id, 10) : null)
+          : (selectedBatch && batch_id !== undefined ? selectedBatch.trainer_id : reg.trainer_id);
+        let nextTrainerName = trainer_name !== undefined
+          ? (trainer_name ? String(trainer_name).trim() : null)
+          : (selectedBatch && batch_id !== undefined ? selectedBatch.trainer_name : reg.trainer_name);
+        if (nextTrainerId && (trainer_id !== undefined || !nextTrainerName)) {
+          const tu = db.prepare('SELECT first_name, last_name, email FROM users WHERE id = ? AND deleted_at IS NULL').get(nextTrainerId);
+          if (tu) nextTrainerName = formatDisplayName(tu.first_name, tu.last_name, tu.email);
+        }
+
+        const nextTiming = class_timing !== undefined
+          ? (class_timing ? String(class_timing).trim() : null)
+          : (selectedBatch && batch_id !== undefined ? selectedBatch.class_timing : reg.class_timing);
+        const nextLocation = classroom_location !== undefined
+          ? (classroom_location ? String(classroom_location).trim() : null)
+          : (selectedBatch && batch_id !== undefined ? selectedBatch.classroom_location : reg.classroom_location);
+        const nextMode = mode !== undefined && mode !== ''
+          ? mode
+          : (selectedBatch && batch_id !== undefined && selectedBatch.mode ? selectedBatch.mode : reg.mode);
+
+        const nextConfirmed = assignment_confirmed !== undefined
+          ? (assignment_confirmed ? 1 : 0)
+          : ((selectedBatch || nextBatchName || nextTrainerId || nextTrainerName) ? 1 : (reg.assignment_confirmed || 0));
+
+        const nextStatus = status || reg.status;
+        const rawProgType = program_type !== undefined ? String(program_type).trim().toLowerCase() : '';
+        const nextProgramType = ['training', 'internship'].includes(rawProgType) ? rawProgType : (reg.program_type || null);
+        const rawSchedDays = confirmed_schedule_days !== undefined ? confirmed_schedule_days : schedule_days;
+        const nextScheduleDays = rawSchedDays !== undefined
+          ? (String(rawSchedDays).trim() || null)
+          : (selectedBatch && batch_id !== undefined && selectedBatch.schedule_days ? selectedBatch.schedule_days : reg.confirmed_schedule_days);
+
         db.prepare(`
           UPDATE registrations SET
             course_id = COALESCE(?, course_id),
-            batch_name = COALESCE(?, batch_name),
+            program_type = COALESCE(?, program_type),
+            duration_track_id = ?,
+            batch_id = ?,
+            duration_days = COALESCE(?, duration_days),
+            batch_name = ?,
+            trainer_id = ?,
+            trainer_name = ?,
+            confirmed_schedule_days = ?,
+            class_timing = ?,
+            classroom_location = ?,
             start_date = COALESCE(?, start_date),
             end_date = COALESCE(?, end_date),
             mode = COALESCE(?, mode),
             status = COALESCE(?, status),
+            completed_at = CASE WHEN LOWER(COALESCE(?, '')) = 'completed' THEN COALESCE(completed_at, CURRENT_TIMESTAMP) ELSE completed_at END,
+            assignment_confirmed = ?,
             total_amount = ?,
             paid_amount = ?,
             balance_amount = ?,
             referral_code = ?,
+            referred_by = ?,
             notes = COALESCE(?, notes),
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `).run(
           course_id || null,
-          batch_name || null,
-          start_date || null,
-          end_date || null,
-          mode || null,
-          status || null,
+          nextProgramType,
+          nextDurationTrackId || null,
+          selectedBatch ? selectedBatch.id : (batch_id === '' || batch_id === null ? null : reg.batch_id),
+          resolvedDurationDays || null,
+          nextBatchName || null,
+          nextTrainerId || null,
+          nextTrainerName || null,
+          nextScheduleDays,
+          nextTiming || null,
+          nextLocation || null,
+          nextStartDate || null,
+          nextEndDate || null,
+          nextMode || null,
+          nextStatus || null,
+          nextStatus || '',
+          nextConfirmed,
           newTotal,
           newPaid,
           newBalance,
           finalReferralCode,
-          notes || null,
+          finalReferredBy,
+          notes !== undefined ? notes : null,
           reg.id
         );
 
-        // 3. Update referral usage counters & referring employee attribution if changed
+        // 3. Update referral code usage counters for this enrollment only (do NOT overwrite student registration referrer)
         if (newRef !== undefined && newRef !== oldRef) {
           if (newRef) {
-            db.prepare('UPDATE referrals SET times_used = times_used + 1, updated_at = CURRENT_TIMESTAMP WHERE UPPER(code) = ?').run(newRef);
-            const empRef = db.prepare(`
-              SELECT COALESCE(
-                (SELECT employee_id FROM referrals WHERE UPPER(code) = ? AND employee_id IS NOT NULL LIMIT 1),
-                (SELECT id FROM users WHERE UPPER(referral_code) = ? AND deleted_at IS NULL LIMIT 1)
-              ) as emp_id
-            `).get(newRef, newRef);
-            db.prepare('UPDATE students SET referral_code = ?, referred_by = ? WHERE id = ?')
-              .run(finalReferralCode, empRef ? empRef.emp_id : null, reg.student_id);
-          } else {
-            db.prepare('UPDATE students SET referral_code = NULL, referred_by = NULL WHERE id = ?').run(reg.student_id);
+            db.prepare('UPDATE referrals SET times_used = times_used + 1, updated_at = CURRENT_TIMESTAMP WHERE UPPER(TRIM(code)) = ?').run(newRef);
           }
           if (oldRef) {
-            db.prepare('UPDATE referrals SET times_used = MAX(0, times_used - 1), updated_at = CURRENT_TIMESTAMP WHERE UPPER(code) = ?').run(oldRef);
+            db.prepare('UPDATE referrals SET times_used = MAX(0, times_used - 1), updated_at = CURRENT_TIMESTAMP WHERE UPPER(TRIM(code)) = ?').run(oldRef);
+          }
+        }
+
+        // 4. Immutable ledger sync when Admin updates paid amount on registration:
+        // NEVER overwrite or mutate existing confirmed payment records!
+        const deltaPaid = Number((newPaid - oldPaid).toFixed(2));
+        const adminDisplayName = req.user
+          ? (`${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || req.user.email || 'Admin')
+          : 'Admin';
+        const effectiveMethod = chosenPaymentMethod || 'upi';
+        const paymentTypeVal = (newBalance <= 0 && newTotal > 0)
+          ? (oldPaid > 0 ? 'balance' : 'full')
+          : 'advance';
+
+        if (deltaPaid > 0) {
+          const payCode = 'PAY-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 89);
+          const txnRef = (effectiveMethod === 'cash' ? 'CASH-' : 'UPI-') +
+            String(reg.registration_id || reg.id).replace(/[^A-Z0-9]/gi, '').slice(-6) + '-' +
+            Date.now().toString().slice(-4);
+          const payNote = notes && String(notes).trim()
+            ? String(notes).trim()
+            : `Recorded by Admin via ${effectiveMethod.toUpperCase()}`;
+
+          const insPay = db.prepare(`
+            INSERT INTO payments (
+              payment_id, registration_id, student_id, amount, gst_amount, total_amount,
+              payment_method, payment_type, transaction_id, status, notes, paid_at,
+              verified_by, verified_by_name, verified_at,
+              entry_type, reason, created_by
+            ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 'completed', ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, 'payment', ?, ?)
+          `).run(
+            payCode,
+            reg.id,
+            reg.student_id,
+            deltaPaid,
+            deltaPaid,
+            effectiveMethod,
+            paymentTypeVal,
+            txnRef,
+            payNote,
+            req.user ? req.user.id : null,
+            adminDisplayName,
+            payNote,
+            req.user ? req.user.id : null
+          );
+          recordedPaymentRecord = db.prepare('SELECT * FROM payments WHERE id = ?').get(insPay.lastInsertRowid);
+        } else if (deltaPaid < 0) {
+          // Record an explicit negative adjustment entry linked to the latest confirmed payment rather than overwriting history
+          const latestConfirmed = db.prepare(`
+            SELECT id FROM payments
+            WHERE registration_id = ? AND deleted_at IS NULL AND status IN ('completed', 'verified')
+            ORDER BY id DESC LIMIT 1
+          `).get(reg.id);
+          const adjCode = 'ADJ-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 89);
+          const adjReason = notes && String(notes).trim()
+            ? String(notes).trim()
+            : `Admin registration fee adjustment (${deltaPaid})`;
+
+          const insAdj = db.prepare(`
+            INSERT INTO payments (
+              payment_id, registration_id, student_id, amount, gst_amount, total_amount,
+              payment_method, payment_type, transaction_id, status, notes, paid_at,
+              verified_by, verified_by_name, verified_at,
+              entry_type, parent_transaction_id, reason, created_by
+            ) VALUES (?, ?, ?, ?, 0, ?, ?, 'refund', ?, 'completed', ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, 'adjustment', ?, ?, ?)
+          `).run(
+            adjCode,
+            reg.id,
+            reg.student_id,
+            deltaPaid,
+            deltaPaid,
+            effectiveMethod,
+            `ADJ-${Date.now().toString().slice(-6)}`,
+            adjReason,
+            req.user ? req.user.id : null,
+            adminDisplayName,
+            latestConfirmed ? latestConfirmed.id : null,
+            adjReason,
+            req.user ? req.user.id : null
+          );
+          recordedPaymentRecord = db.prepare('SELECT * FROM payments WHERE id = ?').get(insAdj.lastInsertRowid);
+        } else if (newPaid > 0 && chosenPaymentMethod) {
+          // Only backfill a missing ledger entry if zero completed rows exist yet; never modify confirmed rows!
+          const existingPayCount = db.prepare(`
+            SELECT COUNT(*) AS cnt FROM payments
+            WHERE registration_id = ? AND deleted_at IS NULL AND status IN ('completed', 'verified')
+          `).get(reg.id);
+          if (!existingPayCount || Number(existingPayCount.cnt || 0) === 0) {
+            const payCode = 'PAY-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 89);
+            const txnRef = (chosenPaymentMethod === 'cash' ? 'CASH-' : 'UPI-') +
+              String(reg.registration_id || reg.id).replace(/[^A-Z0-9]/gi, '').slice(-6) + '-' +
+              Date.now().toString().slice(-4);
+            const payNote = notes && String(notes).trim()
+              ? String(notes).trim()
+              : `Recorded by Admin via ${chosenPaymentMethod.toUpperCase()}`;
+
+            const insPay = db.prepare(`
+              INSERT INTO payments (
+                payment_id, registration_id, student_id, amount, gst_amount, total_amount,
+                payment_method, payment_type, transaction_id, status, notes, paid_at,
+                verified_by, verified_by_name, verified_at,
+                entry_type, reason, created_by
+              ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 'completed', ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, 'payment', ?, ?)
+            `).run(
+              payCode,
+              reg.id,
+              reg.student_id,
+              newPaid,
+              newPaid,
+              chosenPaymentMethod,
+              paymentTypeVal,
+              txnRef,
+              payNote,
+              req.user ? req.user.id : null,
+              adminDisplayName,
+              payNote,
+              req.user ? req.user.id : null
+            );
+            recordedPaymentRecord = db.prepare('SELECT * FROM payments WHERE id = ?').get(insPay.lastInsertRowid);
           }
         }
       });
@@ -859,9 +1399,15 @@ const registrationController = {
       tx();
 
       if (newRef && newRef !== oldRef) {
+        const refStuMeta = db.prepare('SELECT first_name, last_name FROM students WHERE id = ?').get(reg.student_id);
+        const refDispName = formatDisplayName(
+          (refStuMeta && refStuMeta.first_name) || reg.first_name,
+          (refStuMeta && refStuMeta.last_name) || reg.last_name,
+          'Student'
+        );
         syncService.broadcast('referral:used', {
           code: finalReferralCode,
-          studentName: `${first_name || reg.first_name} ${last_name || reg.last_name}`,
+          studentName: refDispName,
           message: `Referral code ${finalReferralCode} linked to registration #${reg.registration_id}.`
         });
       }
@@ -877,8 +1423,14 @@ const registrationController = {
 
       // If financial amounts were updated, broadcast payment sync event
       const Notification = require('../models/Notification');
-      const feeUpdated = (newTotal !== reg.total_amount || newPaid !== reg.paid_amount || newBalance !== reg.balance_amount);
+      const feeUpdated = (newTotal !== reg.total_amount || newPaid !== reg.paid_amount || newBalance !== reg.balance_amount || !!recordedPaymentRecord);
       if (feeUpdated) {
+        const feeStuMeta = db.prepare('SELECT first_name, last_name FROM students WHERE id = ?').get(reg.student_id);
+        const feeDispName = formatDisplayName(
+          (feeStuMeta && feeStuMeta.first_name) || reg.first_name,
+          (feeStuMeta && feeStuMeta.last_name) || reg.last_name,
+          'Student'
+        );
         syncService.broadcast('payment:updated', {
           id: reg.id,
           registrationId: reg.registration_id,
@@ -886,7 +1438,9 @@ const registrationController = {
           totalAmount: newTotal,
           paidAmount: newPaid,
           balanceAmount: newBalance,
-          message: `Payment & fee details updated for ${first_name || reg.first_name} (₹${newTotal.toLocaleString('en-IN')}).`
+          paymentMethod: recordedPaymentRecord ? recordedPaymentRecord.payment_method : (chosenPaymentMethod || null),
+          paymentId: recordedPaymentRecord ? recordedPaymentRecord.id : null,
+          message: `Payment & fee details updated for ${feeDispName} (₹${newTotal.toLocaleString('en-IN')}).`
         });
       }
 
@@ -901,21 +1455,22 @@ const registrationController = {
         targetUrl: feeUpdated ? '/student/payments' : '/student/courses'
       });
 
-      const stuRefRow = db.prepare('SELECT first_name, last_name, referred_by FROM students WHERE id = ?').get(reg.student_id);
-      if (stuRefRow && stuRefRow.referred_by) {
+      if (finalReferredBy && !feeUpdated) {
+        const stuRefRow = db.prepare('SELECT first_name, last_name FROM students WHERE id = ?').get(reg.student_id);
+        const sRefName = formatDisplayName(stuRefRow ? stuRefRow.first_name : null, stuRefRow ? stuRefRow.last_name : null, 'Student');
         Notification.createTargeted({
-          recipientUserId: stuRefRow.referred_by,
+          recipientUserId: finalReferredBy,
           recipientRole: 'employee',
           actorUserId: req.user ? req.user.id : null,
           actorName: 'Admin',
-          eventType: feeUpdated ? 'fee:assigned' : 'registration:updated',
-          title: feeUpdated ? 'Referred Student Fee Assigned' : 'Referred Student Updated',
-          message: feeUpdated
-            ? `Fee assigned for referred student ${stuRefRow.first_name} ${stuRefRow.last_name || ''} (₹${Number(newTotal || 0).toLocaleString('en-IN')}).`
-            : `Registration #${reg.registration_id} for ${stuRefRow.first_name} ${stuRefRow.last_name || ''} was updated.`,
+          eventType: 'registration:updated',
+          title: 'Referred Enrollment Updated',
+          message: `Enrollment #${reg.registration_id} for ${sRefName} was updated by Admin.`,
           targetUrl: '/employee/internships'
         });
       }
+
+      try { flushDbToDisk(); } catch (_) {}
 
       syncService.broadcast('internship:updated', {
         id: reg.id,
@@ -931,6 +1486,13 @@ const registrationController = {
         message: `Registration #${reg.registration_id} details updated.`
       });
 
+      try {
+        const certificateService = require('../services/certificateService');
+        certificateService.evaluateAndRequestApproval(reg.id, req.user ? req.user.id : null);
+      } catch (certEvalErr) {
+        logger.warn('Registration update certificate check skipped:', certEvalErr.message);
+      }
+
       res.json({
         success: true,
         message: 'Internship record updated and synced successfully across all panels! ✅',
@@ -938,7 +1500,7 @@ const registrationController = {
       });
     } catch (err) {
       logger.error('Update registration error:', err);
-      res.status(500).json({ success: false, message: 'Failed to update record: ' + err.message });
+      res.status(err.statusCode || 500).json({ success: false, ...(err.code ? { code: err.code } : {}), message: err.message || 'Failed to update record.' });
     }
   }
 };

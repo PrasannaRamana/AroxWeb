@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const cors = require('cors');
@@ -49,33 +50,25 @@ app.get('/.well-known/*', (req, res) => res.status(204).end());
 
 // ----- Static Assets (Served instantly with no DB dependency) -----
 const staticOptions = {
-  maxAge: process.env.NODE_ENV === 'production' ? '1d' : 0,
+  maxAge: process.env.NODE_ENV === 'production' ? '1d' : '10m',
   etag: true,
   lastModified: true
 };
 
 // Marketing Website Assets
 app.use('/css', express.static(path.join(__dirname, 'css'), staticOptions));
-app.use('/css', express.static(path.join(__dirname, 'public', 'css'), staticOptions));
 app.use('/js', express.static(path.join(__dirname, 'js'), staticOptions));
-app.use('/js', express.static(path.join(__dirname, 'public', 'js'), staticOptions));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), staticOptions));
-app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), staticOptions));
 app.use('/images', express.static(path.join(__dirname, 'images'), staticOptions));
-app.use('/images', express.static(path.join(__dirname, 'public', 'images'), staticOptions));
-app.use('/images', express.static(path.join(__dirname, 'public', 'assets'), staticOptions));
-app.use('/components', express.static(path.join(__dirname, 'components'), staticOptions));
-app.use('/documents', express.static(path.join(__dirname, 'documents'), staticOptions));
 app.use('/public', express.static(path.join(__dirname, 'public'), staticOptions));
 app.use('/syllabus', express.static(path.join(__dirname, 'public', 'syllabus'), staticOptions));
-app.use('/syllabi', express.static(path.join(__dirname, 'syllabi'), staticOptions));
 app.use('/service-video', express.static(path.join(__dirname, 'service-video'), staticOptions));
-app.use('/service-video', express.static(path.join(__dirname, 'public', 'service-video'), staticOptions));
 
 // ERP & Generator Static Assets
 app.use('/erp-assets', express.static(path.join(__dirname, 'erp', 'public'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'erp', 'public', 'uploads'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'erp', 'uploads'), staticOptions));
+app.use('/uploads', express.static(path.join(os.tmpdir(), 'uploads'), staticOptions));
 app.use('/cert', express.static(path.join(__dirname, 'erp', 'cert'), staticOptions));
 app.use('/attendance', express.static(path.join(__dirname, 'erp', 'attendance'), staticOptions));
 app.use('/offerletter', express.static(path.join(__dirname, 'erp', 'offerletter'), staticOptions));
@@ -84,7 +77,7 @@ app.use('/project', express.static(path.join(__dirname, 'erp', 'project'), stati
 // ==========================================
 // Marketing Website Public HTML Pages
 // ==========================================
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get(['/about', '/about.html'], (req, res) => res.sendFile(path.join(__dirname, 'about.html')));
 app.get(['/services', '/services.html'], (req, res) => res.sendFile(path.join(__dirname, 'services.html')));
 app.get(['/courses', '/courses.html', '/training', '/training.html'], (req, res) => res.sendFile(path.join(__dirname, 'training.html')));
@@ -96,18 +89,52 @@ app.get('/footer.html', (req, res) => res.sendFile(path.join(__dirname, 'footer.
 
 // Auth & Navigation Pages
 app.get(['/login', '/login.html'], (req, res) => res.sendFile(path.join(__dirname, 'login.html')));
+app.get('/reset-password', (req, res) => {
+  const t = req.query.token || req.query.reset_token || '';
+  res.redirect(t ? `/login.html?reset_token=${encodeURIComponent(t)}` : '/login.html');
+});
 app.get(['/signup', '/signup.html', '/register'], (req, res) => res.redirect('/login.html#register'));
 app.get('/portal', (req, res) => res.redirect('/login'));
 
 app.get('/logout', (req, res) => {
-  res.clearCookie('token', { path: '/' });
-  res.clearCookie('admin_token', { path: '/' });
-  res.clearCookie('employee_token', { path: '/' });
-  res.clearCookie('student_token', { path: '/' });
+  const role = String(req.query.role || '').toLowerCase();
+  if (role === 'admin' || role === 'super_admin') {
+    res.clearCookie('admin_token', { path: '/' });
+  } else if (['employee', 'trainer', 'staff'].includes(role)) {
+    res.clearCookie('employee_token', { path: '/' });
+  } else if (role === 'student') {
+    res.clearCookie('student_token', { path: '/' });
+  } else {
+    res.clearCookie('token', { path: '/' });
+    res.clearCookie('admin_token', { path: '/' });
+    res.clearCookie('employee_token', { path: '/' });
+    res.clearCookie('student_token', { path: '/' });
+  }
   res.redirect('/login');
 });
 
-app.get('/verify-certificate', (req, res) => res.redirect('/cert/index.html'));
+app.get(['/verify-certificate', '/verify-certificate/:certId'], (req, res) => {
+  const certId = req.params.certId || req.query.id || '';
+  if (!certId) {
+    return res.render('website/verify-certificate', { layout: false, queryCertId: '', result: null, lookupError: null });
+  }
+  try {
+    const Certificate = require('./erp/models/Certificate');
+    const certificateService = require('./erp/services/certificateService');
+    const cert = Certificate.findByCertificateId(certId);
+    if (!cert) {
+      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `No certificate found matching ID "${certId}".` });
+    }
+    return res.render('website/verify-certificate', {
+      layout: false,
+      queryCertId: certId,
+      result: certificateService.buildVerificationPublicPayload(cert),
+      lookupError: null
+    });
+  } catch (err) {
+    return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: 'Unable to verify certificate right now.' });
+  }
+});
 
 // ==========================================
 // Database Initialization Guard for ERP & APIs
@@ -155,13 +182,14 @@ app.use(['/api', '/admin', '/employee', '/student'], async (req, res, next) => {
 // Organization settings & view locals for ERP Views
 app.use(['/admin', '/employee', '/student'], (req, res, next) => {
   res.locals.erpIcon = require('./erp/utils/erpIcons').getIcon;
+  res.locals.formatDisplayName = require('./erp/utils/helpers').formatDisplayName;
   try {
     res.locals.org = settingsService.getOrgSettings();
     res.locals.paymentConfig = settingsService.getPaymentSettings();
   } catch (e) {
     res.locals.org = appConfig.org;
   }
-  res.locals.currentPath = req.path;
+  res.locals.currentPath = (req.originalUrl || req.path || '').split('?')[0];
   res.locals.year = new Date().getFullYear();
   next();
 });
@@ -177,29 +205,47 @@ app.use('/api/student', require('./erp/routes/api/student'));
 app.use('/api/admin', require('./erp/routes/api/admin'));
 app.use('/api/employee', require('./erp/routes/api/employee'));
 app.use('/api/sync', require('./erp/routes/api/sync'));
+app.use('/api/notifications', require('./erp/routes/api/notifications'));
 app.use('/api/referrals', require('./erp/routes/api/referrals'));
 app.use('/api/reviews', require('./erp/routes/api/reviews'));
 app.use('/api/call-reports', require('./erp/routes/api/callReports'));
 
-// Generator API for students list & attendance
-app.get('/api/students', (req, res) => {
+// Generator API for students list & attendance (Admin only)
+const { authenticate: apiAuthenticate } = require('./erp/middleware/auth');
+const apiRoleGuard = require('./erp/middleware/roleGuard');
+app.get('/api/students', apiAuthenticate, apiRoleGuard('admin', 'super_admin'), (req, res) => {
   try {
     const db = getDb();
     const students = db.prepare(`
       SELECT 
         s.id as db_id,
         s.student_id as id,
-        (s.first_name || ' ' || s.last_name) as name,
+        s.first_name,
+        s.last_name,
         s.department,
         s.college as collegeName,
         s.year_of_study as year,
         s.status as student_status,
-        c.title as internship,
-        c.trainer_name as trainerName
+        (
+          SELECT c2.title
+          FROM registrations r2
+          JOIN courses c2 ON r2.course_id = c2.id
+          WHERE r2.student_id = s.id AND r2.deleted_at IS NULL
+          ORDER BY r2.created_at DESC, r2.id DESC
+          LIMIT 1
+        ) as internship,
+        (
+          SELECT COALESCE(b2.trainer_name, c2.trainer_name)
+          FROM registrations r2
+          JOIN courses c2 ON r2.course_id = c2.id
+          LEFT JOIN batches b2 ON r2.batch_id = b2.id
+          WHERE r2.student_id = s.id AND r2.deleted_at IS NULL
+          ORDER BY r2.created_at DESC, r2.id DESC
+          LIMIT 1
+        ) as trainerName
       FROM students s
-      LEFT JOIN registrations r ON r.student_id = s.id
-      LEFT JOIN courses c ON r.course_id = c.id
-      ORDER BY s.first_name ASC
+      WHERE s.deleted_at IS NULL
+      ORDER BY s.first_name ASC, s.last_name ASC
     `).all();
 
     const attendances = db.prepare(`
@@ -218,10 +264,11 @@ app.get('/api/students', (req, res) => {
       });
     });
 
+    const formatDisplayName = require('./erp/utils/helpers').formatDisplayName;
     const formatted = students.map(s => ({
       db_id: s.db_id,
       id: s.id,
-      name: s.name,
+      name: formatDisplayName(s.first_name, s.last_name, 'Student'),
       department: s.department || 'N/A',
       collegeName: s.collegeName || 'N/A',
       year: s.year || 'Final Year',
@@ -238,17 +285,8 @@ app.get('/api/students', (req, res) => {
   }
 });
 
-// Certificate API
-app.post('/api/certificates', (req, res) => {
-  try {
-    const { certId, studentName } = req.body;
-    logger.info(`Certificate issued/saved: ${certId} for ${studentName}`);
-    res.json({ success: true, message: 'Certificate recorded successfully', certId });
-  } catch (error) {
-    logger.error('API /api/certificates error:', error);
-    res.status(500).json({ success: false, error: 'Failed to save certificate record' });
-  }
-});
+// Certificate Eligibility, Approval & Download API
+app.use('/api/certificates', require('./erp/routes/api/certificates'));
 
 // ==========================================
 // ERP Web Portal Routes
@@ -258,9 +296,14 @@ app.use('/employee', require('./erp/routes/web/employee'));
 app.use('/student', require('./erp/routes/web/student'));
 
 // 404 Handler
-app.use((req, res) => {
+app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ error: 'Endpoint not found' });
+  }
+  if (req.path.startsWith('/admin') || req.path.startsWith('/employee') || req.path.startsWith('/student')) {
+    const err = new Error("The page you're looking for doesn't exist or has been moved.");
+    err.statusCode = 404;
+    return next(err);
   }
   res.status(404).sendFile(path.join(__dirname, 'index.html'));
 });
@@ -301,7 +344,7 @@ function startListening(port, maxAttempts = 10) {
   ║     Student:   http://localhost:${port}/student              ║
   ║     Network:   ${networkUrl}                      ║
   ║                                                          ║
-  ║     Vercel Serverless Ready | 100% Integrated Platform   ║
+  ║     cPanel & Self-Hosted Ready | Integrated Platform     ║
   ║                                                          ║
   ╚══════════════════════════════════════════════════════════╝
       `);
@@ -320,28 +363,52 @@ function startListening(port, maxAttempts = 10) {
   });
 }
 
-let runningServer = null;
+function ensureUploadDirs() {
+  const uploadRoot = path.join(__dirname, 'erp', 'public', 'uploads');
+  ['photos', 'receipts', 'proofs', 'certificates', 'documents'].forEach((sub) => {
+    try {
+      fs.mkdirSync(path.join(uploadRoot, sub), { recursive: true });
+    } catch (_) {}
+  });
+}
 
-if (require.main === module && !process.env.VERCEL) {
+let runningServer = null;
+const IS_PASSENGER = !!(typeof PhusionPassenger !== 'undefined' || process.env.PASSENGER_APP_ENV || process.env.PASSENGER_BASE_URI || process.env.IN_PASSENGER);
+const IS_APP_ENTRY = !!(require.main && path.resolve(require.main.filename) === path.join(__dirname, 'app.js'));
+
+if ((require.main === module || IS_APP_ENTRY || IS_PASSENGER) && !process.env.VERCEL) {
   (async () => {
     try {
+      ensureUploadDirs();
       await ensureDatabase();
-      runningServer = await startListening(PORT);
+      if (IS_PASSENGER) {
+        runningServer = app.listen(PORT, () => {
+          logger.info(`AROX Unified Server running under Phusion Passenger (PORT=${PORT})`);
+        });
+      } else {
+        runningServer = await startListening(PORT);
+      }
+      try {
+        const { startBackgroundReconciler } = require('./erp/services/reconcilerScheduler');
+        startBackgroundReconciler(5 * 60 * 1000);
+      } catch (_) {}
     } catch (err) {
       logger.error('Failed to start server:', err);
-      process.exit(1);
+      if (!IS_PASSENGER) process.exit(1);
     }
   })();
 }
 
 // Graceful shutdown
 process.on('SIGINT', () => {
+  try { require('./erp/services/reconcilerScheduler').stopBackgroundReconciler(); } catch (_) {}
   if (runningServer) runningServer.close();
   closeDb();
   process.exit(0);
 });
 
 process.on('SIGTERM', () => {
+  try { require('./erp/services/reconcilerScheduler').stopBackgroundReconciler(); } catch (_) {}
   if (runningServer) runningServer.close();
   closeDb();
   process.exit(0);

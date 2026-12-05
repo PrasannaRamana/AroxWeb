@@ -18,13 +18,32 @@ class Student {
 
   static findByEmail(email) {
     const db = getDb();
-    return db.prepare('SELECT * FROM students WHERE email = ? AND deleted_at IS NULL').get(email);
+    return db.prepare('SELECT * FROM students WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND deleted_at IS NULL').get(email);
   }
 
   static create(data) {
     const db = getDb();
     const payload = {
-      ...data,
+      user_id: data.user_id || null,
+      student_id: data.student_id,
+      photo: data.photo || null,
+      first_name: data.first_name || '',
+      last_name: data.last_name || '',
+      email: String(data.email || '').trim().toLowerCase(),
+      phone: data.phone || 'N/A',
+      gender: data.gender || 'other',
+      dob: data.dob || null,
+      address: data.address || '',
+      city: data.city || '',
+      state: data.state || '',
+      pincode: data.pincode || '',
+      college: data.college || null,
+      university: data.university || '',
+      degree: data.degree || null,
+      department: data.department || null,
+      year_of_study: data.year_of_study || '',
+      graduation_year: data.graduation_year || '',
+      roll_number: data.roll_number || '',
       referred_by: data.referred_by || null,
       referral_code: data.referral_code ? String(data.referral_code).trim().toUpperCase() : null
     };
@@ -81,7 +100,8 @@ class Student {
 
   static delete(id) {
     const db = getDb();
-    db.prepare('UPDATE students SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
+    const { permanentlyDeleteStudent } = require('../services/accountDeletionService');
+    permanentlyDeleteStudent(db, id);
   }
 }
 

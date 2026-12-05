@@ -14,16 +14,26 @@
   <!-- 1. Personal Information Form -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
     <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #E2E8F0;">
-      <div style="width: 54px; height: 54px; border-radius: 12px; background: #000000; color: #FFFFFF; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
-        <%= (user.first_name || 'A').charAt(0).toUpperCase() %>
+      <div id="adminProfileAvatarBox" style="width: 60px; height: 60px; border-radius: 50%; background: #000000; color: #FFFFFF; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid #E2E8F0; flex-shrink: 0;">
+        <% if (user.photo) { %>
+          <img id="adminProfileAvatarPreview" src="<%= user.photo %>" alt="Admin Avatar" style="width:100%; height:100%; object-fit:cover;">
+        <% } else { %>
+          <span><%= (user.first_name || 'A').charAt(0).toUpperCase() %></span>
+        <% } %>
+      </div>
+      <div style="flex: 1;">
+        <h3 style="font-size: 17px; font-weight: 750; color: #000; margin: 0;"><%= formatDisplayName(user.first_name, user.last_name, user.email) %></h3>
+        <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><%= user.email %></div>
       </div>
       <div>
-        <h3 style="font-size: 17px; font-weight: 750; color: #000; margin: 0;"><%= user.first_name %> <%= user.last_name || '' %></h3>
-        <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><%= user.email %></div>
+        <input type="file" id="adminPhotoInput" accept="image/*" style="display: none;" onchange="previewAdminAvatar(this)">
+        <button type="button" onclick="document.getElementById('adminPhotoInput').click()" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight: 600;">
+          Change Photo
+        </button>
       </div>
     </div>
 
-    <form id="profileDetailsForm" onsubmit="handleUpdateAdminDetails(event)">
+    <form id="profileDetailsForm" onsubmit="handleUpdateAdminDetails(event)" enctype="multipart/form-data">
       <div style="display: flex; flex-direction: column; gap: 14px;">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
@@ -48,7 +58,7 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 8px;">
-          <button type="submit" id="saveProfileBtn" class="erp-btn erp-btn-primary" style="padding: 10px 20px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" id="saveProfileBtn" class="erp-btn erp-btn-primary" style="padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Update Profile Info
           </button>
         </div>
@@ -57,7 +67,7 @@
   </div>
 
   <!-- 2. Security & Password Update Form -->
-  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
+  <div id="security" class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
     <div style="border-bottom: 1px solid #E2E8F0; padding-bottom: 14px; margin-bottom: 20px;">
       <h3 style="font-size: 16px; font-weight: 750; color: #000; margin: 0 0 4px 0;">Security Credentials & Access</h3>
       <p style="font-size: 12px; color: #64748B; margin: 0;">Change your administrative login password to ensure system integrity.</p>
@@ -81,7 +91,7 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 8px;">
-          <button type="submit" id="savePasswordBtn" class="erp-btn erp-btn-primary" style="padding: 10px 20px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" id="savePasswordBtn" class="erp-btn erp-btn-primary" style="padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="key" style="width: 14px; height: 14px;"></i> Update Password
           </button>
         </div>
@@ -129,22 +139,36 @@
     setTimeout(() => toast.classList.remove('show'), 3500);
   }
 
+  function previewAdminAvatar(input) {
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const box = document.getElementById('adminProfileAvatarBox');
+        if (box) box.innerHTML = `<img id="adminProfileAvatarPreview" src="${ev.target.result}" alt="Admin Avatar" style="width:100%; height:100%; object-fit:cover;">`;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
   async function handleUpdateAdminDetails(e) {
     e.preventDefault();
     const btn = document.getElementById('saveProfileBtn');
     btn.disabled = true;
 
-    const payload = {
-      first_name: document.getElementById('adminFirst').value.trim(),
-      last_name: document.getElementById('adminLast').value.trim(),
-      phone: document.getElementById('adminPhone').value.trim()
-    };
+    const fd = new FormData();
+    fd.append('first_name', document.getElementById('adminFirst').value.trim());
+    fd.append('last_name', document.getElementById('adminLast').value.trim());
+    fd.append('phone', document.getElementById('adminPhone').value.trim());
+    const photoFile = document.getElementById('adminPhotoInput')?.files?.[0];
+    if (photoFile) {
+      fd.append('photo', photoFile);
+    }
 
     try {
       const res = await fetch('/admin/profile', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-        body: JSON.stringify(payload)
+        headers: { 'X-Role': 'admin' },
+        body: fd
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update profile');

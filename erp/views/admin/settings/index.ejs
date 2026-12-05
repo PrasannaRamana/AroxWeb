@@ -86,7 +86,7 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 6px;">
-          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Organization Details
           </button>
         </div>
@@ -140,7 +140,7 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 6px;">
-          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save CRM Preferences
           </button>
         </div>
@@ -190,7 +190,7 @@
         </label>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 6px;">
-          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Document Defaults
           </button>
         </div>
@@ -240,7 +240,7 @@
         </label>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 6px;">
-          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Security Policies
           </button>
         </div>
@@ -292,7 +292,7 @@
         </label>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 6px;">
-          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+          <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
             <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save Notification Rules
           </button>
         </div>
@@ -309,7 +309,8 @@
         <h3 style="font-size: 16px; font-weight: 750; color: #000; margin: 0 0 4px 0;">UPI Payment Gateway &amp; Live QR Configuration</h3>
         <p style="font-size: 12px; color: #64748B; margin: 0;">Used across Student Portal, Course Fee pages, and Public Registration QR Checkout.</p>
       </div>
-      <span style="padding:4px 10px; border-radius:999px; background:#DBEAFE; color:#1E40AF; font-size:11px; font-weight:700;">LIVE UPI: <%= (settings.payment && settings.payment.upi_id) || '6379000598@amazonpay' %></span>
+      <% const activeSettingsUpi = (settings.payment && settings.payment.upi_id) ? String(settings.payment.upi_id).trim() : ''; %>
+      <span style="padding:4px 10px; border-radius:999px; background:#DBEAFE; color:#1E40AF; font-size:11px; font-weight:700;"><%= activeSettingsUpi ? ('LIVE UPI: ' + activeSettingsUpi) : 'UPI NOT CONFIGURED' %></span>
     </div>
 
     <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:24px; align-items:start;">
@@ -317,7 +318,7 @@
         <div style="display:flex; flex-direction:column; gap:14px;">
           <div>
             <label class="erp-label">Active Merchant UPI ID</label>
-            <input type="text" name="upi_id" value="<%= (settings.payment && settings.payment.upi_id) || '6379000598@amazonpay' %>" class="erp-input" required placeholder="6379000598@amazonpay">
+            <input type="text" name="upi_id" value="<%= activeSettingsUpi %>" class="erp-input" required placeholder="yourmerchant@upi">
           </div>
           <div>
             <label class="erp-label">Payee / Display Name</label>
@@ -326,7 +327,7 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label class="erp-label">Bank / App Label</label>
-              <input type="text" name="bank_name" value="<%= (settings.payment && settings.payment.bank_name) || 'Amazon Pay UPI' %>" class="erp-input">
+              <input type="text" name="bank_name" value="<%= (settings.payment && settings.payment.bank_name) || '' %>" class="erp-input" placeholder="e.g. HDFC UPI">
             </div>
             <div>
               <label class="erp-label">IFSC Code (Optional)</label>
@@ -335,10 +336,10 @@
           </div>
           <div>
             <label class="erp-label">QR Checkout Instruction Note</label>
-            <input type="text" name="qr_note" value="<%= (settings.payment && settings.payment.qr_note) || 'Pay via any UPI app to 6379000598@amazonpay' %>" class="erp-input">
+            <input type="text" name="qr_note" value="<%= (settings.payment && settings.payment.qr_note) || 'Pay via any UPI app' %>" class="erp-input">
           </div>
           <div style="display:flex; justify-content:flex-end; padding-top:10px;">
-            <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+            <button type="submit" class="erp-btn erp-btn-primary" style="padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
               <i data-lucide="save" style="width: 14px; height: 14px;"></i> Save UPI Configuration
             </button>
           </div>
@@ -347,9 +348,15 @@
 
       <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:18px; text-align:center;">
         <div style="font-size:12px; font-weight:700; color:#0F172A; margin-bottom:10px;">Live Generated UPI QR</div>
-        <img src="/api/payments/qr" alt="AROX UPI QR Code" style="width:170px; height:170px; margin:0 auto 10px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; padding:6px;">
-        <div style="font-family:monospace; font-size:13px; font-weight:700; color:#155EEF;"><%= (settings.payment && settings.payment.upi_id) || '6379000598@amazonpay' %></div>
-        <div style="font-size:11px; color:#64748B; margin-top:4px;">Supports GPay, PhonePe, Paytm &amp; Amazon Pay</div>
+        <% if (activeSettingsUpi) { %>
+          <img src="/api/payments/qr" alt="AROX UPI QR Code" style="width:170px; height:170px; margin:0 auto 10px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; padding:6px;">
+          <div style="font-family:monospace; font-size:13px; font-weight:700; color:#155EEF;"><%= activeSettingsUpi %></div>
+        <% } else { %>
+          <div style="padding: 36px 14px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #64748B; font-size: 12px; margin-bottom: 10px;">
+            Save a Merchant UPI ID to preview the live QR code.
+          </div>
+        <% } %>
+        <div style="font-size:11px; color:#64748B; margin-top:4px;">Supports GPay, PhonePe, Paytm &amp; BHIM UPI</div>
       </div>
     </div>
   </div>

@@ -41,7 +41,7 @@ app.use(cookieParser());
 
 // ----- Static Files (ERP Assets & Generators) with Live Refresh -----
 const staticOptions = {
-  maxAge: 0,
+  maxAge: process.env.NODE_ENV === 'production' ? '1d' : '10m',
   etag: true,
   lastModified: true
 };
@@ -50,8 +50,11 @@ app.use('/erp-assets', express.static(path.join(__dirname, 'public'), staticOpti
 app.use('/public', express.static(path.join(__dirname, 'public'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), staticOptions));
+app.use('/uploads', express.static(path.join(require('os').tmpdir(), 'uploads'), staticOptions));
 app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), staticOptions));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), staticOptions));
+app.use('/assets', express.static(path.join(__dirname, '..', 'assets'), staticOptions));
+app.use('/assets', express.static(path.join(__dirname, '..', 'public', 'assets'), staticOptions));
 app.use('/css', express.static(path.join(__dirname, 'public', 'css'), staticOptions));
 app.use('/js', express.static(path.join(__dirname, 'public', 'js'), staticOptions));
 app.use('/images', express.static(path.join(__dirname, 'public', 'images'), staticOptions));
@@ -88,6 +91,7 @@ serveGeneratorFolder('/project', 'project');
 const settingsService = require('./services/settingsService');
 app.use((req, res, next) => {
   res.locals.erpIcon = require('./utils/erpIcons').getIcon;
+  res.locals.formatDisplayName = require('./utils/helpers').formatDisplayName;
   try {
     res.locals.org = settingsService.getOrgSettings();
     res.locals.paymentConfig = settingsService.getPaymentSettings();
@@ -114,28 +118,46 @@ app.use('/api/referrals', require('./routes/api/referrals'));
 app.use('/api/reviews', require('./routes/api/reviews'));
 app.use('/api/call-reports', require('./routes/api/callReports'));
 
-// Standalone Generators API
-app.get('/api/students', (req, res) => {
+// Standalone Generators API (Admin only)
+const { authenticate: apiAuthenticate } = require('./middleware/auth');
+const apiRoleGuard = require('./middleware/roleGuard');
+app.get('/api/students', apiAuthenticate, apiRoleGuard('admin', 'super_admin'), (req, res) => {
   try {
     const { getDb } = require('./config/database');
+    const { formatDisplayName } = require('./utils/helpers');
     const db = getDb();
     
-    // Query students joined with registrations and courses
+    // Query deduplicated active students joined with latest active enrollment
     const students = db.prepare(`
       SELECT 
         s.id as db_id,
         s.student_id as id,
-        (s.first_name || ' ' || s.last_name) as name,
+        s.first_name,
+        s.last_name,
         s.department,
         s.college as collegeName,
         s.year_of_study as year,
         s.status as student_status,
-        c.title as internship,
-        c.trainer_name as trainerName
+        (
+          SELECT c2.title
+          FROM registrations r2
+          JOIN courses c2 ON r2.course_id = c2.id
+          WHERE r2.student_id = s.id AND r2.deleted_at IS NULL
+          ORDER BY r2.created_at DESC, r2.id DESC
+          LIMIT 1
+        ) as internship,
+        (
+          SELECT COALESCE(b2.trainer_name, c2.trainer_name)
+          FROM registrations r2
+          JOIN courses c2 ON r2.course_id = c2.id
+          LEFT JOIN batches b2 ON r2.batch_id = b2.id
+          WHERE r2.student_id = s.id AND r2.deleted_at IS NULL
+          ORDER BY r2.created_at DESC, r2.id DESC
+          LIMIT 1
+        ) as trainerName
       FROM students s
-      LEFT JOIN registrations r ON r.student_id = s.id
-      LEFT JOIN courses c ON r.course_id = c.id
-      ORDER BY s.first_name ASC
+      WHERE s.deleted_at IS NULL
+      ORDER BY s.first_name ASC, s.last_name ASC
     `).all();
 
     // Query attendances for all students
@@ -160,7 +182,7 @@ app.get('/api/students', (req, res) => {
     const formatted = students.map(s => ({
       db_id: s.db_id,
       id: s.id,
-      name: s.name,
+      name: formatDisplayName(s.first_name, s.last_name, 'Student'),
       department: s.department || 'N/A',
       collegeName: s.collegeName || 'N/A',
       year: s.year || 'Final Year',
@@ -172,22 +194,13 @@ app.get('/api/students', (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('API /api/students error:', error);
+    logger.error('API /api/students error:', error);
     res.status(500).json({ error: 'Failed to fetch students' });
   }
 });
 
-// Certificate API
-app.post('/api/certificates', (req, res) => {
-  try {
-    const { certId, studentName, course, domain, startDate, endDate, totalDays, issueDate } = req.body;
-    logger.info(`Certificate issued/saved: ${certId} for ${studentName}`);
-    res.json({ success: true, message: 'Certificate recorded successfully', certId });
-  } catch (error) {
-    logger.error('API /api/certificates error:', error);
-    res.status(500).json({ success: false, error: 'Failed to save certificate record' });
-  }
-});
+// Certificate Eligibility, Approval & Download API
+app.use('/api/certificates', require('./routes/api/certificates'));
 
 // Web (page) routes
 app.use('/admin', require('./routes/web/admin'));
@@ -269,6 +282,12 @@ async function startServer() {
 
     // Start listening with automatic port fallback
     runningServer = await startListening(PORT);
+
+    // Periodic IST attendance absent reconciler & enrollment completion review checker (non-blocking .unref())
+    try {
+      const { startBackgroundReconciler } = require('./services/reconcilerScheduler');
+      startBackgroundReconciler(5 * 60 * 1000);
+    } catch (_) {}
   } catch (err) {
     logger.error('Failed to start server:', err);
     process.exit(1);
@@ -282,12 +301,14 @@ if (require.main === module) {
 // Graceful shutdown
 process.on('SIGINT', () => {
   logger.info('Shutting down gracefully...');
+  try { require('./services/reconcilerScheduler').stopBackgroundReconciler(); } catch (_) {}
   if (runningServer) runningServer.close();
   closeDb();
   process.exit(0);
 });
 
 process.on('SIGTERM', () => {
+  try { require('./services/reconcilerScheduler').stopBackgroundReconciler(); } catch (_) {}
   if (runningServer) runningServer.close();
   closeDb();
   process.exit(0);

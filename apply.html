@@ -272,6 +272,13 @@
       box-shadow: 0 0 0 3px rgba(17,17,17,0.06);
     }
     .searchable-select-trigger.error { border-color: var(--danger); }
+    .searchable-select.is-locked .searchable-select-trigger {
+      background: #f1f5f9;
+      color: #64748b;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .searchable-select.is-locked .searchable-select-trigger .ss-chevron { opacity: 0.35; }
     .searchable-select-trigger .placeholder { color: var(--text-muted); }
     .searchable-select-trigger .ss-icons {
       display: flex;
@@ -1113,6 +1120,11 @@ select:-webkit-autofill {
             <label class="form-label" for="email">Email Address <span class="required">*</span></label>
             <input type="email" id="email" class="form-input" placeholder="vishnu@example.com" autocomplete="email">
             <div class="form-error" id="emailError">Please enter a valid email</div>
+            <div id="guestLoginHint" style="margin-top:6px;font-size:12px;color:var(--text-secondary);">Already have an AROX Student account? <a href="#" id="applyLoginFirstLink" style="color:#0066ff;font-weight:700;text-decoration:underline;">Log in first &rarr;</a> to link under your existing Student ID.</div>
+            <div id="emailExistingHint" style="display:none;margin-top:8px;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;font-size:12px;line-height:1.5;color:#b91c1c;">
+              <strong>This email already belongs to an existing AROX Student account.</strong> Please log in to continue enrollment under your existing Student ID.
+              <a href="#" id="emailExistingLoginLink" style="display:inline-block;margin-top:6px;font-weight:700;color:#0066ff;text-decoration:underline;">Log in &amp; continue enrollment &rarr;</a>
+            </div>
           </div>
         </div>
 
@@ -1237,6 +1249,25 @@ select:-webkit-autofill {
             <div class="form-error" id="durationError">Please select a duration</div>
           </div>
         </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Program Type <span class="required">*</span></label>
+            <div class="searchable-select" id="programTypeSelect" data-field="programType"></div>
+            <div class="form-error" id="programTypeError">Please select Training or Internship</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Class Schedule <span class="required">*</span></label>
+            <div class="searchable-select" id="scheduleSelect" data-field="schedule"></div>
+            <div class="form-error" id="scheduleError">Please select preferred class schedule</div>
+          </div>
+        </div>
+
+        <div class="form-group" id="applyCustomScheduleWrap" style="display:none;margin-top:-6px;">
+          <label class="form-label">Select Custom Weekdays <span class="required">*</span></label>
+          <div class="checkbox-grid" id="customScheduleGrid" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+        <div id="applyExpectedEndPreview" style="display:none;margin:-4px 0 12px;font-size:13px;color:var(--primary);font-weight:600;"></div>
 
         <div class="form-group">
           <label class="form-label">Requirements</label>
@@ -1369,12 +1400,13 @@ select:-webkit-autofill {
     let currentStep = 0;
     let submitting = false;
     let photoDataUrl = null;
+    let guestEmailCheck = { email: '', exists: false };
 
     // Central form state
     let formData = {
       fullName: '', email: '', phone: '', gender: '',
       collegeName: '', university: '', degree: '', specialization: '', gradYear: '',
-      course: '', startDate: '', learningMode: '', duration: '', requirements: [],
+      course: '', programType: '', startDate: '', learningMode: '', duration: '', schedule: '', customScheduleDays: [], requirements: [],
       paymentMethod: 'pay_now',
       photo: null
     };
@@ -1442,22 +1474,85 @@ select:-webkit-autofill {
       'Database Management',
       'Other'
     ];
-    const LEARNING_MODES = ['Online Live Mentored', 'In-Person Classroom', 'Fast-Track Hybrid', 'Weekend Professional', 'Self-Paced with Mentorship'];
+    const LEARNING_MODES = ['Online', 'Offline', 'Hybrid'];
     const DURATIONS = ['15 Days', '1 Month', '6 Weeks', '2 Months', '3 Months', '4 Months', '6 Months', '1 Year'];
+    const PROGRAM_TYPES = ['Training', 'Internship'];
+    const CLASS_SCHEDULES = ['Mon-Fri', 'Mon-Sat', 'Sat-Sun', 'Custom'];
+    const CUSTOM_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const REQUIREMENTS = ['Graduation Certificate', 'Attendance Certificate', 'Project Completion Certificate', 'Internship Report', 'Course Completion Certificate', 'Bonafide Certificate', 'College ID Card', 'Resume'];
+
+    function getApplyScheduleDays() {
+      if (formData.schedule === 'Custom') {
+        const picked = Array.isArray(formData.customScheduleDays) ? formData.customScheduleDays : [];
+        return CUSTOM_WEEKDAYS.filter(d => picked.includes(d)).join(',');
+      }
+      return formData.schedule || '';
+    }
+
+    function updateApplyEndDatePreview() {
+      const box = document.getElementById('applyExpectedEndPreview');
+      if (!box) return;
+      if (!formData.startDate || !formData.duration) {
+        box.style.display = 'none';
+        return;
+      }
+      const m = String(formData.duration || '').trim().toLowerCase().match(/(\d+)\s*(day|week|month|year)?/);
+      let days = 30;
+      if (m) {
+        const v = Math.max(1, parseInt(m[1], 10) || 30);
+        const u = m[2] || 'days';
+        days = u.startsWith('week') ? v * 7 : (u.startsWith('month') ? v * 30 : (u.startsWith('year') ? v * 365 : v));
+      }
+      const dt = new Date(`${String(formData.startDate).slice(0, 10)}T00:00:00Z`);
+      if (isNaN(dt.getTime())) { box.style.display = 'none'; return; }
+      dt.setUTCDate(dt.getUTCDate() + days - 1);
+      const iso = dt.toISOString().split('T')[0];
+      const sch = getApplyScheduleDays();
+      box.style.display = 'block';
+      box.textContent = `Expected Completion Date: ${iso}${sch ? ' (' + sch + ')' : ''}`;
+    }
+
+    function initCustomScheduleGrid() {
+      const wrap = document.getElementById('applyCustomScheduleWrap');
+      const grid = document.getElementById('customScheduleGrid');
+      if (!grid || !wrap) return;
+      wrap.style.display = formData.schedule === 'Custom' ? 'block' : 'none';
+      grid.innerHTML = CUSTOM_WEEKDAYS.map(day => {
+        const checked = Array.isArray(formData.customScheduleDays) && formData.customScheduleDays.includes(day);
+        return `<label class="checkbox-item ${checked ? 'checked' : ''}" style="padding:6px 12px;"><input type="checkbox" name="applyCustomDay" value="${day}" ${checked ? 'checked' : ''}><span>${day}</span></label>`;
+      }).join('');
+      grid.querySelectorAll('.checkbox-item').forEach(lbl => {
+        const cb = lbl.querySelector('input');
+        cb.addEventListener('change', () => {
+          lbl.classList.toggle('checked', cb.checked);
+          formData.customScheduleDays = Array.from(grid.querySelectorAll('input:checked')).map(c => c.value);
+          saveState();
+          updateApplyEndDatePreview();
+        });
+      });
+    }
 
     // ======= Initialize =======
     document.addEventListener('DOMContentLoaded', () => {
       loadSavedState();
       initSearchableSelects();
       initRequirements();
+      initCustomScheduleGrid();
       initPhotoUpload();
       initDatePicker();
       updateStepper();
       updatePayLaterDeadline();
 
-      // Auto-fill course from URL params
       const params = new URLSearchParams(window.location.search);
+      const urlProgramHint = (params.get('from') || params.get('tab') || params.get('type') || '').trim().toLowerCase();
+      if (urlProgramHint === 'internship' || urlProgramHint === 'internships') {
+        formData.programType = 'Internship';
+      } else if (urlProgramHint === 'training') {
+        formData.programType = 'Training';
+      }
+      if (!formData.programType) formData.programType = 'Training';
+      if (searchableSelects['programType']) searchableSelects['programType'].setValue(formData.programType);
+      updateApplyEndDatePreview();
       let rawCourse = params.get('course') || params.get('program') || params.get('internship') || params.get('track') || params.get('id') || params.get('name');
       if (!rawCourse && window.location.hash) {
         rawCourse = window.location.hash.replace('#card-', '').replace('#', '');
@@ -1559,6 +1654,10 @@ select:-webkit-autofill {
         }
         const breadcrumbEl = document.getElementById('breadcrumbCourse');
         if (breadcrumbEl) breadcrumbEl.textContent = match;
+        if (!urlProgramHint && /internship/i.test(match)) {
+          formData.programType = 'Internship';
+          if (searchableSelects['programType']) searchableSelects['programType'].setValue('Internship');
+        }
       }
 
       lucide.createIcons();
@@ -1769,11 +1868,24 @@ select:-webkit-autofill {
         clearBtn.classList.remove('hidden');
       }
 
+      function setLocked(locked) {
+        const on = !!locked;
+        container.classList.toggle('is-locked', on);
+        trigger.setAttribute('tabindex', on ? '-1' : '0');
+        if (on) {
+          close();
+          clearBtn.classList.add('hidden');
+        } else {
+          clearBtn.classList.toggle('hidden', !selectedValue);
+        }
+      }
+
       return {
         setValue,
         getValue: () => selectedValue,
         setOptions: (newOpts) => { options = newOpts; renderOptions(); },
         setError: (err) => { trigger.classList.toggle('error', err); },
+        setLocked,
         getContainer: () => container
       };
     }
@@ -1797,7 +1909,18 @@ select:-webkit-autofill {
       searchableSelects['gradYear'] = createSearchableSelect('gradYearSelect', GRAD_YEARS, 'Select year', 'gradYear');
       searchableSelects['course'] = createSearchableSelect('courseSelect', COURSES, 'Select course', 'course');
       searchableSelects['learningMode'] = createSearchableSelect('learningModeSelect', LEARNING_MODES, 'Select learning mode', 'learningMode');
-      searchableSelects['duration'] = createSearchableSelect('durationSelect', DURATIONS, 'Select duration', 'duration');
+      searchableSelects['duration'] = createSearchableSelect('durationSelect', DURATIONS, 'Select duration', 'duration', () => {
+        saveState();
+        updateApplyEndDatePreview();
+      });
+      searchableSelects['programType'] = createSearchableSelect('programTypeSelect', PROGRAM_TYPES, 'Training or Internship', 'programType', () => saveState());
+      searchableSelects['schedule'] = createSearchableSelect('scheduleSelect', CLASS_SCHEDULES, 'Select class schedule', 'schedule', () => {
+        initCustomScheduleGrid();
+        saveState();
+        updateApplyEndDatePreview();
+      });
+      const sdInput = document.getElementById('startDate');
+      if (sdInput) sdInput.addEventListener('change', () => { formData.startDate = sdInput.value; updateApplyEndDatePreview(); });
     }
 
     // ======= Requirements Checkboxes =======
@@ -1890,7 +2013,11 @@ select:-webkit-autofill {
     }
 
     function copyUPI() {
-      const upi = window.aroxActiveUpiId || '6379000598@amazonpay';
+      const upi = (window.aroxActiveUpiId || '').trim();
+      if (!upi) {
+        showToast('UPI ID is not configured yet.', 'error');
+        return;
+      }
       navigator.clipboard.writeText(upi).then(() => {
         showToast('UPI ID copied: ' + upi, 'success');
       }).catch(() => {
@@ -1907,6 +2034,10 @@ select:-webkit-autofill {
       if (step === 0) {
         if (!formData.fullName) { showError('fullName', 'fullNameError'); valid = false; }
         if (!formData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) { showError('email', 'emailError'); valid = false; }
+        if (!window.aroxExistingAccount && guestEmailCheck.exists && guestEmailCheck.email === String(formData.email || '').trim().toLowerCase()) {
+          setExistingEmailHint(true);
+          valid = false;
+        }
         if (!formData.phone || !/^[6-9]\d{9}$/.test(formData.phone.replace(/\s/g, ''))) { showError('phone', 'phoneError'); valid = false; }
         if (!formData.gender) { document.getElementById('genderError').classList.add('visible'); valid = false; }
       } else if (step === 1) {
@@ -1920,6 +2051,11 @@ select:-webkit-autofill {
         if (!formData.startDate) { showError('startDate', 'startDateError'); valid = false; }
         if (!formData.learningMode) { showSelectError('learningModeSelect', 'learningModeError'); valid = false; }
         if (!formData.duration) { showSelectError('durationSelect', 'durationError'); valid = false; }
+        if (!formData.programType) { showSelectError('programTypeSelect', 'programTypeError'); valid = false; }
+        if (!formData.schedule || (formData.schedule === 'Custom' && !getApplyScheduleDays())) {
+          showSelectError('scheduleSelect', 'scheduleError');
+          valid = false;
+        }
       }
 
       return valid;
@@ -1960,8 +2096,60 @@ select:-webkit-autofill {
       }
     });
 
+    // ======= Existing account check =======
+    function setExistingEmailHint(show) {
+      const hint = document.getElementById('emailExistingHint');
+      const emailInput = document.getElementById('email');
+      const emailError = document.getElementById('emailError');
+      if (hint) hint.style.display = show ? 'block' : 'none';
+      if (emailInput) emailInput.classList.toggle('error', !!show);
+      if (emailError) {
+        if (show) {
+          emailError.textContent = 'This email already exists. Please log in to continue enrollment.';
+          emailError.classList.add('visible');
+        } else if (emailError.textContent === 'This email already exists. Please log in to continue enrollment.') {
+          emailError.textContent = 'Please enter a valid email';
+          emailError.classList.remove('visible');
+        }
+      }
+    }
+
+    async function checkGuestEmailExists(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      const emailInput = document.getElementById('email');
+      if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || window.aroxExistingAccount || (emailInput && emailInput.readOnly)) {
+        if (guestEmailCheck.email !== clean) {
+          guestEmailCheck = { email: clean, exists: false };
+          setExistingEmailHint(false);
+        }
+        return false;
+      }
+      if (guestEmailCheck.email === clean) {
+        setExistingEmailHint(guestEmailCheck.exists);
+        return guestEmailCheck.exists;
+      }
+      try {
+        const res = await fetch('/api/registrations/check-email', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Role': 'student' },
+          body: JSON.stringify({ email: clean })
+        });
+        const json = await res.json();
+        guestEmailCheck = { email: clean, exists: !!(res.ok && json && json.exists) };
+        setExistingEmailHint(guestEmailCheck.exists);
+        return guestEmailCheck.exists;
+      } catch (e) {
+        return false;
+      }
+    }
+
     // ======= Step Navigation =======
-    function nextStep() {
+    async function nextStep() {
+      if (currentStep === 0) {
+        collectCurrentStepData();
+        if (formData.email) await checkGuestEmailExists(formData.email);
+      }
       if (!validateStep(currentStep)) {
         showToast('Please fill in all required fields', 'warning');
         return;
@@ -2089,9 +2277,11 @@ select:-webkit-autofill {
           </div>
           <div class="preview-grid">
             <div class="preview-item"><div class="preview-item-label">Course</div><div class="preview-item-value">${formData.course}</div></div>
+            <div class="preview-item"><div class="preview-item-label">Program Type</div><div class="preview-item-value">${formData.programType || 'Training'}</div></div>
             <div class="preview-item"><div class="preview-item-label">Start Date</div><div class="preview-item-value">${formData.startDate ? new Date(formData.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</div></div>
             <div class="preview-item"><div class="preview-item-label">Learning Mode</div><div class="preview-item-value">${formData.learningMode}</div></div>
             <div class="preview-item"><div class="preview-item-label">Duration</div><div class="preview-item-value">${formData.duration}</div></div>
+            <div class="preview-item"><div class="preview-item-label">Class Schedule</div><div class="preview-item-value">${getApplyScheduleDays() || 'Mon-Sat'}</div></div>
           </div>
           <div class="preview-item" style="margin-top:8px;"><div class="preview-item-label">Requirements</div><div class="preview-requirements" style="margin-top:6px;">${reqTags}</div></div>
         </div>
@@ -2113,8 +2303,10 @@ select:-webkit-autofill {
         if (window.appliedReferralCode) {
           payload.append('referral_code', window.appliedReferralCode);
         }
-        payload.append('first_name', formData.fullName.split(' ')[0]);
-        payload.append('last_name', formData.fullName.split(' ').slice(1).join(' ') || '');
+        const trimmedApplyName = String(formData.fullName || '').trim().replace(/\s+/g, ' ');
+        const applyNameParts = trimmedApplyName.split(' ');
+        payload.append('first_name', applyNameParts[0] || '');
+        payload.append('last_name', applyNameParts.slice(1).join(' ') || '');
         payload.append('email', formData.email);
         payload.append('phone', formData.phone);
         payload.append('gender', formData.gender);
@@ -2124,9 +2316,25 @@ select:-webkit-autofill {
         payload.append('department', formData.specialization);
         payload.append('graduation_year', formData.gradYear);
         payload.append('course', formData.course);
+        const applyUrlParams = new URLSearchParams(window.location.search);
+        const applyFromHint = (applyUrlParams.get('from') || applyUrlParams.get('tab') || applyUrlParams.get('type') || '').trim().toLowerCase();
+        const chosenTypeRaw = String(formData.programType || '').trim().toLowerCase();
+        const effectiveApplyType = (chosenTypeRaw === 'internship' || chosenTypeRaw === 'training')
+          ? chosenTypeRaw
+          : ((applyFromHint === 'internship' || applyFromHint === 'internships') ? 'internship' : (applyFromHint === 'training' ? 'training' : ''));
+        if (effectiveApplyType) {
+          payload.append('program_type', effectiveApplyType);
+        }
         payload.append('course_start_date', formData.startDate);
         payload.append('learning_mode', formData.learningMode);
         payload.append('course_duration', formData.duration);
+        const applySchDays = getApplyScheduleDays();
+        if (applySchDays) {
+          payload.append('requested_schedule_days', applySchDays);
+        }
+        if (Array.isArray(formData.requirements) && formData.requirements.length > 0) {
+          payload.append('requirements', formData.requirements.join(', '));
+        }
         payload.append('payment_plan', formData.paymentMethod === 'pay_now' ? 'full' : formData.paymentMethod === 'pay_advance' ? 'advance' : 'full');
         
         // Handle photo upload
@@ -2139,16 +2347,44 @@ select:-webkit-autofill {
 
         const response = await fetch('/api/registrations/apply', {
           method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Role': 'student' },
           body: payload
         });
 
         const data = await response.json();
 
-        if (data.success) {
+        if (response.ok && data.success) {
           showSuccessPage(data.data);
           localStorage.removeItem(STORAGE_KEY);
         } else {
-          showToast(data.message || 'Application failed', 'error');
+          if (data && data.code === 'LOGIN_REQUIRED_EXISTING_ACCOUNT') {
+            saveState();
+            const params = new URLSearchParams(window.location.search);
+            params.set('resumeApply', '1');
+            const retUrl = `${window.location.pathname}?${params.toString()}`;
+            showToast('This email already has a Student Portal account. Redirecting to login...', 'warning');
+            const banner = document.getElementById('existingAccountBanner');
+            const bannerText = document.getElementById('existingAccountBannerText');
+            if (banner) {
+              banner.style.display = 'flex';
+              if (bannerText) {
+                bannerText.innerHTML = `${data.message} <a href="/login?role=student&returnTo=${encodeURIComponent(retUrl)}" style="font-weight:700;color:#1d4ed8;text-decoration:underline;margin-left:6px;">Log in &amp; Continue &rarr;</a>`;
+              }
+            }
+          } else if (data && data.code === 'ALREADY_ENROLLED') {
+            showToast(data.message || 'Already enrolled in this program.', 'warning');
+            const banner = document.getElementById('existingAccountBanner');
+            const bannerText = document.getElementById('existingAccountBannerText');
+            if (banner) {
+              banner.style.display = 'flex';
+              if (bannerText) {
+                bannerText.innerHTML = `${data.message} <a href="${data.existingCourseUrl || '/student/courses'}" style="font-weight:700;color:#1d4ed8;text-decoration:underline;margin-left:6px;">View Course Details &rarr;</a>`;
+              }
+            }
+          } else {
+            showToast((data && data.message) || 'Application failed', 'error');
+          }
           btn.disabled = false;
           btn.innerHTML = 'Submit Application';
         }
@@ -2172,7 +2408,8 @@ select:-webkit-autofill {
       const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
       document.getElementById('successDetails').innerHTML = `
-        <div class="success-detail-row"><span class="sd-label">Course</span><span class="sd-value">${formData.course}</span></div>
+        <div class="success-detail-row"><span class="sd-label">Course</span><span class="sd-value">${data.courseTitle || formData.course}</span></div>
+        ${data.registrationId ? `<div class="success-detail-row"><span class="sd-label">Enrollment Reference</span><span class="sd-value">${data.registrationId}</span></div>` : ''}
         <div class="success-detail-row"><span class="sd-label">Application Date</span><span class="sd-value">${today}</span></div>
         ${data.referralCode ? `<div class="success-detail-row"><span class="sd-label">Referral Code</span><span class="sd-value" style="color:var(--success);">${data.referralCode}</span></div>` : ''}
         <div class="success-detail-row"><span class="sd-label">Application Status</span><span class="sd-value" style="color:var(--success);">Submitted</span></div>
@@ -2265,38 +2502,83 @@ select:-webkit-autofill {
       try {
         const params = new URLSearchParams(window.location.search);
         resolvedRefCode = (params.get('ref') || params.get('referral') || '').trim().toUpperCase();
-        if (params.get('tab') === 'internship' && !params.get('course')) {
-          const breadcrumbEl = document.getElementById('breadcrumbCourse');
-          if (breadcrumbEl && breadcrumbEl.textContent === 'Application') {
-            breadcrumbEl.textContent = 'Internship Application';
-          }
-        }
       } catch (e) {}
+
+      // Wire "Log in first" helper link for returning students so form draft is preserved
+      const loginFirstBtn = document.getElementById('applyLoginFirstLink');
+      if (loginFirstBtn) {
+        loginFirstBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          saveState();
+          const p = new URLSearchParams(window.location.search);
+          p.set('resumeApply', '1');
+          window.location.href = `/login?role=student&returnTo=${encodeURIComponent(window.location.pathname + '?' + p.toString())}`;
+        });
+      }
+
+      const emailExistingLoginLink = document.getElementById('emailExistingLoginLink');
+      if (emailExistingLoginLink) {
+        emailExistingLoginLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          saveState();
+          const p = new URLSearchParams(window.location.search);
+          p.set('resumeApply', '1');
+          window.location.href = `/login?role=student&returnTo=${encodeURIComponent(window.location.pathname + '?' + p.toString())}`;
+        });
+      }
+
+      const applyEmailInput = document.getElementById('email');
+      if (applyEmailInput) {
+        let emailCheckTimer = null;
+        applyEmailInput.addEventListener('input', () => {
+          guestEmailCheck = { email: '', exists: false };
+          setExistingEmailHint(false);
+          clearTimeout(emailCheckTimer);
+          emailCheckTimer = setTimeout(() => checkGuestEmailExists(applyEmailInput.value), 450);
+        });
+        applyEmailInput.addEventListener('blur', () => checkGuestEmailExists(applyEmailInput.value));
+      }
 
       // If logged in (direct-registered student or returning student), auto-fill profile & referral_code without requiring credential recreation
       try {
-        const meRes = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        const meRes = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+          headers: { 'X-Role': 'student' }
+        });
         if (meRes.ok) {
           const meJson = await meRes.json();
-          if (meJson && meJson.success && meJson.data) {
+          if (meJson && meJson.success && meJson.data && String(meJson.data.role || '').toLowerCase() === 'student') {
             const u = meJson.data;
             const st = u.student || {};
             window.aroxExistingAccount = u;
+            const guestHint = document.getElementById('guestLoginHint');
+            if (guestHint) guestHint.style.display = 'none';
 
-            const setFieldIfEmpty = (id, val, prop) => {
-              if (!val) return;
+            const lockNote = 'Locked to your existing AROX Student profile — update it from Student Portal → Settings.';
+            const lockField = (id, val, prop) => {
+              if (!val) return false;
               const el = document.getElementById(id);
-              if (el && !el.value.trim()) el.value = val;
-              if (prop && !formData[prop]) formData[prop] = val;
+              if (!el) return false;
+              el.value = val;
+              if (prop) formData[prop] = val;
+              el.readOnly = true;
+              el.title = lockNote;
+              el.style.background = '#f1f5f9';
+              el.style.color = '#64748b';
+              el.style.cursor = 'not-allowed';
+              return true;
             };
-            const setSelectIfEmpty = (key, val) => {
-              if (!val || formData[key]) return;
+            const lockSelect = (key, val) => {
+              if (!val) return false;
               const sel = searchableSelects && searchableSelects[key];
-              if (sel && typeof sel.setValue === 'function') sel.setValue(val);
+              if (!sel || typeof sel.setValue !== 'function') return false;
+              sel.setValue(val);
+              if (typeof sel.setLocked === 'function') sel.setLocked(true);
+              return true;
             };
 
             const combinedName = ((st.first_name || u.first_name || '') + ' ' + (st.last_name || u.last_name || '')).trim() || u.name || '';
-            setFieldIfEmpty('fullName', combinedName, 'fullName');
+            lockField('fullName', combinedName, 'fullName');
             if (u.email || st.email) {
               const emailEl = document.getElementById('email');
               const accountEmail = (st.email || u.email || '').trim();
@@ -2308,16 +2590,18 @@ select:-webkit-autofill {
               }
             }
             const cleanPhone = String(st.phone || u.phone || '').replace(/^\+91\s*/, '').trim();
-            setFieldIfEmpty('phone', cleanPhone, 'phone');
-            if (st.gender && !formData.gender) {
-              const gRadio = document.querySelector(`input[name="gender"][value="${String(st.gender).toLowerCase()}"]`);
+            lockField('phone', cleanPhone, 'phone');
+            if (st.gender) {
+              const gVal = String(st.gender).toLowerCase();
+              const gRadio = document.querySelector(`input[name="gender"][value="${gVal}"]`);
               if (gRadio) { gRadio.checked = true; formData.gender = gRadio.value; }
+              document.querySelectorAll('input[name="gender"]').forEach(r => { r.disabled = true; });
             }
-            setFieldIfEmpty('collegeName', st.college, 'collegeName');
-            setSelectIfEmpty('university', st.university);
-            setSelectIfEmpty('degree', st.degree);
-            setSelectIfEmpty('specialization', st.department);
-            setSelectIfEmpty('gradYear', st.graduation_year ? String(st.graduation_year) : '');
+            lockField('collegeName', st.college, 'collegeName');
+            lockSelect('university', st.university);
+            lockSelect('degree', st.degree);
+            lockSelect('specialization', st.department);
+            lockSelect('gradYear', st.graduation_year ? String(st.graduation_year) : '');
 
             const studentRef = (st.referral_code || '').trim().toUpperCase();
             if (!resolvedRefCode && studentRef) {
@@ -2329,7 +2613,7 @@ select:-webkit-autofill {
             if (banner) {
               banner.style.display = 'flex';
               if (bannerText) {
-                bannerText.innerHTML = `Signed in as <strong>${st.email || u.email}</strong> — no need to create new credentials.${resolvedRefCode ? ` Referral code <strong>${resolvedRefCode}</strong> is linked automatically.` : ''}`;
+                bannerText.innerHTML = `Signed in as <strong>${st.email || u.email}</strong> — no need to create new credentials.${resolvedRefCode ? ` Referral code <strong>${resolvedRefCode}</strong> is linked automatically.` : ''} Profile details are locked; update them in <a href="/student/settings" style="font-weight:700;color:#1d4ed8;text-decoration:underline;">Student Portal &rarr; Settings</a>.`;
               }
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();

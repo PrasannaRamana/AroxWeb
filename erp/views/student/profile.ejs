@@ -1,195 +1,307 @@
-<div class="space-y-8 animate-fade-in">
+<style>
+  .stu-profile-layout {
+    display: grid;
+    grid-template-columns: 1.45fr 0.85fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .stu-profile-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .stu-profile-card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  .stu-profile-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .stu-profile-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .stu-field-lbl {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .stu-avatar-box {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 3px solid #E2E8F0;
+    background: #0F172A;
+    color: #FFFFFF;
+    font-size: 28px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  @media (max-width: 960px) {
+    .stu-profile-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 640px) {
+    .stu-profile-card {
+      padding: 18px;
+    }
+    .stu-profile-grid-2,
+    .stu-profile-grid-3 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="erp-h1" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
   <div>
-    <h1 class="text-2xl font-bold text-gray-800">Profile Settings</h1>
-    <p class="text-sm text-gray-500 mt-1">Manage your account information, academic details, and security.</p>
+    <div style="font-size: 24px; font-weight: 750;">Profile &amp; Account Settings</div>
+    <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Manage your personal profile, college information, and login security</div>
   </div>
+  <div style="display: flex; align-items: center; gap: 8px;">
+    <% if (student && student.student_id) { %>
+      <div style="font-size: 12px; font-weight: 700; font-family: monospace; padding: 6px 12px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; color: #0F172A;">
+        ID: <%= student.student_id %>
+      </div>
+    <% } %>
+    <button type="button" class="erp-btn erp-btn-secondary erp-btn-sm" style="padding: 6px 12px; font-size: 12px; font-weight: 600;" onclick="toggleEditProfile()">
+      Edit Details
+    </button>
+  </div>
+</div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    
-    <!-- Profile Edit Forms (Left & Center) -->
-    <div class="lg:col-span-2 space-y-6">
-      <form id="studentProfileForm" class="space-y-6" enctype="multipart/form-data">
-        
-        <!-- Profile Picture Header -->
-        <div class="card p-6 flex flex-col sm:flex-row items-center gap-6">
-          <div class="w-24 h-24 rounded-full border-4 border-white shadow-md relative bg-indigo-50 flex items-center justify-center text-3xl overflow-hidden flex-shrink-0">
-            <% if (student && student.photo) { %>
-              <img id="avatarPreview" src="<%= student.photo %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">
-            <% } else { %>
-              <span id="avatarLetter"><%= user.email.charAt(0).toUpperCase() %></span>
-            <% } %>
+<div class="stu-profile-layout">
+  <!-- Profile Edit Forms (Left & Center) -->
+  <form id="studentProfileForm" style="display: flex; flex-direction: column; gap: 20px;" enctype="multipart/form-data">
+    <!-- Profile Picture Card -->
+    <div class="stu-profile-card" style="display: flex; align-items: center; flex-wrap: wrap; gap: 20px;">
+      <div class="stu-avatar-box">
+        <% if (student && student.photo) { %>
+          <img id="avatarPreview" src="<%= student.photo %>" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">
+        <% } else { %>
+          <span id="avatarLetter"><%= user.email.charAt(0).toUpperCase() %></span>
+        <% } %>
+      </div>
+      <div style="flex: 1 1 220px;">
+        <div style="font-size: 16px; font-weight: 750; color: #0F172A;">
+          <%= student ? formatDisplayName(student.first_name, student.last_name, 'Student Profile') : 'Student Profile' %>
+        </div>
+        <div style="font-size: 12px; color: #64748B; margin: 4px 0 12px;">Allowed formats: PNG, JPG, JPEG, WEBP (max 2MB)</div>
+        <input type="file" name="photo" id="photoInput" style="display: none;" accept="image/*" onchange="previewImage(this)">
+        <button type="button" class="erp-btn erp-btn-secondary" style="padding: 8px 14px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;" onclick="document.getElementById('photoInput').click()">
+          <i data-lucide="camera" style="width: 14px; height: 14px;"></i> Choose Profile Photo
+        </button>
+      </div>
+    </div>
+
+    <!-- Personal Info Card -->
+    <div class="stu-profile-card">
+      <div class="stu-profile-card-hdr">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="user" style="width: 17px; height: 17px; color: #155EEF;"></i>
+          <h2 style="font-size: 16px; font-weight: 750; color: #0F172A; margin: 0;">Personal Details</h2>
+        </div>
+        <span style="font-size: 11px; font-weight: 600; color: #64748B;">Basic Contact Info</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="stu-profile-grid-2">
+          <div>
+            <label class="stu-field-lbl">First Name *</label>
+            <input type="text" name="first_name" class="erp-input" required value="<%= student ? student.first_name : '' %>">
           </div>
-          <div class="text-center sm:text-left">
-            <h3 class="font-bold text-gray-800 text-lg">Your Profile Picture</h3>
-            <p class="text-xs text-gray-400 mt-1 mb-3">Allowed file formats: PNG, JPG, JPEG, WEBP. Max size: 2MB.</p>
-            <input type="file" name="photo" id="photoInput" class="hidden" accept="image/*" onchange="previewImage(this)">
-            <button type="button" class="btn btn-outline text-xs px-4 py-2" onclick="document.getElementById('photoInput').click()">
-              Choose Image
-            </button>
+          <div>
+            <label class="stu-field-lbl">Last Name</label>
+            <input type="text" name="last_name" class="erp-input" value="<%= student ? (student.last_name || '') : '' %>" placeholder="Optional">
           </div>
         </div>
 
-        <!-- Personal Info Card -->
-        <div class="card p-6 space-y-4">
-          <h2 class="text-lg font-bold text-gray-800 border-b border-gray-50 pb-3 mb-2">Personal Details</h2>
-          
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">First Name</label>
-              <input type="text" name="first_name" class="form-input text-sm" required value="<%= student ? student.first_name : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Last Name</label>
-              <input type="text" name="last_name" class="form-input text-sm" required value="<%= student ? student.last_name : '' %>">
-            </div>
+        <div class="stu-profile-grid-3">
+          <div>
+            <label class="stu-field-lbl">Email Address</label>
+            <input type="email" class="erp-input" style="background: #F8FAFC; color: #64748B; cursor: not-allowed;" readonly value="<%= user.email %>">
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">Email Address</label>
-              <input type="email" class="form-input text-sm bg-gray-50 text-gray-400" readonly value="<%= user.email %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Phone Number</label>
-              <input type="text" name="phone" class="form-input text-sm" required value="<%= student ? student.phone : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Gender</label>
-              <select name="gender" class="form-input text-sm">
-                <option value="">Select Gender</option>
-                <option value="male" <%= student && student.gender === 'male' ? 'selected' : '' %>>Male</option>
-                <option value="female" <%= student && student.gender === 'female' ? 'selected' : '' %>>Female</option>
-                <option value="other" <%= student && student.gender === 'other' ? 'selected' : '' %>>Other</option>
-              </select>
-            </div>
+          <div>
+            <label class="stu-field-lbl">Phone Number *</label>
+            <input type="text" name="phone" class="erp-input" required value="<%= student ? student.phone : '' %>">
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">Date of Birth</label>
-              <input type="date" name="dob" class="form-input text-sm" value="<%= student && student.dob ? student.dob : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Address / Street</label>
-              <input type="text" name="address" class="form-input text-sm" value="<%= student ? student.address : '' %>">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">City</label>
-              <input type="text" name="city" class="form-input text-sm" value="<%= student ? student.city : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">State</label>
-              <input type="text" name="state" class="form-input text-sm" value="<%= student ? student.state : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Pincode</label>
-              <input type="text" name="pincode" class="form-input text-sm" value="<%= student ? student.pincode : '' %>">
-            </div>
+          <div>
+            <label class="stu-field-lbl">Gender</label>
+            <select name="gender" class="erp-input">
+              <option value="">Select Gender</option>
+              <option value="male" <%= student && student.gender === 'male' ? 'selected' : '' %>>Male</option>
+              <option value="female" <%= student && student.gender === 'female' ? 'selected' : '' %>>Female</option>
+              <option value="other" <%= student && student.gender === 'other' ? 'selected' : '' %>>Other</option>
+            </select>
           </div>
         </div>
 
-        <!-- Academic Info Card -->
-        <div class="card p-6 space-y-4">
-          <h2 class="text-lg font-bold text-gray-800 border-b border-gray-50 pb-3 mb-2">College & Academic Details</h2>
-          
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">College Name</label>
-              <input type="text" name="college" class="form-input text-sm" value="<%= student ? student.college : '' %>" placeholder="e.g. SRM University">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">University Affiliation</label>
-              <input type="text" name="university" class="form-input text-sm" value="<%= student ? student.university : '' %>">
-            </div>
+        <div class="stu-profile-grid-2">
+          <div>
+            <label class="stu-field-lbl">Date of Birth</label>
+            <input type="date" name="dob" class="erp-input" value="<%= student && student.dob ? student.dob : '' %>">
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">Degree</label>
-              <input type="text" name="degree" class="form-input text-sm" value="<%= student ? student.degree : '' %>" placeholder="e.g. B.Tech">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Department / Major</label>
-              <input type="text" name="department" class="form-input text-sm" value="<%= student ? student.department : '' %>" placeholder="e.g. CSE">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">Year of Study</label>
-              <select name="year_of_study" class="form-input text-sm">
-                <option value="">Select Year</option>
-                <option value="1" <%= student && student.year_of_study === '1' ? 'selected' : '' %>>1st Year</option>
-                <option value="2" <%= student && student.year_of_study === '2' ? 'selected' : '' %>>2nd Year</option>
-                <option value="3" <%= student && student.year_of_study === '3' ? 'selected' : '' %>>3rd Year</option>
-                <option value="4" <%= student && student.year_of_study === '4' ? 'selected' : '' %>>4th Year</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="form-group">
-              <label class="form-label text-sm">Graduation Year</label>
-              <input type="text" name="graduation_year" class="form-input text-sm" value="<%= student ? student.graduation_year : '' %>" placeholder="e.g. 2027">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">College Roll / Reg Number</label>
-              <input type="text" name="roll_number" class="form-input text-sm" value="<%= student ? student.roll_number : '' %>">
-            </div>
-            <div class="form-group">
-              <label class="form-label text-sm">AROX Student ID</label>
-              <input type="text" class="form-input text-sm bg-gray-50 text-gray-400" readonly value="<%= student ? student.student_id : 'Generating...' %>">
-            </div>
+          <div>
+            <label class="stu-field-lbl">Address / Street</label>
+            <input type="text" name="address" class="erp-input" value="<%= student ? student.address : '' %>">
           </div>
         </div>
 
-        <button type="submit" id="saveProfileBtn" class="btn btn-primary w-full py-3 rounded-xl font-semibold shadow-lg">
-          Save Settings & Update Info
+        <div class="stu-profile-grid-3">
+          <div>
+            <label class="stu-field-lbl">City</label>
+            <input type="text" name="city" class="erp-input" value="<%= student ? student.city : '' %>">
+          </div>
+          <div>
+            <label class="stu-field-lbl">State</label>
+            <input type="text" name="state" class="erp-input" value="<%= student ? student.state : '' %>">
+          </div>
+          <div>
+            <label class="stu-field-lbl">Pincode</label>
+            <input type="text" name="pincode" class="erp-input" value="<%= student ? student.pincode : '' %>">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Academic Info Card -->
+    <div class="stu-profile-card">
+      <div class="stu-profile-card-hdr">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="graduation-cap" style="width: 17px; height: 17px; color: #155EEF;"></i>
+          <h2 style="font-size: 16px; font-weight: 750; color: #0F172A; margin: 0;">College &amp; Academic Details</h2>
+        </div>
+        <span style="font-size: 11px; font-weight: 600; color: #64748B;">Used on Official Documents</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="stu-profile-grid-2">
+          <div>
+            <label class="stu-field-lbl">College Name</label>
+            <input type="text" name="college" class="erp-input" value="<%= student ? student.college : '' %>" placeholder="e.g. SRM University">
+          </div>
+          <div>
+            <label class="stu-field-lbl">University Affiliation</label>
+            <input type="text" name="university" class="erp-input" value="<%= student ? student.university : '' %>">
+          </div>
+        </div>
+
+        <div class="stu-profile-grid-3">
+          <div>
+            <label class="stu-field-lbl">Degree</label>
+            <input type="text" name="degree" class="erp-input" value="<%= student ? student.degree : '' %>" placeholder="e.g. B.Tech">
+          </div>
+          <div>
+            <label class="stu-field-lbl">Department / Major</label>
+            <input type="text" name="department" class="erp-input" value="<%= student ? student.department : '' %>" placeholder="e.g. CSE">
+          </div>
+          <div>
+            <label class="stu-field-lbl">Year of Study</label>
+            <% const curYr = (student && student.year_of_study) ? String(student.year_of_study).trim().toLowerCase() : ''; %>
+            <select name="year_of_study" class="erp-input">
+              <option value="">Select Year</option>
+              <option value="1" <%= ['1', '1st year', 'i year', 'first year'].includes(curYr) ? 'selected' : '' %>>1st Year</option>
+              <option value="2" <%= ['2', '2nd year', 'ii year', 'second year'].includes(curYr) ? 'selected' : '' %>>2nd Year</option>
+              <option value="3" <%= ['3', '3rd year', 'iii year', 'third year'].includes(curYr) ? 'selected' : '' %>>3rd Year</option>
+              <option value="4" <%= ['4', '4th year', 'iv year', 'fourth year', 'final year'].includes(curYr) ? 'selected' : '' %>>4th Year</option>
+              <option value="5" <%= ['5', '5th year', 'v year'].includes(curYr) ? 'selected' : '' %>>5th Year</option>
+              <option value="Graduate / Passout" <%= ['graduate', 'graduate / passout', 'passout'].includes(curYr) ? 'selected' : '' %>>Graduate / Passout</option>
+              <option value="Working Professional" <%= ['working professional', 'professional'].includes(curYr) ? 'selected' : '' %>>Working Professional</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stu-profile-grid-3">
+          <div>
+            <label class="stu-field-lbl">Graduation Year</label>
+            <input type="text" name="graduation_year" class="erp-input" value="<%= student ? student.graduation_year : '' %>" placeholder="e.g. 2027">
+          </div>
+          <div>
+            <label class="stu-field-lbl">College Roll / Reg Number</label>
+            <input type="text" name="roll_number" class="erp-input" value="<%= student ? student.roll_number : '' %>">
+          </div>
+          <div>
+            <label class="stu-field-lbl">AROX Student ID</label>
+            <input type="text" class="erp-input" style="background: #F8FAFC; color: #64748B; font-family: monospace; cursor: not-allowed;" readonly value="<%= student ? student.student_id : 'Generating...' %>">
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #F1F5F9;">
+        <button type="submit" id="saveProfileBtn" class="erp-btn erp-btn-primary" style="padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px;">
+          <i data-lucide="save" style="width: 15px; height: 15px;"></i> Save Settings &amp; Update Info
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Right Column: Security & Account Status -->
+  <div style="display: flex; flex-direction: column; gap: 20px;">
+    <div id="security" class="stu-profile-card">
+      <div class="stu-profile-card-hdr">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="shield-check" style="width: 17px; height: 17px; color: #155EEF;"></i>
+          <h2 style="font-size: 16px; font-weight: 750; color: #0F172A; margin: 0;">Security Settings</h2>
+        </div>
+      </div>
+
+      <form id="studentPasswordForm" style="display: flex; flex-direction: column; gap: 14px;">
+        <div>
+          <label class="stu-field-lbl">Current Password *</label>
+          <input type="password" id="current_password" class="erp-input" required autocomplete="current-password" placeholder="Enter current password">
+        </div>
+        <div>
+          <label class="stu-field-lbl">New Password *</label>
+          <input type="password" id="new_password" class="erp-input" required autocomplete="new-password" placeholder="Create strong password">
+        </div>
+        <div>
+          <label class="stu-field-lbl">Confirm New Password *</label>
+          <input type="password" id="confirm_password" class="erp-input" required autocomplete="new-password" placeholder="Re-enter new password">
+        </div>
+
+        <button type="submit" id="changePassBtn" class="erp-btn erp-btn-primary" style="width: 100%; padding: 10px 16px; background: #155EEF; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+          <i data-lucide="key-round" style="width: 14px; height: 14px;"></i> Update Password
         </button>
       </form>
     </div>
 
-    <!-- Security & Password (Right) -->
-    <div class="space-y-6">
-      <div class="card p-6 space-y-4 h-fit">
-        <h2 class="text-lg font-bold text-gray-800 border-b border-gray-50 pb-3 mb-2">Security Settings</h2>
-        
-        <form id="studentPasswordForm" class="space-y-4">
-          <div class="form-group">
-            <label class="form-label text-xs font-semibold">Current Password</label>
-            <input type="password" id="current_password" class="form-input text-sm" required autocomplete="current-password">
+    <div class="stu-profile-card" style="background: #F8FAFC;">
+      <div style="font-size: 13px; font-weight: 750; color: #0F172A; margin-bottom: 12px;">Portal Account Status</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12.5px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="color: #64748B;">Account Access</span>
+          <span style="font-weight: 700; color: #16A34A;">Active</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="color: #64748B;">Primary Email</span>
+          <span style="font-weight: 600; color: #0F172A;"><%= user.email %></span>
+        </div>
+        <% if (student && student.referral_code) { %>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: #64748B;">Referral Code</span>
+            <span style="font-family: monospace; font-weight: 700; color: #155EEF;"><%= student.referral_code %></span>
           </div>
-          <div class="form-group">
-            <label class="form-label text-xs font-semibold">New Password</label>
-            <input type="password" id="new_password" class="form-input text-sm" required autocomplete="new-password">
-          </div>
-          <div class="form-group">
-            <label class="form-label text-xs font-semibold">Confirm New Password</label>
-            <input type="password" id="confirm_password" class="form-input text-sm" required autocomplete="new-password">
-          </div>
-
-          <button type="submit" id="changePassBtn" class="btn btn-outline w-full py-2.5 rounded-xl text-sm font-semibold mt-4">
-            Update Password
-          </button>
-        </form>
+        <% } %>
       </div>
     </div>
-
   </div>
 </div>
-
-<style>
-  @media (max-width: 768px) {
-    .grid-cols-1.lg\:grid-cols-3 { grid-template-columns: 1fr !important; }
-    .grid-cols-1.sm\:grid-cols-2 { grid-template-columns: 1fr !important; }
-    .grid-cols-1.sm\:grid-cols-3 { grid-template-columns: 1fr !important; }
-    .card { padding: 16px !important; }
-    .form-input { font-size: 16px !important; min-height: 44px !important; }
-    .btn.w-full { min-height: 48px; }
-    .flex.flex-col.sm\:flex-row { flex-direction: column !important; align-items: center !important; text-align: center !important; }
-    h1.text-2xl { font-size: 20px !important; }
-  }
-</style>
 
 <script>
   function previewImage(input) {
@@ -208,5 +320,22 @@
       }
       reader.readAsDataURL(input.files[0]);
     }
+  }
+
+  function toggleEditProfile() {
+    const inputs = document.querySelectorAll('#studentProfileForm input, #studentProfileForm select');
+    inputs.forEach(input => {
+      if (input.readOnly || input.disabled) {
+        input.readOnly = false;
+        input.disabled = false;
+        input.style.background = '#FFFFFF';
+        input.style.color = '#0F172A';
+      } else {
+        input.readOnly = true;
+        input.disabled = true;
+        input.style.background = '#F8FAFC';
+        input.style.color = '#64748B';
+      }
+    });
   }
 </script>

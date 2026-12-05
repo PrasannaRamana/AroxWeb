@@ -9,7 +9,7 @@ class User {
       SELECT u.*, r.name as role_name 
       FROM users u 
       LEFT JOIN roles r ON u.role_id = r.id 
-      WHERE u.id = ?
+      WHERE u.id = ? AND u.deleted_at IS NULL
     `).get(id);
   }
 
@@ -19,7 +19,7 @@ class User {
       SELECT u.*, r.name as role_name 
       FROM users u 
       LEFT JOIN roles r ON u.role_id = r.id 
-      WHERE LOWER(TRIM(u.email)) = LOWER(TRIM(?))
+      WHERE LOWER(TRIM(u.email)) = LOWER(TRIM(?)) AND u.deleted_at IS NULL
     `).get(email);
   }
 
@@ -46,13 +46,14 @@ class User {
     const last_name = data.last_name || '';
     const phone = data.phone || '';
     const status = data.status || 'active';
-    const email = data.email;
+    const email = String(data.email || '').trim().toLowerCase();
+    const passwordChanged = data.password_changed !== undefined ? (data.password_changed ? 1 : 0) : 1;
     let referralCode = data.referral_code ? String(data.referral_code).trim().toUpperCase() : null;
 
     const result = db.prepare(`
-      INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, referral_code)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
-    `).run(email, passwordHash, roleId, status, first_name, last_name, phone, referralCode);
+      INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, referral_code, password_changed)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+    `).run(email, passwordHash, roleId, status, first_name, last_name, phone, referralCode, passwordChanged);
 
     const newId = result.lastInsertRowid;
     if (roleId === 4) {
@@ -101,12 +102,18 @@ class User {
       SELECT u.*, r.name as role, (u.status = 'active') as is_active 
       FROM users u 
       LEFT JOIN roles r ON u.role_id = r.id
+      WHERE u.deleted_at IS NULL
       ORDER BY u.created_at DESC
     `).all();
   }
 
   static async verifyPassword(plainPassword, hashedPassword) {
-    return bcrypt.compare(plainPassword, hashedPassword);
+    if (!plainPassword || !hashedPassword) return false;
+    try {
+      return await bcrypt.compare(plainPassword, hashedPassword);
+    } catch (e) {
+      return false;
+    }
   }
 
   static updateLastLogin(id) {
@@ -116,7 +123,7 @@ class User {
 
   static updatePassword(id, passwordHash) {
     const db = getDb();
-    db.prepare('UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(passwordHash, id);
+    db.prepare('UPDATE users SET password_hash = ?, password_changed = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(passwordHash, id);
   }
 
   static setResetToken(id, token, expires) {
@@ -125,13 +132,22 @@ class User {
   }
 
   static findByResetToken(token) {
+    if (!token) return null;
     const db = getDb();
-    return db.prepare('SELECT * FROM users WHERE reset_token = ? AND reset_token_expires > CURRENT_TIMESTAMP').get(token);
+    const user = db.prepare('SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.reset_token = ? AND u.deleted_at IS NULL').get(String(token).trim());
+    if (!user) return null;
+    if (user.reset_token_expires) {
+      const expMs = new Date(user.reset_token_expires).getTime();
+      if (Number.isFinite(expMs) && expMs <= Date.now()) {
+        return null;
+      }
+    }
+    return user;
   }
 
   static getAll({ page = 1, limit = 20, role, status, search } = {}) {
     const db = getDb();
-    let query = `SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE 1=1`;
+    let query = `SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.deleted_at IS NULL`;
     const params = [];
 
     if (role) { query += ' AND r.name = ?'; params.push(role); }

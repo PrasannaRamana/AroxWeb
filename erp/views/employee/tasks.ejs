@@ -1,12 +1,18 @@
 <div class="erp-h1" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
   <div>
-    <div style="font-size: 24px; font-weight: 750;">Employee Tasks & Deliverables</div>
-    <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Track assigned deliverables, outreach activities, and administrative deadlines</div>
+    <div style="font-size: 24px; font-weight: 750;">Employee Tasks &amp; Deliverables</div>
+    <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 2px;">Track assigned deliverables, Google Workspace references, and work proofs</div>
   </div>
-  <button onclick="openCreateTaskModal()" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #000; color: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
-    <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
-    <span>Create Task</span>
-  </button>
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <button type="button" onclick="openUploadProofModal()" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; background: #fff; color: #000; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">
+      <i data-lucide="file-up" style="width: 15px; height: 15px;"></i>
+      <span>Upload Work Proof</span>
+    </button>
+    <button onclick="openCreateTaskModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none;">
+      <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
+      <span>Create Task</span>
+    </button>
+  </div>
 </div>
 
 <!-- Interactive Catalogue Filter Toolbar (Apple + Google Material 3) -->
@@ -20,7 +26,7 @@
 <div class="erp-grid-4" style="margin-bottom: 24px;">
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-square"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Total Tasks</div>
@@ -31,7 +37,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="check-circle-2"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">Completed</div>
@@ -42,7 +48,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="clock"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">In Progress</div>
@@ -53,7 +59,7 @@
 
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
     <div class="erp-card-header">
-      <div class="erp-card-icon" style="background: #000000; color: #FFFFFF;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="alert-circle"></i>
       </div>
       <div class="erp-card-title" style="color: #64748B;">High Priority</div>
@@ -105,14 +111,7 @@
       <option value="due_date">Due Date</option>
     </select>
 
-    <!-- Reset Button -->
-    <button type="button" class="catalogue-reset-btn" title="Reset all filters">
-      <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i>
-      <span>Reset</span>
-    </button>
 
-    <!-- Result Counter -->
-    <span class="catalogue-count-badge">Showing <%= tasks ? tasks.length : 0 %> tasks</span>
   </div>
 
   <!-- Segmented View Switcher: List vs Kanban/Grid -->
@@ -179,9 +178,17 @@
                     <span style="font-size: 11px; font-weight: 600; color: #0F172A; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<%= docLabel %>"><%= docLabel %></span>
                     <% if (docExt) { %><span style="font-size: 9.5px; font-weight: 800; color: #1E40AF; background: #DBEAFE; padding: 1px 5px; border-radius: 4px;"><%= docExt %></span><% } %>
                     <button type="button" onclick="openTaskAttachmentPreview('<%= task.id %>', '<%= task.attachment_ext || '' %>', '<%= docLabel.replace(/'/g, "\\'") %>')"
-                            style="border: none; background: #0F172A; color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; cursor: pointer;">View</button>
+                            style="border: none; background: var(--erp-primary, #0066FF); color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; cursor: pointer;">View</button>
                     <a href="/api/employee/tasks/<%= task.id %>/attachment?download=1"
                        style="font-size: 10.5px; font-weight: 700; color: #155EEF; text-decoration: none; padding: 2px 5px;">Download</a>
+                  </div>
+                <% } %>
+                <% if (task.link_url) { %>
+                  <div style="margin-top: 5px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px;">
+                    <i data-lucide="external-link" style="width: 12px; height: 12px; color: #155EEF;"></i>
+                    <a href="<%= task.link_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 11px; font-weight: 700; color: #1E40AF; text-decoration: none;">
+                      <%= task.link_title || (task.link_type ? ('Open ' + task.link_type) : 'Open Shared Doc / Form') %>
+                    </a>
                   </div>
                 <% } %>
               </td>
@@ -222,7 +229,7 @@
                   </button>
                 <% } else { %>
                   <span style="font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: #FEF3C7; color: #92400E; margin-right: 4px;">Admin Task</span>
-                  <a href="/employee/dashboard#employeeProofForm" style="font-size: 11px; font-weight: 700; color: #155EEF; text-decoration: none;">+ Proof</a>
+                  <button type="button" onclick="openUploadProofModal('<%= task.id %>')" style="border: 1px solid #CBD5E1; background: #fff; font-size: 11px; font-weight: 700; color: #000; border-radius: 6px; padding: 3px 8px; cursor: pointer;">+ Proof</button>
                 <% } %>
               </td>
             </tr>
@@ -260,6 +267,8 @@
             <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #DCFCE7; color: #166534; border-radius: 4px; text-transform: uppercase;">Done</span>
           <% } else if (task.status === 'in_progress') { %>
             <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #E0E7FF; color: #3730A3; border-radius: 4px; text-transform: uppercase;">In Progress</span>
+          <% } else if (task.status === 'review') { %>
+            <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #FEF3C7; color: #92400E; border-radius: 4px; text-transform: uppercase;">Review</span>
           <% } else { %>
             <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; background: #F1F5F9; color: #000; border-radius: 4px; text-transform: uppercase;">To Do</span>
           <% } %>
@@ -279,10 +288,16 @@
               <span style="font-size: 11px; font-weight: 600; color: #0F172A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><%= kDocLabel %></span>
               <span style="display: inline-flex; gap: 4px; flex-shrink: 0;">
                 <button type="button" onclick="openTaskAttachmentPreview('<%= task.id %>', '<%= task.attachment_ext || '' %>', '<%= kDocLabel.replace(/'/g, "\\'") %>')"
-                        style="border: none; background: #0F172A; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
+                        style="border: none; background: var(--erp-primary, #0066FF); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
                 <a href="/api/employee/tasks/<%= task.id %>/attachment?download=1"
                    style="font-size: 10px; font-weight: 700; color: #155EEF; text-decoration: none; padding: 2px 5px; border: 1px solid #BFDBFE; border-radius: 4px; background: #EFF6FF;">Download</a>
               </span>
+            </div>
+          <% } %>
+          <% if (task.link_url) { %>
+            <div style="margin-top: 8px; padding: 6px 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span style="font-size: 11px; font-weight: 700; color: #1E40AF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><%= task.link_title || 'Shared Link' %></span>
+              <a href="<%= task.link_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 10px; font-weight: 700; color: #155EEF; text-decoration: none; flex-shrink: 0;">Open &rarr;</a>
             </div>
           <% } %>
 
@@ -328,7 +343,7 @@
               </button>
             <% } else { %>
               <span style="font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: #FEF3C7; color: #92400E;">Show Only</span>
-              <a href="/employee/dashboard#employeeProofForm" style="font-size: 11px; font-weight: 700; color: #155EEF; text-decoration: none;">Upload Proof</a>
+              <button type="button" onclick="openUploadProofModal('<%= task.id %>')" style="border: 1px solid #CBD5E1; background: #fff; font-size: 11px; font-weight: 700; color: #000; border-radius: 6px; padding: 3px 8px; cursor: pointer;">Upload Proof</button>
             <% } %>
           </div>
         </div>
@@ -342,6 +357,58 @@
   </div>
 </div>
 
+<!-- Submitted Work Proofs History Table -->
+<div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 0; margin-top: 24px; overflow: hidden;">
+  <div style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <div>
+      <h3 style="margin: 0; font-size: 16px; font-weight: 750; color: #000;">Submitted Work Proofs (<%= (typeof uploadedProofs !== 'undefined' && uploadedProofs) ? uploadedProofs.length : 0 %>)</h3>
+      <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Track deliverable review status from Admin (.pdf, .pptx, .xlsx, .docx)</div>
+    </div>
+    <button type="button" onclick="openUploadProofModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="padding: 7px 14px; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;">+ Upload Work Proof</button>
+  </div>
+  <div style="overflow-x: auto;">
+    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
+      <thead>
+        <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700;">
+          <th style="padding: 10px 16px;">Proof Title</th>
+          <th style="padding: 10px 16px;">Category</th>
+          <th style="padding: 10px 16px;">Format &amp; Size</th>
+          <th style="padding: 10px 16px;">Status</th>
+          <th style="padding: 10px 16px; text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (typeof uploadedProofs !== 'undefined' && uploadedProofs && uploadedProofs.length > 0) { %>
+          <% uploadedProofs.forEach(pf => { %>
+            <tr style="border-bottom: 1px solid #E2E8F0;">
+              <td style="padding: 10px 16px;">
+                <a href="<%= pf.file_path %>" target="_blank" style="font-weight: 700; color: #000; text-decoration: underline;"><%= pf.title || pf.original_name %></a>
+                <% if (pf.remarks) { %><div style="font-size: 11px; color: #64748B; margin-top: 2px;"><%= pf.remarks %></div><% } %>
+              </td>
+              <td style="padding: 10px 16px; color: #334155;"><%= pf.category || 'Deliverable' %></td>
+              <td style="padding: 10px 16px; color: #475569;"><span style="text-transform: uppercase; font-weight: 700;"><%= pf.file_ext || 'doc' %></span> &bull; <%= (Number(pf.file_size || 0) / (1024 * 1024)).toFixed(2) %> MB</td>
+              <td style="padding: 10px 16px;">
+                <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; background: <%= pf.status === 'approved' ? '#DCFCE7' : (pf.status === 'rejected' ? '#FEE2E2' : '#DBEAFE') %>; color: <%= pf.status === 'approved' ? '#166534' : (pf.status === 'rejected' ? '#B91C1C' : '#1E40AF') %>;"><%= pf.status || 'submitted' %></span>
+              </td>
+              <td style="padding: 10px 16px; text-align: right; white-space: nowrap;">
+                <button type="button" onclick="openProofPreview('<%= pf.id %>', '<%= pf.file_ext || '' %>', '<%= String(pf.title || pf.original_name || 'Proof').replace(/'/g, "\\'") %>')" style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: var(--erp-primary, #0066FF); border: none; padding: 4px 9px; border-radius: 5px; margin-right: 4px; cursor: pointer;">Preview</button>
+                <a href="/api/employee/proofs/<%= pf.id %>/attachment?download=1" style="font-size: 11px; font-weight: 600; color: #000; text-decoration: none; border: 1px solid #CBD5E1; padding: 4px 8px; border-radius: 5px; margin-right: 4px;">Download</a>
+                <% if (pf.status !== 'approved') { %>
+                  <button type="button" onclick="deleteMyProof(<%= pf.id %>)" style="border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;">Delete</button>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        <% } else { %>
+          <tr>
+            <td colspan="5" style="padding: 24px; text-align: center; color: #64748B;">No work deliverable proofs uploaded yet. Click "Upload Work Proof" to submit documentation.</td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <!-- Modal: Create / Edit Task -->
 <div id="createTaskModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
   <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 480px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
@@ -350,9 +417,9 @@
       <button onclick="closeCreateTaskModal()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #64748B;">&times;</button>
     </div>
 
-    <form id="createTaskForm" onsubmit="handleCreateTask(event)">
+    <form id="createTaskForm" onsubmit="handleCreateTask(event)" enctype="multipart/form-data">
       <input type="hidden" id="modalTaskId" name="id" value="">
-      <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: flex; flex-direction: column; gap: 12px; max-height: 70vh; overflow-y: auto; padding-right: 2px;">
         <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Task Title *</label>
           <input type="text" id="taskModalTitle" name="title" required placeholder="e.g. Follow up on proposal sent to Apex Systems" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
@@ -402,11 +469,98 @@
             </select>
           </div>
         </div>
+
+        <div style="padding-top: 8px; border-top: 1px solid #E2E8F0;">
+          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Attach File (.pdf, .docx, .xlsx, .pptx - Optional)</label>
+          <input type="file" id="taskModalAttachment" name="attachment" accept=".pdf,.pptx,.xlsx,.docx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="width: 100%; padding: 7px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12px;">
+          <div id="taskCurrentAttachmentHint" style="font-size: 11px; color: #1E40AF; margin-top: 3px; display: none;"></div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Link Type</label>
+            <select id="taskModalLinkType" name="link_type" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px; background: #fff;">
+              <option value="Google Doc">Google Doc</option>
+              <option value="Google Form">Google Form</option>
+              <option value="Google Sheet">Google Sheet</option>
+              <option value="Google Slides">Google Slides</option>
+              <option value="Reference Link">Reference Link</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Link Label (Optional)</label>
+            <input type="text" id="taskModalLinkTitle" name="link_title" placeholder="e.g. Q4 Pitch Deck" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
+          </div>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Google Workspace / Resource URL (Optional)</label>
+          <input type="url" id="taskModalLinkUrl" name="link_url" placeholder="https://docs.google.com/..." style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
+        </div>
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
         <button type="button" onclick="closeCreateTaskModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveTaskBtn" style="padding: 8px 18px; background: #000; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Task</button>
+        <button type="submit" id="saveTaskBtn" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Save Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Upload Work Proof -->
+<div id="uploadProofModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+  <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 500px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.12); max-height: 92vh; overflow-y: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+      <div>
+        <h3 style="font-size: 17px; font-weight: 750; color: #000; margin: 0;">Upload Work Deliverable Proof</h3>
+        <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Formats: .pdf, .pptx, .xlsx, .docx (Max 10 MB)</div>
+      </div>
+      <button type="button" onclick="closeUploadProofModal()" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
+    </div>
+
+    <form id="taskUploadProofForm" onsubmit="handleUploadProofModal(event)" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Proof Category *</label>
+          <select id="proofModalCategory" name="category" required style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
+            <option value="Daily Work Report">Daily Work Report</option>
+            <option value="Task Deliverable">Task Deliverable Proof</option>
+            <option value="Client Presentation">Client Presentation (.pptx)</option>
+            <option value="Spreadsheets & Metrics">Spreadsheets &amp; Metrics (.xlsx)</option>
+            <option value="Documentation">Documentation (.docx / .pdf)</option>
+            <option value="Training & Batch Proof">Training / Lab Session Proof</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Linked Task</label>
+          <select id="proofModalTaskId" name="task_id" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
+            <option value="">-- General Deliverable --</option>
+            <% if (typeof tasks !== 'undefined' && tasks) { %>
+              <% tasks.forEach(t => { %>
+                <option value="<%= t.id %>"><%= t.title %> (<%= t.status %>)</option>
+              <% }) %>
+            <% } %>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Proof Title *</label>
+        <input type="text" id="proofModalTitle" name="title" required placeholder="e.g. Week 3 Deliverable Report" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+      </div>
+
+      <div>
+        <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Document File (.pdf, .pptx, .xlsx, .docx) *</label>
+        <input type="file" id="proofModalFile" name="proof" accept=".pdf,.pptx,.xlsx,.docx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
+      </div>
+
+      <div>
+        <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Remarks (Optional)</label>
+        <input type="text" id="proofModalRemarks" name="remarks" placeholder="Summary notes for Admin reviewer..." style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+        <button type="button" onclick="closeUploadProofModal()" style="padding: 8px 16px; background: #F1F5F9; color: #334155; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Cancel</button>
+        <button type="submit" id="btnSubmitTaskProof" style="padding: 8px 18px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Upload Proof</button>
       </div>
     </form>
   </div>
@@ -415,10 +569,69 @@
 <script>
   const allTasksMap = <%- JSON.stringify((tasks || []).reduce((acc, t) => { acc[t.id] = t; return acc; }, {})) %>;
 
+  function openUploadProofModal(taskId) {
+    const form = document.getElementById('taskUploadProofForm');
+    if (form) form.reset();
+    const sel = document.getElementById('proofModalTaskId');
+    if (sel) sel.value = taskId ? String(taskId) : '';
+    const modal = document.getElementById('uploadProofModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeUploadProofModal() {
+    const modal = document.getElementById('uploadProofModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  async function handleUploadProofModal(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('proofModalFile');
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return alert('Please select a file (.pdf, .pptx, .xlsx, .docx).');
+    if (file.size > 10 * 1024 * 1024) return alert('File exceeds the 10 MB limit.');
+    if (!/\.(pdf|pptx|xlsx|docx)$/i.test(file.name)) {
+      return alert('Invalid format. Only .pdf, .pptx, .xlsx, and .docx files are allowed.');
+    }
+
+    const btn = document.getElementById('btnSubmitTaskProof');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Uploading...';
+    try {
+      const fd = new FormData(e.target);
+      const res = await fetch('/api/employee/proofs', {
+        method: 'POST',
+        headers: { 'X-Role': 'employee' },
+        body: fd
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Upload failed');
+      alert('Work proof uploaded successfully!');
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  }
+
+  async function deleteMyProof(id) {
+    if (!confirm('Remove this work proof document?')) return;
+    const res = await fetch('/api/employee/proofs/' + id, {
+      method: 'DELETE',
+      headers: { 'X-Role': 'employee' }
+    });
+    const data = await res.json();
+    if (!data.success) return alert(data.message || 'Delete failed');
+    window.location.reload();
+  }
+
   function openCreateTaskModal() {
     document.getElementById('taskModalHeading').textContent = 'Create New Task';
     document.getElementById('modalTaskId').value = '';
     document.getElementById('createTaskForm').reset();
+    const hint = document.getElementById('taskCurrentAttachmentHint');
+    if (hint) { hint.style.display = 'none'; hint.textContent = ''; }
     document.getElementById('createTaskModal').style.display = 'flex';
   }
 
@@ -433,6 +646,21 @@
     document.getElementById('taskModalPriority').value = task.priority || 'medium';
     document.getElementById('taskModalDueDate').value = task.due_date ? task.due_date.split('T')[0] : '';
     document.getElementById('taskModalLeadId').value = task.lead_id || '';
+    document.getElementById('taskModalLinkType').value = task.link_type || 'Google Doc';
+    document.getElementById('taskModalLinkTitle').value = task.link_title || '';
+    document.getElementById('taskModalLinkUrl').value = task.link_url || '';
+    const fileInput = document.getElementById('taskModalAttachment');
+    if (fileInput) fileInput.value = '';
+    const hint = document.getElementById('taskCurrentAttachmentHint');
+    if (hint) {
+      if (task.attachment_original_name || task.attachment_name) {
+        hint.textContent = 'Current attachment: ' + (task.attachment_original_name || task.attachment_name) + ' (upload a new file to replace)';
+        hint.style.display = 'block';
+      } else {
+        hint.style.display = 'none';
+        hint.textContent = '';
+      }
+    }
     document.getElementById('createTaskModal').style.display = 'flex';
   }
 
@@ -444,7 +672,7 @@
     try {
       const res = await fetch(`/api/employee/tasks/${id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
         body: JSON.stringify({ status })
       });
       const data = await res.json();
@@ -461,7 +689,10 @@
   async function deleteEmpTask(id) {
     if (!confirm('Are you sure you want to delete this task?')) return;
     try {
-      const res = await fetch(`/api/employee/tasks/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/employee/tasks/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Role': 'employee' }
+      });
       const data = await res.json();
       if (data.success) {
         window.location.reload();
@@ -480,14 +711,28 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
 
-    const payload = {
-      title: document.getElementById('taskModalTitle').value.trim(),
-      description: document.getElementById('taskModalDescription').value.trim(),
-      category: document.getElementById('taskModalCategory').value,
-      priority: document.getElementById('taskModalPriority').value,
-      due_date: document.getElementById('taskModalDueDate').value || null,
-      lead_id: document.getElementById('taskModalLeadId').value || null
-    };
+    const fd = new FormData();
+    fd.append('title', document.getElementById('taskModalTitle').value.trim());
+    fd.append('description', document.getElementById('taskModalDescription').value.trim());
+    fd.append('category', document.getElementById('taskModalCategory').value);
+    fd.append('priority', document.getElementById('taskModalPriority').value);
+    const dueDate = document.getElementById('taskModalDueDate').value;
+    if (dueDate) fd.append('due_date', dueDate);
+    const leadId = document.getElementById('taskModalLeadId').value;
+    if (leadId) fd.append('lead_id', leadId);
+
+    const linkUrl = document.getElementById('taskModalLinkUrl').value.trim();
+    const linkTitle = document.getElementById('taskModalLinkTitle').value.trim();
+    const linkType = document.getElementById('taskModalLinkType').value;
+    fd.append('link_url', linkUrl);
+    if (linkUrl) {
+      fd.append('link_title', linkTitle);
+      fd.append('link_type', linkType);
+    }
+    const fileInput = document.getElementById('taskModalAttachment');
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      fd.append('attachment', fileInput.files[0]);
+    }
 
     const url = id ? `/api/employee/tasks/${id}` : '/api/employee/tasks';
     const method = id ? 'PUT' : 'POST';
@@ -495,8 +740,8 @@
     try {
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: { 'X-Role': 'employee' },
+        body: fd
       });
       const result = await res.json();
       if (result.success) {
@@ -513,4 +758,4 @@
     }
   }
 </script>
-<script src="/js/doc-preview.js"></script>
+<script src="/erp-assets/js/doc-preview.js"></script>

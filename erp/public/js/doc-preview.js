@@ -26,7 +26,7 @@
             <div id="aroxDocPreviewSub" style="font-size:11.5px;color:#64748B;margin-top:2px;">Loading attachment...</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-            <a id="aroxDocDownloadLink" href="#" style="padding:6px 12px;border-radius:7px;background:#0F172A;color:#fff;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">Download</a>
+            <a id="aroxDocDownloadLink" href="#" style="padding:6px 12px;border-radius:7px;background:#0066FF;color:#fff;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">Download</a>
             <button type="button" id="aroxDocPreviewCloseBtn" style="padding:5px 10px;border:1px solid #CBD5E1;background:#fff;border-radius:7px;font-size:16px;font-weight:700;color:#475569;cursor:pointer;line-height:1;">&times;</button>
           </div>
         </div>
@@ -172,6 +172,47 @@
         renderPptx(preview, bodyEl);
       } else {
         bodyEl.innerHTML = '<div style="padding:32px;text-align:center;color:#64748B;">Preview is unavailable for this format. Please click <strong>Download</strong> above to view it locally.</div>';
+      }
+    } catch (err) {
+      bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:#B91C1C;">Could not render preview: ${escHtml(err.message)}. You can still download the file above.</div>`;
+    }
+  };
+
+  window.openProofPreview = async function (proofId, ext, fileName) {
+    const modal = ensureModal();
+    const titleEl = document.getElementById('aroxDocPreviewTitle');
+    const subEl = document.getElementById('aroxDocPreviewSub');
+    const dlLink = document.getElementById('aroxDocDownloadLink');
+    const bodyEl = document.getElementById('aroxDocPreviewBody');
+
+    const cleanExt = String(ext || '').replace(/^\./, '').toUpperCase();
+    titleEl.textContent = fileName || 'Work Proof Document';
+    subEl.textContent = cleanExt ? `${cleanExt} Work Proof Preview` : 'Loading work proof...';
+    dlLink.href = `/api/employee/proofs/${encodeURIComponent(proofId)}/attachment?download=1`;
+    bodyEl.innerHTML = '<div style="padding:36px;text-align:center;color:#64748B;font-size:13px;">Loading proof preview...</div>';
+    modal.style.display = 'flex';
+
+    try {
+      const res = await fetch(`/api/employee/proofs/${encodeURIComponent(proofId)}/attachment/preview`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error((data && data.message) || 'Failed to generate preview');
+      }
+      const preview = data.preview || {};
+      if (preview.type === 'pdf') {
+        subEl.textContent = 'PDF Proof Preview';
+        bodyEl.innerHTML = `<iframe src="${escHtml(preview.url)}" style="width:100%;height:70vh;border:1px solid #E2E8F0;border-radius:8px;background:#F8FAFC;"></iframe>`;
+      } else if (preview.type === 'xlsx') {
+        subEl.textContent = `Excel Spreadsheet (${(preview.sheets || []).length} sheet${(preview.sheets || []).length === 1 ? '' : 's'})`;
+        renderXlsx(preview, bodyEl);
+      } else if (preview.type === 'docx') {
+        subEl.textContent = 'Word Document (.docx)';
+        renderDocx(preview, bodyEl);
+      } else if (preview.type === 'pptx') {
+        subEl.textContent = `PowerPoint Presentation (${(preview.slides || []).length} slides)`;
+        renderPptx(preview, bodyEl);
+      } else {
+        bodyEl.innerHTML = '<div style="padding:32px;text-align:center;color:#64748B;">Preview unavailable for this format. Click <strong>Download</strong> above to view it locally.</div>';
       }
     } catch (err) {
       bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:#B91C1C;">Could not render preview: ${escHtml(err.message)}. You can still download the file above.</div>`;

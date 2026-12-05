@@ -11,6 +11,5 @@ Thumbs.db
 *.tmp
 tmp/
 scratch/
-.vercel
-arox-website/
-arox-main-main/
+erp/public/uploads/*
+!erp/public/uploads/.gitkeep

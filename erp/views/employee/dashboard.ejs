@@ -1,26 +1,127 @@
-<div class="erp-h1" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
-  <div>
-    <div style="font-size: 26px; font-weight: 750; letter-spacing: -0.02em;">Welcome back, <%= user.first_name || 'Staff' %></div>
-    <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Employee Workspace, Referred Students &amp; Proof Uploads</div>
+<style>
+  .emp-welcome-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 24px 26px;
+    margin-bottom: 24px;
+    background: linear-gradient(135deg, #090D16 0%, #111827 55%, #172554 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .emp-welcome-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(circle at 80% 30%, rgba(0,0,0,1), rgba(0,0,0,0.15));
+    pointer-events: none;
+  }
+  .emp-welcome-banner::after {
+    content: '';
+    position: absolute;
+    right: -60px;
+    top: -80px;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(21, 94, 239, 0.42) 0%, rgba(21, 94, 239, 0) 70%);
+    pointer-events: none;
+  }
+  .emp-welcome-content {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+  }
+  .emp-welcome-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #93C5FD;
+    background: rgba(21, 94, 239, 0.18);
+    border: 1px solid rgba(147, 197, 253, 0.25);
+    padding: 4px 10px;
+    border-radius: 99px;
+    margin-bottom: 10px;
+  }
+  .emp-welcome-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    margin: 0 0 6px 0;
+    line-height: 1.25;
+  }
+  .emp-welcome-subtitle {
+    font-size: 13px;
+    color: #CBD5E1;
+    line-height: 1.55;
+    margin: 0;
+  }
+  .emp-welcome-id-wrap {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  @media (max-width: 768px) {
+    .emp-welcome-banner {
+      padding: 20px 18px;
+    }
+    .emp-welcome-title {
+      font-size: 20px;
+    }
+    .emp-welcome-id-wrap {
+      width: 100%;
+      align-items: flex-start;
+    }
+  }
+</style>
+
+<!-- Employee Welcome Banner -->
+<%
+  const empDisplayName = (typeof formatDisplayName === 'function')
+    ? formatDisplayName(user && user.first_name, user && user.last_name, 'Staff')
+    : ((user && user.first_name) || 'Staff');
+  const empRoleLabel = (user && ['admin', 'super_admin'].includes(String(user.role || '').toLowerCase()))
+    ? 'Administrator Preview'
+    : 'Employee & Trainer Workspace';
+%>
+<section class="erp-card erp-welcome-banner emp-welcome-banner" aria-label="Employee Welcome Banner">
+  <div class="emp-welcome-content">
+    <div class="emp-welcome-eyebrow">
+      <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
+      <span>Overview &bull; <%= empRoleLabel %></span>
+    </div>
+    <h1 class="emp-welcome-title">Welcome back, <%= empDisplayName %></h1>
+    <p class="emp-welcome-subtitle">
+      Monitor referred students, teaching cohorts, leads pipeline, and daily deliverables.
+    </p>
   </div>
-  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-    <% if (typeof referralCode !== 'undefined' && referralCode) { %>
-      <div style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; font-size: 12px;">
-        <span style="color: #1E40AF; font-weight: 700;">My Referral Code:</span>
-        <span style="font-family: monospace; font-weight: 800; color: #0F172A;" id="empDashRefCode"><%= referralCode %></span>
-        <button type="button" onclick="copyEmpRefCode()" style="padding: 3px 8px; background: #155EEF; color: #fff; border: none; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer;">Copy</button>
+  <% if (typeof user !== 'undefined' && user && user.id) { %>
+    <div class="emp-welcome-id-wrap">
+      <div style="font-size: 13px; font-weight: 800; font-family: monospace; padding: 8px 14px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 10px; color: #FFFFFF; letter-spacing: 0.03em;">
+        Employee ID: #EMP-<%= user.id %>
       </div>
-    <% } %>
-    <a href="/employee/leads" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; background: #000; color: #fff; border-radius: 8px; font-size: 12px; font-weight: 600;">
-      <i data-lucide="plus" style="width: 14px; height: 14px;"></i>
-      <span>Add Lead</span>
-    </a>
-    <a href="/employee/students" class="erp-btn erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; background: #fff; color: #000; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 12px; font-weight: 600;">
-      <i data-lucide="users" style="width: 14px; height: 14px;"></i>
-      <span>My Referred Students (<%= typeof referredStudentsCount !== 'undefined' ? referredStudentsCount : 0 %>)</span>
-    </a>
-  </div>
-</div>
+    </div>
+  <% } %>
+</section>
 
 <!-- KPI Cards -->
 <div class="erp-grid-4 emp-kpi-grid" style="margin-bottom: 28px;">
@@ -28,7 +129,7 @@
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
     <div class="erp-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
       <div style="font-size: 13px; font-weight: 600; color: #64748B;">Total Clients</div>
-      <div style="width: 36px; height: 36px; border-radius: 8px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="building-2" style="width: 18px; height: 18px;"></i>
       </div>
     </div>
@@ -42,7 +143,7 @@
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
     <div class="erp-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
       <div style="font-size: 13px; font-weight: 600; color: #64748B;">Leads Pipeline</div>
-      <div style="width: 36px; height: 36px; border-radius: 8px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="target" style="width: 18px; height: 18px;"></i>
       </div>
     </div>
@@ -56,7 +157,7 @@
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
     <div class="erp-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
       <div style="font-size: 13px; font-weight: 600; color: #64748B;">Today's Follow-ups</div>
-      <div style="width: 36px; height: 36px; border-radius: 8px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="phone-call" style="width: 18px; height: 18px;"></i>
       </div>
     </div>
@@ -70,7 +171,7 @@
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
     <div class="erp-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
       <div style="font-size: 13px; font-weight: 600; color: #64748B;">Monthly Target Score</div>
-      <div style="width: 36px; height: 36px; border-radius: 8px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center;">
+      <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
         <i data-lucide="award" style="width: 18px; height: 18px;"></i>
       </div>
     </div>
@@ -79,6 +180,55 @@
       Rating: <span style="color: #000; font-weight: 600;">★ <%= performance.rating %>/5.0</span>
     </div>
   </div>
+</div>
+
+<!-- Assigned Mentor Courses (Placed immediately below the 4 summary cards) -->
+<div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px; margin-bottom: 28px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
+    <div>
+      <h3 style="font-size: 16px; font-weight: 750; margin: 0; color: #000; display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="book-open" style="width: 17px; height: 17px;"></i>
+        Assigned Mentor Courses (<%= (typeof mentorCourses !== 'undefined' && mentorCourses) ? mentorCourses.length : 0 %>)
+      </h3>
+      <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Courses and internship cohorts where you are designated as Mentor / Trainer</p>
+    </div>
+    <a href="/employee/internships" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View Referred Enrollments &rarr;</a>
+  </div>
+
+  <% if (typeof mentorCourses !== 'undefined' && mentorCourses && mentorCourses.length > 0) { %>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+      <% mentorCourses.forEach(mc => { 
+        const isClassOn = mc.class_available !== 0 && mc.class_available !== '0';
+        const modeTag = String(mc.mode || 'online').toUpperCase();
+        const catTag = String(mc.category || 'course').toUpperCase();
+      %>
+        <div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; background: #F8FAFC; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+              <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #000; color: #fff;"><%= catTag %> &bull; <%= modeTag %></span>
+              <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: <%= isClassOn ? '#DCFCE7' : '#FEE2E2' %>; color: <%= isClassOn ? '#166534' : '#B91C1C' %>;">
+                <%= isClassOn ? 'Class ON Today' : 'Class OFF Today' %>
+              </span>
+            </div>
+            <div style="font-size: 14.5px; font-weight: 750; color: #000; margin-bottom: 4px;"><%= mc.title %></div>
+            <div style="font-size: 12px; color: #475569;">Batch: <strong style="color:#000;"><%= mc.batch_name || 'Pending Batch Assignment' %></strong></div>
+            <div style="font-size: 12px; color: #475569; margin-top: 2px;">Timing: <%= mc.class_timing || 'Timing TBA' %></div>
+            <% if (mc.classroom_location) { %>
+              <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Room: <%= mc.classroom_location %></div>
+            <% } %>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #E2E8F0;">
+            <span style="font-size: 12px; font-weight: 700; color: #000;"><%= Number(mc.enrolled_count || 0) %> Active Students</span>
+            <a href="/detail.html?course=<%= encodeURIComponent(mc.slug || '') %>&from=<%= (mc.category || '').toLowerCase() === 'internship' ? 'internships' : 'training' %>" target="_blank" style="font-size: 11.5px; font-weight: 700; color: #000; text-decoration: none; border: 1px solid #CBD5E1; background: #fff; padding: 4px 10px; border-radius: 6px;">Preview &rarr;</a>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <div style="text-align: center; padding: 24px 16px; color: #64748B; font-size: 13px; background: #F8FAFC; border-radius: 8px;">
+      No courses assigned to you as mentor yet. When an Admin assigns you to a training or internship batch, it will appear here.
+    </div>
+  <% } %>
 </div>
 
 <!-- Main Content Grid -->
@@ -123,7 +273,7 @@
               <% if (f.status === 'completed') { %>
                 <span style="font-size: 11px; padding: 4px 8px; background: #F1F5F9; color: #000; border-radius: 6px; font-weight: 600;">Done ✓</span>
               <% } else { %>
-                <button type="button" data-id="<%= f.id %>" onclick="handleQuickCompleteFollowup(this)" class="erp-btn erp-btn-sm" style="padding: 4px 10px; font-size: 11px; font-weight: 600; background: #000; color: #fff; border-radius: 6px; border: none; cursor: pointer;">
+                <button type="button" data-id="<%= f.id %>" onclick="handleQuickCompleteFollowup(this)" class="erp-btn erp-btn-primary erp-btn-sm" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border-radius: 6px; border: none; cursor: pointer;">
                   Complete
                 </button>
               <% } %>
@@ -167,9 +317,16 @@
                   <div style="margin-top: 5px; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                     <span style="font-size: 11px; color: #1E40AF; font-weight: 600;"><%= dashDocName %></span>
                     <button type="button" onclick="openTaskAttachmentPreview('<%= t.id %>', '<%= t.attachment_ext || '' %>', '<%= dashDocName.replace(/'/g, "\\'") %>')"
-                            style="border: none; background: #0F172A; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
+                            style="border: none; background: var(--erp-primary, #0066FF); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
                     <a href="/api/employee/tasks/<%= t.id %>/attachment?download=1"
                        style="font-size: 10px; font-weight: 700; color: #155EEF; text-decoration: none;">Download</a>
+                  </div>
+                <% } %>
+                <% if (t.link_url) { %>
+                  <div style="margin-top: 4px;">
+                    <a href="<%= t.link_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 11px; font-weight: 700; color: #155EEF; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                      <i data-lucide="external-link" style="width: 11px; height: 11px;"></i> <%= t.link_title || (t.link_type ? ('Open ' + t.link_type) : 'Open Shared Doc/Form') %>
+                    </a>
                   </div>
                 <% } %>
               </div>
@@ -188,7 +345,7 @@
   </div>
 
 </div>
-<script src="/js/doc-preview.js"></script>
+<script src="/erp-assets/js/doc-preview.js"></script>
 
 <!-- Pipeline Stage Progress Bar -->
 <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px; margin-bottom: 24px;">
@@ -229,14 +386,14 @@
   </div>
 </div>
 
-<!-- Employee Referred Students (Strict Referral Code Scope) + Upload Work Proof -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px; margin-bottom: 32px;">
+<!-- Employee Referred Students (Strict Referral Code Scope) -->
+<div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 32px;">
 
   <!-- My Referred Students Only -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
       <div>
-        <h3 style="font-size: 16px; font-weight: 750; margin: 0; color: #000;">My Referred Students (<%= (typeof referredStudents !== 'undefined' && referredStudents) ? referredStudents.length : 0 %>)</h3>
+        <h3 style="font-size: 16px; font-weight: 750; margin: 0; color: #000;">My Referred Students (<%= typeof referredStudentsCount !== 'undefined' ? referredStudentsCount : ((referredStudents && referredStudents.length) || 0) %>)</h3>
         <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">
           <% if (typeof referralCode !== 'undefined' && referralCode) { %>
             Only students registered with code <strong style="font-family: monospace; color: #155EEF;"><%= referralCode %></strong>
@@ -245,13 +402,16 @@
           <% } %>
         </p>
       </div>
-      <a href="/employee/students" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View All &rarr;</a>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a href="/employee/tasks" style="font-size: 12px; font-weight: 600; color: #155EEF; text-decoration: underline;">Tasks &amp; Work Proofs &rarr;</a>
+        <a href="/employee/students" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View All &rarr;</a>
+      </div>
     </div>
 
     <% if (typeof referralCode !== 'undefined' && referralCode) { %>
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px; margin-bottom: 14px; font-size: 12px;">
         <span style="color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Share link: <strong id="empRefInvitePath">/apply?ref=<%= referralCode %></strong></span>
-        <button type="button" onclick="copyEmpInviteLink()" style="padding: 4px 10px; background: #0F172A; color: #fff; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;">Copy Link</button>
+        <button type="button" onclick="copyEmpInviteLink()" style="padding: 4px 10px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;">Copy Link</button>
       </div>
     <% } %>
 
@@ -264,7 +424,7 @@
               <div style="font-size: 11px; color: #64748B;"><%= st.course_title || 'Registered Account' %> · <%= st.phone || st.email %></div>
             </div>
             <span style="font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #DBEAFE; color: #1E40AF; text-transform: uppercase;">
-              <%= st.reg_status || 'enrolled' %>
+              <%= st.reg_status || 'registered' %>
             </span>
           </div>
         <% }) %>
@@ -274,89 +434,6 @@
         No students have registered with your referral code yet. Share <strong><%= (typeof referralCode !== 'undefined' && referralCode) ? referralCode : 'your code' %></strong> to onboard students!
       </div>
     <% } %>
-  </div>
-
-  <!-- Upload Work Proof (Dropdown + PDF/PPTX/XLSX/DOCX up to 10MB) -->
-  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px;">
-    <div style="border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 16px;">
-      <h3 style="font-size: 16px; font-weight: 750; margin: 0; color: #000; display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="file-up" style="width: 18px; height: 18px; color: #155EEF;"></i>
-        Upload Work Deliverable Proof
-      </h3>
-      <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Accepted formats: <strong>.pdf, .pptx, .xlsx, .docx</strong> (Max 10 MB)</p>
-    </div>
-
-    <form id="employeeProofForm" onsubmit="handleUploadProof(event)" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 12px;">
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-        <div>
-          <label class="erp-label">Proof Category *</label>
-          <select id="proofCategorySelect" name="category" class="erp-input" required>
-            <option value="Daily Work Report">Daily Work Report</option>
-            <option value="Task Deliverable">Task Deliverable Proof</option>
-            <option value="Client Presentation">Client Presentation (.pptx)</option>
-            <option value="Spreadsheets & Metrics">Spreadsheets &amp; Metrics (.xlsx)</option>
-            <option value="Documentation">Documentation (.docx / .pdf)</option>
-            <option value="Training & Batch Proof">Training / Lab Session Proof</option>
-          </select>
-        </div>
-        <div>
-          <label class="erp-label">Link Assigned Task (Optional)</label>
-          <select id="proofTaskIdSelect" name="task_id" class="erp-input">
-            <option value="">-- General Deliverable --</option>
-            <% if (typeof myTasks !== 'undefined' && myTasks) { %>
-              <% myTasks.forEach(t => { %>
-                <option value="<%= t.id %>"><%= t.title %> (<%= t.status %>)</option>
-              <% }) %>
-            <% } %>
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label class="erp-label">Proof Title / Short Description *</label>
-        <input type="text" id="proofTitleInput" name="title" class="erp-input" required placeholder="e.g. Week 3 Client Outreach Deck / Report">
-      </div>
-
-      <div>
-        <label class="erp-label">Attach Document (.pdf, .pptx, .xlsx, .docx — Max 10MB) *</label>
-        <input type="file" id="proofFileInput" name="proof" accept=".pdf,.pptx,.xlsx,.docx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="erp-input" required style="padding: 8px;">
-      </div>
-
-      <div>
-        <label class="erp-label">Remarks (Optional)</label>
-        <input type="text" id="proofRemarksInput" name="remarks" class="erp-input" placeholder="Summary notes for Admin reviewer...">
-      </div>
-
-      <button type="submit" id="btnUploadProof" class="erp-btn erp-btn-primary" style="background: #0F172A; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
-        <i data-lucide="upload-cloud" style="width: 16px; height: 16px;"></i>
-        Upload Proof Document
-      </button>
-    </form>
-
-    <!-- Uploaded Proofs History -->
-    <div style="margin-top: 18px; border-top: 1px solid #E2E8F0; padding-top: 14px;">
-      <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 8px;">My Submitted Proofs (<%= (typeof uploadedProofs !== 'undefined' && uploadedProofs) ? uploadedProofs.length : 0 %>)</div>
-      <% if (typeof uploadedProofs !== 'undefined' && uploadedProofs && uploadedProofs.length > 0) { %>
-        <div style="display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow-y: auto;">
-          <% uploadedProofs.forEach(pf => { %>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 8px; background: #F8FAFC; font-size: 12px;">
-              <div style="min-width: 0;">
-                <a href="<%= pf.file_path %>" target="_blank" style="font-weight: 700; color: #155EEF; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><%= pf.title || pf.original_name %></a>
-                <div style="font-size: 11px; color: #64748B;"><%= pf.category %> · <span style="text-transform: uppercase;"><%= pf.file_ext %></span> (<%= (Number(pf.file_size || 0) / (1024 * 1024)).toFixed(2) %> MB)</div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; background: <%= pf.status === 'approved' ? '#DCFCE7' : (pf.status === 'rejected' ? '#FEE2E2' : '#DBEAFE') %>; color: <%= pf.status === 'approved' ? '#166534' : (pf.status === 'rejected' ? '#B91C1C' : '#1E40AF') %>;"><%= pf.status %></span>
-                <% if (pf.status !== 'approved') { %>
-                  <button type="button" onclick="deleteMyProof(<%= pf.id %>)" style="border:none; background:#FEE2E2; color:#B91C1C; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:700; cursor:pointer;">Delete</button>
-                <% } %>
-              </div>
-            </div>
-          <% }) %>
-        </div>
-      <% } else { %>
-        <div style="font-size: 12px; color: #94A3B8;">No work proofs uploaded yet.</div>
-      <% } %>
-    </div>
   </div>
 </div>
 
@@ -372,43 +449,6 @@
     if (!code) return;
     const url = window.location.origin + '/apply?ref=' + encodeURIComponent(code);
     navigator.clipboard.writeText(url).then(() => alert('Invite link copied: ' + url));
-  }
-
-  async function handleUploadProof(e) {
-    e.preventDefault();
-    const fileInput = document.getElementById('proofFileInput');
-    const file = fileInput && fileInput.files && fileInput.files[0];
-    if (!file) return alert('Please select a file (.pdf, .pptx, .xlsx, .docx).');
-    if (file.size > 10 * 1024 * 1024) return alert('File exceeds the 10 MB limit.');
-    if (!/\.(pdf|pptx|xlsx|docx)$/i.test(file.name)) {
-      return alert('Invalid format. Only .pdf, .pptx, .xlsx, and .docx files are allowed.');
-    }
-
-    const btn = document.getElementById('btnUploadProof');
-    const orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.textContent = 'Uploading...';
-
-    try {
-      const fd = new FormData(e.target);
-      const res = await fetch('/api/employee/proofs', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Upload failed');
-      alert('Work proof uploaded successfully!');
-      window.location.reload();
-    } catch (err) {
-      alert(err.message);
-      btn.disabled = false;
-      btn.innerHTML = orig;
-    }
-  }
-
-  async function deleteMyProof(id) {
-    if (!confirm('Remove this work proof document?')) return;
-    const res = await fetch('/api/employee/proofs/' + id, { method: 'DELETE' });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Delete failed');
-    window.location.reload();
   }
 </script>
 
@@ -430,7 +470,7 @@
     try {
       const res = await fetch(`/api/employee/follow-ups/${id}/complete`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
         body: JSON.stringify({ outcome: 'interested', notes: 'Completed via quick dashboard action' })
       });
       const data = await res.json();
@@ -449,7 +489,7 @@
     try {
       const res = await fetch(`/api/employee/tasks/${id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
         body: JSON.stringify({ status: 'completed' })
       });
       const data = await res.json();

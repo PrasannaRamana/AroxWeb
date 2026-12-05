@@ -68,8 +68,9 @@ class EmployeeTask {
     const res = db.prepare(`
       INSERT INTO employee_tasks (
         title, description, assigned_to, assigned_by, batch_group_id, assigned_by_name, lead_id, priority, status, category, due_date,
-        attachment_name, attachment_original_name, attachment_path, attachment_ext, attachment_size
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        attachment_name, attachment_original_name, attachment_path, attachment_ext, attachment_size,
+        link_url, link_title, link_type
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       data.title || 'Untitled Task',
       data.description || '',
@@ -86,7 +87,10 @@ class EmployeeTask {
       data.attachment_original_name || null,
       data.attachment_path || null,
       data.attachment_ext || null,
-      Number(data.attachment_size || 0)
+      Number(data.attachment_size || 0),
+      data.link_url || null,
+      data.link_title || null,
+      data.link_type || null
     );
 
     return { id: res.lastInsertRowid, ...data, assigned_to: assignedTo };
@@ -100,8 +104,9 @@ class EmployeeTask {
     const stmt = db.prepare(`
       INSERT INTO employee_tasks (
         title, description, assigned_to, assigned_by, batch_group_id, assigned_by_name, lead_id, priority, status, category, due_date,
-        attachment_name, attachment_original_name, attachment_path, attachment_ext, attachment_size
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        attachment_name, attachment_original_name, attachment_path, attachment_ext, attachment_size,
+        link_url, link_title, link_type
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const created = [];
     const tx = db.transaction(() => {
@@ -122,7 +127,10 @@ class EmployeeTask {
           data.attachment_original_name || null,
           data.attachment_path || null,
           data.attachment_ext || null,
-          Number(data.attachment_size || 0)
+          Number(data.attachment_size || 0),
+          data.link_url || null,
+          data.link_title || null,
+          data.link_type || null
         );
         created.push({ id: res.lastInsertRowid, ...data, assigned_to: empId, batch_group_id: batchGroupId });
       }
@@ -163,6 +171,9 @@ class EmployeeTask {
         attachment_path = ?,
         attachment_ext = ?,
         attachment_size = ?,
+        link_url = ?,
+        link_title = ?,
+        link_type = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
@@ -178,6 +189,9 @@ class EmployeeTask {
       data.attachment_path !== undefined ? data.attachment_path : existing.attachment_path,
       data.attachment_ext !== undefined ? data.attachment_ext : existing.attachment_ext,
       data.attachment_size !== undefined ? Number(data.attachment_size || 0) : (existing.attachment_size || 0),
+      data.link_url !== undefined ? (data.link_url || null) : (existing.link_url || null),
+      data.link_title !== undefined ? (data.link_title || null) : (existing.link_title || null),
+      data.link_type !== undefined ? (data.link_type || null) : (existing.link_type || null),
       id
     );
 

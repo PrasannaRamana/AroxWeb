@@ -1,22 +1,63 @@
 const { v4: uuidv4 } = require('uuid');
 
-/**
- * Generate a unique student ID
- * Format: AROX-STU-XXXXXX
- */
-function generateStudentId() {
-  const num = Math.floor(1000 + Math.random() * 9000); // 4-digit number
-  const year = new Date().getFullYear();
-  return `AT/INT/${year}/${num}`;
+function safeResolveDb(passedDb) {
+  if (passedDb) return passedDb;
+  try {
+    const { getDb } = require('../config/database');
+    return getDb();
+  } catch (e) {
+    return null;
+  }
 }
 
 /**
- * Generate a unique registration ID
+ * Generate a permanent, sequential, collision-safe Student ID
+ * Format: AROX-STU-000001
+ */
+function generateStudentId(passedDb = null) {
+  const db = safeResolveDb(passedDb);
+  if (db) {
+    try {
+      const rows = db.prepare("SELECT student_id FROM students WHERE student_id LIKE 'AROX-STU-%'").all();
+      let maxSeq = 0;
+      for (const r of rows) {
+        const m = String(r.student_id || '').match(/^AROX-STU-(\d{6,})$/i);
+        if (m) {
+          const val = parseInt(m[1], 10);
+          if (val > maxSeq) maxSeq = val;
+        }
+      }
+      let nextSeq = maxSeq + 1;
+      for (let attempts = 0; attempts < 500; attempts++) {
+        const candidate = `AROX-STU-${String(nextSeq).padStart(6, '0')}`;
+        const exists = db.prepare('SELECT id FROM students WHERE student_id = ?').get(candidate);
+        if (!exists) return candidate;
+        nextSeq++;
+      }
+    } catch (e) {}
+  }
+  const num = Math.floor(100000 + Math.random() * 900000);
+  return `AROX-STU-${num}`;
+}
+
+/**
+ * Generate a unique registration / enrollment ID
  * Format: AROX-REG-XXXXXX
  */
-function generateRegistrationId() {
-  const num = Math.floor(100000 + Math.random() * 900000);
-  return `AROX-REG-${num}`;
+function generateRegistrationId(passedDb = null) {
+  const db = safeResolveDb(passedDb);
+  for (let attempts = 0; attempts < 100; attempts++) {
+    const num = Math.floor(100000 + Math.random() * 900000);
+    const candidate = `AROX-REG-${num}`;
+    if (!db) return candidate;
+    try {
+      const exists = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(candidate);
+      if (!exists) return candidate;
+    } catch (e) {
+      return candidate;
+    }
+  }
+  return `AROX-REG-${Date.now().toString().slice(-6)}`;
 }
 
 /**
@@ -29,12 +70,24 @@ function generatePaymentId() {
 }
 
 /**
- * Generate a unique certificate ID
- * Format: AROX-CERT-XXXXXX
+ * Generate a unique certificate number
+ * Format: AROX-CERT-YYYY-XXXXXX
  */
-function generateCertificateId() {
-  const num = Math.floor(100000 + Math.random() * 900000);
-  return `AROX-CERT-${num}`;
+function generateCertificateId(passedDb = null) {
+  const db = safeResolveDb(passedDb);
+  const year = new Date().getFullYear();
+  for (let attempts = 0; attempts < 100; attempts++) {
+    const num = Math.floor(100000 + Math.random() * 900000);
+    const candidate = `AROX-CERT-${year}-${num}`;
+    if (!db) return candidate;
+    try {
+      const exists = db.prepare('SELECT id FROM certificates WHERE certificate_id = ?').get(candidate);
+      if (!exists) return candidate;
+    } catch (e) {
+      return candidate;
+    }
+  }
+  return `AROX-CERT-${year}-${Date.now().toString().slice(-6)}`;
 }
 
 /**
@@ -126,6 +179,57 @@ function sanitizeFilename(filename) {
   return filename.replace(/[^a-zA-Z0-9.-]/g, '_');
 }
 
+/**
+ * Split a full name into first_name and last_name without ever duplicating a single-word name.
+ */
+function splitFullName(rawName, fallbackFirst = '', fallbackLast = '') {
+  const cleaned = String(rawName || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) {
+    const f = String(fallbackFirst || '').trim();
+    const l = String(fallbackLast || '').trim();
+    if (f && l && f.toLowerCase() === l.toLowerCase() && !f.includes(' ')) {
+      return { first_name: f, last_name: '' };
+    }
+    return { first_name: f, last_name: l };
+  }
+  const parts = cleaned.split(' ');
+  const first_name = parts[0] || '';
+  const last_name = parts.slice(1).join(' ').trim();
+  if (first_name && last_name && first_name.toLowerCase() === last_name.toLowerCase() && !last_name.includes(' ')) {
+    return { first_name, last_name: '' };
+  }
+  return { first_name, last_name };
+}
+
+/**
+ * Normalize explicit first_name & last_name fields (last_name is optional; single-word duplicate cleared).
+ */
+function normalizeNamePair(firstName, lastName) {
+  const f = String(firstName || '').trim().replace(/\s+/g, ' ');
+  let l = String(lastName || '').trim().replace(/\s+/g, ' ');
+  if (f && !l && f.includes(' ')) {
+    return splitFullName(f);
+  }
+  if (f && l && !f.includes(' ') && f.toLowerCase() === l.toLowerCase()) {
+    l = '';
+  }
+  return { first_name: f, last_name: l };
+}
+
+/**
+ * Format first + last name consistently without "Ravi Ravi" duplication for single-word names.
+ */
+function formatDisplayName(firstName, lastName, fallback = '') {
+  const f = String(firstName || '').trim();
+  const l = String(lastName || '').trim();
+  if (!f && !l) return String(fallback || '').trim();
+  if (f && (!l || (f.toLowerCase() === l.toLowerCase() && !f.includes(' ')))) {
+    return f;
+  }
+  if (!f) return l;
+  return `${f} ${l}`.trim();
+}
+
 module.exports = {
   generateStudentId,
   generateRegistrationId,
@@ -138,5 +242,8 @@ module.exports = {
   formatDate,
   slugify,
   generateUUID,
-  sanitizeFilename
+  sanitizeFilename,
+  splitFullName,
+  normalizeNamePair,
+  formatDisplayName
 };

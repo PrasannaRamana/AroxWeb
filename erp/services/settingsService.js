@@ -41,12 +41,12 @@ const DEFAULT_SETTINGS = {
     daily_digest: true
   },
   payment: {
-    upi_id: '6379000598@amazonpay',
+    upi_id: '',
     upi_name: 'AROX Tech Pvt. Ltd.',
-    bank_name: 'Amazon Pay UPI',
+    bank_name: '',
     account_number: '',
     ifsc_code: '',
-    qr_note: 'Pay via any UPI app to 6379000598@amazonpay'
+    qr_note: 'Pay via any UPI app'
   }
 };
 
@@ -69,6 +69,31 @@ function ensureTable(db) {
   }
 }
 
+const STRING_ONLY_SETTING_KEYS = new Set([
+  'upi_id', 'upi_name', 'bank_name', 'account_number', 'ifsc_code', 'qr_note',
+  'phone', 'gstin', 'email', 'website', 'address', 'name', 'tagline',
+  'support_hours', 'currency_symbol', 'default_pipeline_stage', 'notify_sales_email',
+  'signatory_name', 'signatory_title', 'issuer_city', 'default_internship_duration'
+]);
+
+function parseSettingValue(key, rawValue) {
+  if (rawValue === null || rawValue === undefined) return '';
+  const str = String(rawValue);
+  if (STRING_ONLY_SETTING_KEYS.has(key)) {
+    return str;
+  }
+  const trimmed = str.trim();
+  if (trimmed === 'true') return true;
+  if (trimmed === 'false') return false;
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try { return JSON.parse(trimmed); } catch (_) { return str; }
+  }
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  return str;
+}
+
 function getAllSettings() {
   const now = Date.now();
   if (cachedSettings && (now - lastCacheTime < CACHE_TTL_MS)) {
@@ -85,12 +110,7 @@ function getAllSettings() {
     const result = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 
     rows.forEach(r => {
-      let parsedValue = r.value;
-      try {
-        parsedValue = JSON.parse(r.value);
-      } catch (e) {
-        parsedValue = r.value;
-      }
+      const parsedValue = parseSettingValue(r.key, r.value);
 
       if (r.section && result[r.section]) {
         result[r.section][r.key] = parsedValue;
@@ -141,9 +161,12 @@ function updateSection(section, data, req = null) {
     upsertStmt.run(key, storedVal, section);
   }
 
-  // Invalidate cache immediately
+  // Invalidate cache and persist synchronously
   cachedSettings = null;
   lastCacheTime = 0;
+  try {
+    require('../config/database').flushDbToDisk();
+  } catch (e) {}
 
   // Log audit if auditService exists
   try {

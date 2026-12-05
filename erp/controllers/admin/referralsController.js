@@ -50,14 +50,16 @@ exports.index = (req, res) => {
           FROM students s
           LEFT JOIN registrations r ON r.id = (
             SELECT r2.id FROM registrations r2
-            WHERE r2.student_id = s.id AND r2.status != 'cancelled'
+            WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
             ORDER BY r2.created_at DESC, r2.id DESC
             LIMIT 1
           )
           LEFT JOIN courses c ON r.course_id = c.id
-          WHERE s.referred_by = ?
+          WHERE s.deleted_at IS NULL AND (
+             s.referred_by = ?
              OR UPPER(TRIM(COALESCE(s.referral_code, ''))) IN (${placeholders})
              OR UPPER(TRIM(COALESCE(r.referral_code, ''))) IN (${placeholders})
+          )
           ORDER BY COALESCE(r.created_at, s.created_at) DESC
         `).all(refCode || '', emp.id, ...upperCodes, ...upperCodes);
       } else {
@@ -81,12 +83,12 @@ exports.index = (req, res) => {
           FROM students s
           LEFT JOIN registrations r ON r.id = (
             SELECT r2.id FROM registrations r2
-            WHERE r2.student_id = s.id AND r2.status != 'cancelled'
+            WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
             ORDER BY r2.created_at DESC, r2.id DESC
             LIMIT 1
           )
           LEFT JOIN courses c ON r.course_id = c.id
-          WHERE s.referred_by = ?
+          WHERE s.deleted_at IS NULL AND s.referred_by = ?
           ORDER BY COALESCE(r.created_at, s.created_at) DESC
         `).all(emp.id);
       }

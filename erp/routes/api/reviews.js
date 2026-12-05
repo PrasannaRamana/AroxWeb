@@ -39,18 +39,39 @@ router.post('/', (req, res) => {
     const comment = req.body.comment || req.body.review_text;
     const user = req.user;
 
-    if (!rating || !comment) {
-      return res.status(400).json({ success: false, message: 'Rating and comment/review_text are required.' });
+    const numericRating = parseInt(rating, 10);
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5 || !comment || !String(comment).trim()) {
+      return res.status(400).json({ success: false, message: 'Valid rating (1-5) and comment are required.' });
     }
 
     const userType = user.role === 'student' ? 'student' : 'employee';
     let courseTitle = null;
 
+    if (userType === 'student') {
+      if (!course_id) {
+        return res.status(400).json({ success: false, message: 'Please select an enrolled course to review.' });
+      }
+      const { getDb } = require('../../config/database');
+      const db = getDb();
+      const student = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(user.id);
+      if (!student) {
+        return res.status(403).json({ success: false, message: 'Student profile not found.' });
+      }
+      const enrolled = db.prepare(`
+        SELECT id FROM registrations
+        WHERE student_id = ? AND course_id = ? AND deleted_at IS NULL AND COALESCE(LOWER(status), '') != 'cancelled'
+      `).get(student.id, parseInt(course_id, 10));
+      if (!enrolled) {
+        return res.status(403).json({ success: false, message: 'You can only review courses you are enrolled in.' });
+      }
+    }
+
     if (course_id) {
       const course = Course.findById(course_id);
-      if (course) {
-        courseTitle = course.title;
+      if (!course) {
+        return res.status(404).json({ success: false, message: 'Course not found.' });
       }
+      courseTitle = course.title;
 
       // Check if student already submitted a review for this course
       if (userType === 'student') {
