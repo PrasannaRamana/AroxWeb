@@ -1,27 +1,49 @@
 const { getDb } = require('../config/database');
+const path = require('path');
+const fs = require('fs');
 const Payment = require('../models/Payment');
 const Registration = require('../models/Registration');
 const paymentService = require('../services/paymentService');
 const settingsService = require('../services/settingsService');
+const upload = require('../middleware/upload');
 const QRCode = require('qrcode');
 const { generatePaymentId, generateInvoiceNumber, calculateGST } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
+function resolveUploadedQrDiskPath(qrUrl) {
+  if (!qrUrl) return null;
+  const clean = String(qrUrl).split('?')[0].trim();
+  const baseName = path.basename(clean);
+  if (!baseName) return null;
+  const candidates = [
+    path.join(upload.baseUploadDir, 'qr', baseName),
+    path.join(__dirname, '..', 'public', 'uploads', 'qr', baseName)
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
 const paymentController = {
   /**
    * GET /api/payments/config
-   * Returns active UPI ID, payee name, and dynamic QR endpoint URL
+   * Returns active UPI ID, payee name, uploaded custom QR image URL, and live QR endpoint URL
    */
   getConfig(req, res) {
     try {
       const cfg = settingsService.getPaymentSettings();
       const upiId = (cfg.upi_id || '').trim();
       const upiName = cfg.upi_name || 'AROX Tech Pvt. Ltd.';
+      const customQrUrl = (cfg.qr_image_url || '').trim();
+      const hasCustomQr = Boolean(resolveUploadedQrDiskPath(customQrUrl) || customQrUrl);
       const amount = parseFloat(req.query.amount) || 0;
       const note = (req.query.note || 'AROX Tech Course Fee').toString().slice(0, 60);
       let upiUri = upiId ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&cu=INR&tn=${encodeURIComponent(note)}` : '';
       if (upiUri && amount > 0) upiUri += `&am=${amount.toFixed(2)}`;
-      const qrUrl = upiId ? `/api/payments/qr?${amount > 0 ? 'amount=' + encodeURIComponent(amount.toFixed(2)) + '&' : ''}note=${encodeURIComponent(note)}` : '';
+      const qrUrl = (hasCustomQr || upiId)
+        ? `/api/payments/qr?${amount > 0 ? 'amount=' + encodeURIComponent(amount.toFixed(2)) + '&' : ''}note=${encodeURIComponent(note)}`
+        : '';
       res.json({
         success: true,
         data: {
@@ -29,6 +51,8 @@ const paymentController = {
           upi_id: upiId,
           upi_name: upiName,
           upi_uri: upiUri,
+          qr_image_url: customQrUrl,
+          has_qr: Boolean(hasCustomQr || upiId),
           qr_url: qrUrl
         }
       });
@@ -40,14 +64,20 @@ const paymentController = {
 
   /**
    * GET /api/payments/qr
-   * Dynamically renders a crisp scannable UPI QR PNG for configured merchant UPI ID
+   * Serves Admin-uploaded custom QR code image OR dynamically renders scannable UPI QR PNG
    */
   async generateQrPng(req, res) {
     try {
       const cfg = settingsService.getPaymentSettings();
+      const customDiskPath = resolveUploadedQrDiskPath(cfg.qr_image_url);
+      if (customDiskPath) {
+        res.set('Cache-Control', 'no-cache, no-store, max-age=0');
+        return res.sendFile(path.resolve(customDiskPath));
+      }
+
       const upiId = (cfg.upi_id || '').trim();
       if (!upiId) {
-        return res.status(404).json({ success: false, message: 'Merchant UPI ID is not configured.' });
+        return res.status(404).json({ success: false, message: 'Merchant UPI ID or QR image is not configured.' });
       }
       const upiName = cfg.upi_name || 'AROX Tech Pvt. Ltd.';
       const amount = parseFloat(req.query.amount) || 0;
@@ -70,11 +100,116 @@ const paymentController = {
       });
 
       res.set('Content-Type', 'image/png');
-      res.set('Cache-Control', 'no-cache, max-age=0');
+      res.set('Cache-Control', 'no-cache, no-store, max-age=0');
       res.send(buffer);
     } catch (err) {
       logger.error('QR generation error:', err);
       res.status(500).json({ success: false, message: 'Failed to generate UPI QR.' });
+    }
+  },
+
+  /**
+   * POST /api/payments/qr-image
+   * Admin uploads a custom payment QR code image and syncs it across all panels
+   */
+  async uploadQrImage(req, res) {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: 'Please choose a QR code image file (PNG, JPG, WEBP).' });
+      }
+
+      const prevCfg = settingsService.getPaymentSettings();
+      const oldDiskPath = resolveUploadedQrDiskPath(prevCfg.qr_image_url);
+      const qrImageUrl = `/uploads/qr/${req.file.filename}`;
+
+      const updatePayload = { qr_image_url: qrImageUrl };
+      if (req.body && req.body.upi_id !== undefined && String(req.body.upi_id).trim()) {
+        updatePayload.upi_id = String(req.body.upi_id).trim();
+      }
+      if (req.body && req.body.upi_name !== undefined && String(req.body.upi_name).trim()) {
+        updatePayload.upi_name = String(req.body.upi_name).trim();
+      }
+
+      settingsService.updateSection('payment', updatePayload, req);
+
+      if (oldDiskPath && path.resolve(oldDiskPath) !== path.resolve(req.file.path)) {
+        try { fs.unlinkSync(oldDiskPath); } catch (_) {}
+      }
+
+      const syncService = require('../services/syncService');
+      const { logAudit } = require('../services/auditService');
+      logAudit(req, {
+        action: 'UPLOAD_PAYMENT_QR',
+        module: 'payments',
+        entityType: 'settings',
+        entityId: 'payment',
+        newValues: { qr_image_url: qrImageUrl }
+      });
+
+      syncService.broadcast('payment:qr_updated', {
+        qr_image_url: qrImageUrl,
+        upi_id: updatePayload.upi_id || prevCfg.upi_id || '',
+        upi_name: updatePayload.upi_name || prevCfg.upi_name || 'AROX Tech Pvt. Ltd.',
+        message: 'Official payment QR code updated by Admin.'
+      });
+      syncService.broadcast('payment:updated', {
+        qr_image_url: qrImageUrl,
+        message: 'Payment QR code synced across all student pages.'
+      });
+
+      return res.json({
+        success: true,
+        message: 'Payment QR code uploaded and synced across Admin & Student portals.',
+        data: settingsService.getPaymentSettings()
+      });
+    } catch (err) {
+      logger.error('Upload QR image error:', err);
+      return res.status(500).json({ success: false, message: 'Failed to upload QR code image.' });
+    }
+  },
+
+  /**
+   * DELETE /api/payments/qr-image
+   * Admin removes custom uploaded QR code image (falls back to dynamic UPI QR if configured)
+   */
+  async deleteQrImage(req, res) {
+    try {
+      const prevCfg = settingsService.getPaymentSettings();
+      const oldDiskPath = resolveUploadedQrDiskPath(prevCfg.qr_image_url);
+
+      settingsService.updateSection('payment', { qr_image_url: '' }, req);
+      if (oldDiskPath) {
+        try { fs.unlinkSync(oldDiskPath); } catch (_) {}
+      }
+
+      const syncService = require('../services/syncService');
+      const { logAudit } = require('../services/auditService');
+      logAudit(req, {
+        action: 'REMOVE_PAYMENT_QR',
+        module: 'payments',
+        entityType: 'settings',
+        entityId: 'payment',
+        oldValues: { qr_image_url: prevCfg.qr_image_url || null }
+      });
+
+      syncService.broadcast('payment:qr_updated', {
+        qr_image_url: '',
+        upi_id: prevCfg.upi_id || '',
+        message: 'Custom payment QR image removed.'
+      });
+      syncService.broadcast('payment:updated', {
+        qr_image_url: '',
+        message: 'Custom payment QR image removed.'
+      });
+
+      return res.json({
+        success: true,
+        message: 'Custom QR code removed.',
+        data: settingsService.getPaymentSettings()
+      });
+    } catch (err) {
+      logger.error('Delete QR image error:', err);
+      return res.status(500).json({ success: false, message: 'Failed to remove QR code image.' });
     }
   },
   /**
@@ -653,6 +788,19 @@ const paymentController = {
       const oldValues = { ...payment };
 
       if (status === 'completed') {
+        const regCheck = db.prepare('SELECT id, total_amount, paid_amount, balance_amount FROM registrations WHERE id = ?').get(payment.registration_id);
+        if (regCheck && Number(regCheck.total_amount || 0) > 0) {
+          const currentBal = Math.max(0, Number(regCheck.total_amount || 0) - Number(regCheck.paid_amount || 0));
+          if (currentBal <= 0) {
+            return res.status(400).json({ success: false, message: 'All fees are already paid for this student enrollment.' });
+          }
+          if (Number(payment.total_amount || 0) > currentBal) {
+            return res.status(400).json({
+              success: false,
+              message: `Payment amount (₹${Number(payment.total_amount || 0)}) exceeds remaining balance (₹${currentBal}) on fixed course fee (₹${regCheck.total_amount}).`
+            });
+          }
+        }
         if (String(payment.status || '').toLowerCase() === 'failed') {
           const dupCheck = Payment.assertNoDuplicateUtr(db, payment.transaction_id, payment.id, payment.allocation_group_id || null);
           if (dupCheck.duplicate) {
@@ -865,6 +1013,15 @@ const paymentController = {
             message: `Adjustment (₹${parsedDelta}) would make net paid negative (current net paid: ₹${currentNet}).`
           });
         }
+        if (parsedDelta > 0) {
+          const regCap = db.prepare('SELECT total_amount FROM registrations WHERE id = ?').get(payment.registration_id);
+          if (regCap && Number(regCap.total_amount || 0) > 0 && (currentNet + parsedDelta) > Number(regCap.total_amount)) {
+            return res.status(400).json({
+              success: false,
+              message: `Adjustment (+₹${parsedDelta}) would make net paid (₹${currentNet + parsedDelta}) exceed student's fixed course fee (₹${regCap.total_amount}).`
+            });
+          }
+        }
         signedTotal = Number(parsedDelta.toFixed(2));
         signedBase = signedTotal;
         signedGst = 0;
@@ -996,6 +1153,19 @@ const paymentController = {
       }
       if (!reg) {
         return res.status(404).json({ success: false, message: 'Registration record not found.' });
+      }
+
+      if (Number(reg.total_amount || 0) > 0) {
+        const currentBal = Math.max(0, Number(reg.total_amount || 0) - Number(reg.paid_amount || 0));
+        if (currentBal <= 0) {
+          return res.status(400).json({ success: false, message: 'All fees are already paid for this student enrollment.' });
+        }
+        if (parsedAmount > currentBal) {
+          return res.status(400).json({
+            success: false,
+            message: `Payment amount (₹${parsedAmount}) exceeds remaining balance (₹${currentBal}) on fixed course fee (₹${reg.total_amount}).`
+          });
+        }
       }
 
       const dupCheck = Payment.assertNoDuplicateUtr(db, transaction_id);
@@ -1144,11 +1314,17 @@ const paymentController = {
         }
         resolvedStudentId = reg.student_id;
 
-        if (Number(reg.total_amount || 0) > 0 && amt > Number(reg.balance_amount || 0)) {
-          return res.status(400).json({
-            success: false,
-            message: `Allocation ₹${amt} exceeds remaining balance (₹${reg.balance_amount}) on #${reg.registration_id}.`
-          });
+        if (Number(reg.total_amount || 0) > 0) {
+          const currentBal = Math.max(0, Number(reg.total_amount || 0) - Number(reg.paid_amount || 0));
+          if (currentBal <= 0) {
+            return res.status(400).json({ success: false, message: `All fees are already paid on #${reg.registration_id}.` });
+          }
+          if (amt > currentBal) {
+            return res.status(400).json({
+              success: false,
+              message: `Allocation ₹${amt} exceeds remaining balance (₹${currentBal}) on #${reg.registration_id}.`
+            });
+          }
         }
         validated.push({ reg, amount: Number(amt.toFixed(2)) });
       }

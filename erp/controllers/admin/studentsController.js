@@ -64,19 +64,81 @@ exports.show = (req, res) => {
     }
 
     // Get their registrations with course & assigned batch details
-    const registrations = db.prepare(`
+    const rawRegistrations = db.prepare(`
       SELECT 
         r.*,
         LOWER(COALESCE(NULLIF(TRIM(r.program_type), ''), c.category, 'training')) as course_type,
         c.title as course_title,
+        c.description as course_description,
+        c.duration as course_duration,
+        c.mode as course_mode,
+        c.schedule_days as course_schedule_days,
+        c.class_timing as course_class_timing,
+        c.trainer_name as course_trainer_name,
         c.batch_name as course_batch_name,
+        b.mode as batch_mode,
+        b.schedule_days as batch_schedule_days,
+        b.class_timing as batch_class_timing,
+        b.classroom_location as batch_classroom_location,
+        b.trainer_name as batch_trainer_name,
+        dt.label as track_label,
+        dt.duration_days as track_duration_days,
+        COALESCE(r.start_date, b.start_date, c.start_date) as effective_start_date,
+        COALESCE(r.end_date, b.end_date, c.end_date) as effective_end_date,
         COALESCE(NULLIF(TRIM(b.name), ''), CASE WHEN r.batch_id IS NOT NULL THEN NULLIF(TRIM(r.batch_name), '') ELSE NULL END) as assigned_batch_name
       FROM registrations r
       LEFT JOIN courses c ON r.course_id = c.id
       LEFT JOIN batches b ON r.batch_id = b.id AND b.deleted_at IS NULL
+      LEFT JOIN duration_tracks dt ON r.duration_track_id = dt.id
       WHERE r.student_id = ? AND r.deleted_at IS NULL
       ORDER BY r.created_at DESC
     `).all(studentId);
+
+    const issuedCertsAll = db.prepare(`
+      SELECT id, certificate_id, student_id, course_id, registration_id, type, title,
+             issue_date, approved_at, created_at, verification_url, status, approval_status, metadata
+      FROM certificates
+      WHERE student_id = ?
+        AND status = 'issued'
+        AND approval_status = 'approved'
+      ORDER BY COALESCE(issue_date, approved_at, created_at) DESC, id DESC
+    `).all(studentId);
+
+    const registrations = rawRegistrations.map(reg => {
+      const startB = reg.effective_start_date ? String(reg.effective_start_date).slice(0, 10) : null;
+      const endB = reg.effective_end_date ? String(reg.effective_end_date).slice(0, 10) : null;
+      const validEnd = endB && (!startB || endB >= startB) ? endB : null;
+      let attPercent = 0;
+      let attTotal = 0;
+      let attPresent = 0;
+      if (reg.course_id) {
+        const attRow = db.prepare(`
+          SELECT COUNT(*) AS total,
+                 SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'present' THEN 1 ELSE 0 END) AS present
+          FROM attendance
+          WHERE student_id = ? AND course_id = ?
+            AND LOWER(COALESCE(status, '')) != 'holiday'
+            ${startB ? 'AND DATE(date) >= DATE(?)' : ''}
+            ${validEnd ? 'AND DATE(date) <= DATE(?)' : ''}
+        `).get(studentId, reg.course_id, ...(startB ? [startB] : []), ...(validEnd ? [validEnd] : []));
+        attTotal = Number((attRow && attRow.total) || 0);
+        attPresent = Number((attRow && attRow.present) || 0);
+        attPercent = attTotal > 0 ? Math.round((attPresent / attTotal) * 100) : 0;
+      }
+
+      const matchedCerts = issuedCertsAll.filter(c =>
+        (c.registration_id && Number(c.registration_id) === Number(reg.id))
+        || (!c.registration_id && reg.course_id && Number(c.course_id) === Number(reg.course_id))
+      );
+
+      return {
+        ...reg,
+        attendance_percent: attPercent,
+        attendance_total: attTotal,
+        attendance_present: attPresent,
+        issued_certificates: matchedCerts
+      };
+    });
 
     res.render('admin/students/show', {
       layout: 'layouts/admin',
@@ -295,18 +357,27 @@ exports.resetPassword = async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const db = getDb();
     const student = db.prepare('SELECT * FROM students WHERE id = ? AND deleted_at IS NULL').get(id);
-    if (!student || !student.user_id) {
+    let targetUserId = student ? student.user_id : null;
+    if (student && !targetUserId && student.email) {
+      const fallbackUser = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND deleted_at IS NULL').get(student.email);
+      if (fallbackUser) {
+        targetUserId = fallbackUser.id;
+        db.prepare('UPDATE students SET user_id = ? WHERE id = ?').run(targetUserId, student.id);
+      }
+    }
+    if (!student || !targetUserId) {
       return res.status(404).json({ success: false, message: 'Student user account not found.' });
     }
 
-    const providedPassword = req.body && req.body.new_password ? String(req.body.new_password) : '';
-    if (providedPassword && providedPassword.length < 6) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
+    const rawProvided = req.body && req.body.new_password !== undefined ? String(req.body.new_password) : '';
+    const providedPassword = rawProvided.trim() === '' ? '' : rawProvided;
+    if (rawProvided !== '' && (!providedPassword || providedPassword.length < 6)) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 non-space characters long.' });
     }
 
     const isAutoTemp = !providedPassword;
     const tempPass = providedPassword || `Arox#${crypto.randomBytes(4).toString('hex')}`;
-    await authController.applyPasswordUpdate(student.user_id, tempPass, { clearResetToken: true });
+    await authController.applyPasswordUpdate(targetUserId, tempPass, { clearResetToken: true });
 
     logAudit(req, {
       action: 'RESET_STUDENT_PASSWORD',

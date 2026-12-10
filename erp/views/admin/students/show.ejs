@@ -200,7 +200,7 @@
 
       <button type="button" onclick="openEditStudentModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap;">
         <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
-        <span>Edit Student Details</span>
+        <span>Edit</span>
       </button>
     </div>
 
@@ -223,7 +223,7 @@
         <div class="stu-hero-info-body">
           <div class="stu-hero-info-lbl">Degree &amp; Department</div>
           <div class="stu-hero-info-val">
-            <%= student.degree || 'Degree N/A' %><% if (student.department) { %> &bull; <%= student.department %><% } %>
+            <%= [student.degree, student.department].filter(Boolean).join(' • ') || 'Not specified' %>
           </div>
         </div>
       </div>
@@ -294,9 +294,29 @@
         padding-right: 10px;
         border-right: 1px solid #E2E8F0;
       }
-      .stu-reg-meta-cell:last-child {
+      .stu-reg-meta-cell:nth-child(3n) {
         padding-right: 0;
         border-right: none;
+      }
+      .stu-reg-certs-box {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .stu-reg-cert-row {
+        background: #FFFFFF;
+        border: 1px solid #DCE6F5;
+        border-radius: 8px;
+        padding: 8px 11px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
       }
       @media (max-width: 640px) {
         .stu-reg-meta-strip {
@@ -326,7 +346,23 @@
           const statusBg = statusLow === 'completed' ? '#DBEAFE' : (statusIsGood ? '#DCFCE7' : (statusLow === 'cancelled' || statusLow === 'rejected' ? '#FEE2E2' : '#FEF3C7'));
           const statusColor = statusLow === 'completed' ? '#1D4ED8' : (statusIsGood ? '#15803D' : (statusLow === 'cancelled' || statusLow === 'rejected' ? '#B91C1C' : '#92400E'));
           const batchDisp = reg.assigned_batch_name || (reg.batch_id ? reg.batch_name : '') || 'Unassigned';
-          const startDisp = reg.start_date ? new Date(reg.start_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pending';
+          const effectiveStartRaw = reg.effective_start_date || reg.start_date;
+          const effectiveEndRaw = reg.effective_end_date || reg.end_date;
+          const startDisp = effectiveStartRaw ? new Date(String(effectiveStartRaw).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pending';
+          const endDisp = effectiveEndRaw ? new Date(String(effectiveEndRaw).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'TBD';
+          const enrolledDateDisp = reg.created_at ? new Date(reg.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+          const durationDisp = (reg.duration_days && Number(reg.duration_days) > 0)
+            ? `${Number(reg.duration_days)} Days`
+            : (reg.track_label || (reg.track_duration_days && Number(reg.track_duration_days) > 0 ? `${Number(reg.track_duration_days)} Days` : (reg.course_duration || 'Standard')));
+          const effMode = String(reg.mode || reg.batch_mode || reg.course_mode || 'online').toUpperCase();
+          const effSchedule = reg.confirmed_schedule_days || reg.batch_schedule_days || reg.requested_schedule_days || reg.course_schedule_days || 'Mon-Sat';
+          const effTiming = reg.class_timing || reg.batch_class_timing || reg.course_class_timing || 'TBA';
+          const effTrainer = reg.trainer_name || reg.batch_trainer_name || reg.course_trainer_name || 'TBA';
+          const effClassroom = reg.classroom_location || reg.batch_classroom_location || '';
+          const attPct = Number(reg.attendance_percent || 0);
+          const attTot = Number(reg.attendance_total || 0);
+          const reqItems = String(reg.requirements || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+          const issuedCerts = Array.isArray(reg.issued_certificates) ? reg.issued_certificates : [];
           const totalAmt = Number(reg.total_amount || 0);
           const paidAmt = Number(reg.paid_amount || 0);
           const balAmt = Number(reg.balance_amount || 0);
@@ -336,49 +372,66 @@
         %>
           <div class="stu-reg-card">
             <div style="display: flex; flex-direction: column; gap: 12px;">
-              <!-- Row 1: Program Pill & Status Pill -->
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #EFF6FF; color: #1D4ED8;">
-                  <i data-lucide="graduation-cap" style="width: 14px; height: 14px;"></i>
-                  <span><%= progType === 'internship' ? 'Internship' : 'Training' %></span>
-                </span>
+              <!-- Row 1: Program Pill, Mode Pill & Status Pill -->
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #EFF6FF; color: #1D4ED8;">
+                    <i data-lucide="graduation-cap" style="width: 14px; height: 14px;"></i>
+                    <span><%= progType === 'internship' ? 'Internship' : 'Training' %></span>
+                  </span>
+                  <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0;">
+                    <%= effMode %>
+                  </span>
+                  <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; background: <%= attPct >= 75 ? '#ECFDF5' : '#F8FAFC' %>; color: <%= attPct >= 75 ? '#047857' : '#475569' %>; border: 1px solid <%= attPct >= 75 ? '#A7F3D0' : '#E2E8F0' %>;">
+                    Attendance: <%= attPct %>% (<%= attTot %>d)
+                  </span>
+                </div>
                 <span style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; background: <%= statusBg %>; color: <%= statusColor %>;">
                   <i data-lucide="<%= statusIsGood ? 'check-circle-2' : 'clock' %>" style="width: 13px; height: 13px;"></i>
                   <span><%= statusLabel %></span>
                 </span>
               </div>
 
-              <!-- Row 2: Title & Batch Pill -->
+              <!-- Row 2: Course Title, Enrollment Sub-info & Description -->
               <div>
-                <h4 style="font-size: 17px; font-weight: 800; margin: 0 0 6px 0; color: #0F172A; line-height: 1.3;"><%= reg.course_title || 'Enrolled Course' %></h4>
-                <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748B;">
-                  <i data-lucide="layers" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
-                  <span>Batch:</span>
-                  <span style="display: inline-block; padding: 2px 10px; border-radius: 99px; font-weight: 700; font-size: 12px; background: <%= reg.assigned_batch_name ? '#EFF6FF' : '#F1F5F9' %>; color: <%= reg.assigned_batch_name ? '#1D4ED8' : '#64748B' %>;">
-                    <%= batchDisp %>
-                  </span>
+                <h4 style="font-size: 17px; font-weight: 800; margin: 0; color: #0F172A; line-height: 1.3;"><%= reg.course_title || 'Enrolled Course' %></h4>
+                <div style="font-size: 11.5px; color: #64748B; font-weight: 600; margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <% if (reg.registration_id) { %>
+                    <span style="font-family: monospace; color: #334155;">ID: <%= reg.registration_id %></span>
+                    <span>&bull;</span>
+                  <% } %>
+                  <% if (enrolledDateDisp) { %>
+                    <span>Enrolled: <%= enrolledDateDisp %></span>
+                  <% } %>
+                  <% if (reg.referral_code) { %>
+                    <span>&bull;</span>
+                    <span style="font-family: monospace; color: #1D4ED8;">Ref: <%= reg.referral_code %></span>
+                  <% } %>
                 </div>
+                <% if (reg.course_description) { %>
+                  <p style="font-size: 12px; color: #64748B; margin: 6px 0 0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"><%= reg.course_description %></p>
+                <% } %>
               </div>
 
-              <!-- Row 3: 3-Column Rounded Meta Strip with Dividers -->
+              <!-- Row 3: Course & Enrollment Details Strip (Started, End Date, Duration, Batch, Schedule & Timing, Trainer) -->
               <div class="stu-reg-meta-strip">
-                <div class="stu-reg-meta-cell">
-                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    <i data-lucide="id-card" style="width: 15px; height: 15px;"></i>
-                  </div>
-                  <div style="min-width: 0;">
-                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Registration ID</div>
-                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= reg.registration_id %></div>
-                  </div>
-                </div>
-
                 <div class="stu-reg-meta-cell">
                   <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                     <i data-lucide="calendar" style="width: 15px; height: 15px;"></i>
                   </div>
                   <div style="min-width: 0;">
-                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Started</div>
-                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A;"><%= startDisp %></div>
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Started &ndash; End</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0F172A;"><%= startDisp %> &ndash; <%= endDisp %></div>
+                  </div>
+                </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="clock" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Duration</div>
+                    <div style="font-size: 12.5px; font-weight: 800; color: #0F172A;"><%= durationDisp %></div>
                   </div>
                 </div>
 
@@ -387,10 +440,83 @@
                     <i data-lucide="users" style="width: 15px; height: 15px;"></i>
                   </div>
                   <div style="min-width: 0;">
-                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Batch</div>
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Assigned Batch</div>
                     <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= batchDisp %></div>
                   </div>
                 </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="calendar-days" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Schedule</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= effSchedule %></div>
+                  </div>
+                </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="alarm-clock" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Class Timing</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= effTiming %><%= effClassroom ? (' · ' + effClassroom) : '' %></div>
+                  </div>
+                </div>
+
+                <div class="stu-reg-meta-cell">
+                  <div style="width: 28px; height: 28px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i data-lucide="user-check" style="width: 15px; height: 15px;"></i>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 11px; color: #64748B; font-weight: 600;">Trainer</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= effTrainer %></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Requirements Needed -->
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                <span style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.3px;">Requirements Needed:</span>
+                <% if (reqItems.length > 0) { %>
+                  <% reqItems.forEach(rl => { %>
+                    <span style="font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;"><%= rl %></span>
+                  <% }) %>
+                <% } else { %>
+                  <span style="font-size: 11.5px; color: #94A3B8;">Not specified</span>
+                <% } %>
+              </div>
+
+              <!-- Issued Certificates List -->
+              <div class="stu-reg-certs-box">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                  <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: #1E293B; display: inline-flex; align-items: center; gap: 5px;">
+                    <i data-lucide="award" style="width: 14px; height: 14px; color: #1D4ED8;"></i>
+                    Issued Certificates (<%= issuedCerts.length %>)
+                  </span>
+                </div>
+                <% if (issuedCerts.length > 0) { %>
+                  <div style="display: flex; flex-direction: column; gap: 6px;">
+                    <% issuedCerts.forEach(cert => {
+                      const cType = String(cert.type || 'completion').toLowerCase();
+                      const cTitle = cert.title || (cType === 'project' ? 'Project Completion Certificate' : (cType === 'offer_letter' ? 'Offer Letter' : (cType === 'attendance' ? 'Attendance Certificate' : (progType === 'internship' ? 'Certificate of Internship' : 'Course Completion Certificate'))));
+                      const cDateRaw = String(cert.issue_date || cert.approved_at || cert.created_at || '').slice(0, 10);
+                      const cDateDisp = cDateRaw ? new Date(cDateRaw + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Issued';
+                    %>
+                      <div class="stu-reg-cert-row">
+                        <div style="min-width: 0;">
+                          <div style="font-size: 12.5px; font-weight: 700; color: #0F172A;"><%= cTitle %></div>
+                          <div style="font-size: 11px; color: #64748B;">
+                            Issued on: <%= cDateDisp %> &bull; ID: <span style="font-family: monospace; color: #334155; font-weight: 700;"><%= cert.certificate_id %></span>
+                          </div>
+                        </div>
+                      </div>
+                    <% }) %>
+                  </div>
+                <% } else { %>
+                  <div style="font-size: 12px; color: #64748B; font-style: italic;">No certificates issued yet for this enrollment.</div>
+                <% } %>
               </div>
             </div>
 
@@ -411,11 +537,8 @@
                 </span>
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <a href="/admin/registrations/<%= reg.id %>?edit=1" class="erp-btn erp-btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8;">
-                  <i data-lucide="pencil" style="width: 14px; height: 14px;"></i> Edit Course
-                </a>
-                <a href="/admin/registrations/<%= reg.id %>" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
-                  Manage Registration &rarr;
+                <a href="/admin/enrollments" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">
+                  View in Enrollments &rarr;
                 </a>
               </div>
             </div>
@@ -439,7 +562,7 @@
       <h3 class="modal-title">Edit Student Profile</h3>
       <button type="button" class="modal-close" onclick="closeEditStudentModal()">&times;</button>
     </div>
-    <form id="editStudentForm" onsubmit="handleEditStudentSubmit(event)">
+    <form id="editStudentForm" onsubmit="handleEditStudentSubmit(event)" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
       <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
         <div class="grid-2" style="gap: 14px;">
           <div>
@@ -459,7 +582,7 @@
           </div>
           <div>
             <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #334155;">Phone / WhatsApp</label>
-            <input type="text" name="phone" id="stuEditPhone" class="erp-input" value="<%= student.whatsapp_no || student.phone || '' %>">
+            <input type="tel" name="phone" id="stuEditPhone" class="erp-input" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" value="<%= student.whatsapp_no || student.phone || '' %>">
           </div>
         </div>
 
@@ -481,13 +604,14 @@
           </div>
           <div>
             <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #334155;">Year of Study</label>
+            <% const stuYrMap = { '1st year': '1', '2nd year': '2', '3rd year': '3', '4th year': '4', 'final year': '4', 'graduated': 'Graduate', 'graduate': 'Graduate' }; const stuYrVal = stuYrMap[String(student.year_of_study || '').trim().toLowerCase()] || String(student.year_of_study || ''); %>
             <select name="year_of_study" id="stuEditYear" class="erp-input">
               <option value="">Select Year</option>
-              <option value="1" <%= (student.year_of_study == '1') ? 'selected' : '' %>>1st Year</option>
-              <option value="2" <%= (student.year_of_study == '2') ? 'selected' : '' %>>2nd Year</option>
-              <option value="3" <%= (student.year_of_study == '3') ? 'selected' : '' %>>3rd Year</option>
-              <option value="4" <%= (student.year_of_study == '4') ? 'selected' : '' %>>4th Year</option>
-              <option value="Graduate" <%= (student.year_of_study == 'Graduate') ? 'selected' : '' %>>Graduate</option>
+              <option value="1" <%= (stuYrVal == '1') ? 'selected' : '' %>>1st Year</option>
+              <option value="2" <%= (stuYrVal == '2') ? 'selected' : '' %>>2nd Year</option>
+              <option value="3" <%= (stuYrVal == '3') ? 'selected' : '' %>>3rd Year</option>
+              <option value="4" <%= (stuYrVal == '4') ? 'selected' : '' %>>4th Year</option>
+              <option value="Graduate" <%= (stuYrVal == 'Graduate') ? 'selected' : '' %>>Graduate</option>
             </select>
           </div>
         </div>
@@ -533,7 +657,11 @@
   }
 
   function openEditStudentModal() {
-    document.getElementById('editStudentModal').style.display = 'flex';
+    const modal = document.getElementById('editStudentModal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
   }
 
   async function grantStudent100Attendance(studentId, btn) {
@@ -568,7 +696,11 @@
   }
 
   function closeEditStudentModal() {
-    document.getElementById('editStudentModal').style.display = 'none';
+    const modal = document.getElementById('editStudentModal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
   }
 
   async function handleEditStudentSubmit(e) {

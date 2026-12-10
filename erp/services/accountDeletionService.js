@@ -239,7 +239,85 @@ function permanentlyDeleteUser(db, userId, { actorUserId = null } = {}) {
   };
 }
 
+/**
+ * Permanently removes a single enrollment/registration record and all child
+ * data (certificates, downloads, payments, module progress, and course-scoped
+ * attendance/submissions when no remaining enrollment exists for that course).
+ */
+function permanentlyDeleteRegistration(db, idOrCode) {
+  const raw = String(idOrCode || '').trim();
+  if (!raw) return { found: false };
+  const isNumeric = /^\d+$/.test(raw);
+  const reg = db.prepare(`
+    SELECT r.*,
+           s.first_name, s.last_name, s.student_id AS student_code, s.referred_by AS student_referred_by,
+           c.title AS course_title
+    FROM registrations r
+    LEFT JOIN students s ON r.student_id = s.id
+    LEFT JOIN courses c ON r.course_id = c.id
+    WHERE ${isNumeric ? 'r.id = ?' : 'r.registration_id = ?'}
+      AND r.deleted_at IS NULL
+  `).get(isNumeric ? parseInt(raw, 10) : raw);
+
+  if (!reg) return { found: false };
+
+  const filesToRemove = [];
+  collectUploadPath(filesToRemove, reg.offer_letter_path);
+  const certs = db.prepare('SELECT file_path, png_path FROM certificates WHERE registration_id = ?').all(reg.id);
+  for (const c of certs) {
+    collectUploadPath(filesToRemove, c.file_path);
+    collectUploadPath(filesToRemove, c.png_path);
+  }
+  const pays = db.prepare('SELECT receipt_path, invoice_path FROM payments WHERE registration_id = ?').all(reg.id);
+  for (const p of pays) {
+    collectUploadPath(filesToRemove, p.receipt_path);
+    collectUploadPath(filesToRemove, p.invoice_path);
+  }
+
+  const remainingSameCourse = (reg.student_id && reg.course_id)
+    ? (db.prepare('SELECT COUNT(*) AS cnt FROM registrations WHERE student_id = ? AND course_id = ? AND id != ? AND deleted_at IS NULL').get(reg.student_id, reg.course_id, reg.id)?.cnt || 0)
+    : 0;
+
+  if (remainingSameCourse === 0 && reg.student_id && reg.course_id) {
+    const asubs = db.prepare(`
+      SELECT submission_path FROM assignment_submissions
+      WHERE student_id = ? AND assignment_id IN (SELECT id FROM assignments WHERE course_id = ?)
+    `).all(reg.student_id, reg.course_id);
+    for (const a of asubs) collectUploadPath(filesToRemove, a.submission_path);
+
+    const psubs = db.prepare(`
+      SELECT file_path FROM project_submissions
+      WHERE student_id = ? AND project_id IN (SELECT id FROM projects WHERE course_id = ?)
+    `).all(reg.student_id, reg.course_id);
+    for (const ps of psubs) collectUploadPath(filesToRemove, ps.file_path);
+  }
+
+  const runTx = db.transaction(() => {
+    db.prepare('DELETE FROM certificate_downloads WHERE registration_id = ?').run(reg.id);
+    db.prepare('DELETE FROM certificates WHERE registration_id = ?').run(reg.id);
+    db.prepare('DELETE FROM payments WHERE registration_id = ?').run(reg.id);
+    db.prepare('DELETE FROM student_module_progress WHERE registration_id = ?').run(reg.id);
+    db.prepare('DELETE FROM attendance_audit_logs WHERE registration_id = ?').run(reg.id);
+    if (remainingSameCourse === 0 && reg.student_id && reg.course_id) {
+      db.prepare('DELETE FROM attendance WHERE student_id = ? AND course_id = ?').run(reg.student_id, reg.course_id);
+      db.prepare('DELETE FROM attendance_audit_logs WHERE student_id = ? AND course_id = ?').run(reg.student_id, reg.course_id);
+      db.prepare('DELETE FROM assignment_submissions WHERE student_id = ? AND assignment_id IN (SELECT id FROM assignments WHERE course_id = ?)').run(reg.student_id, reg.course_id);
+      db.prepare('DELETE FROM project_submissions WHERE student_id = ? AND project_id IN (SELECT id FROM projects WHERE course_id = ?)').run(reg.student_id, reg.course_id);
+    }
+    db.prepare('DELETE FROM registrations WHERE id = ?').run(reg.id);
+  });
+  runTx();
+  flushDbToDisk();
+  removeFilesQuietly(filesToRemove);
+
+  return {
+    found: true,
+    registration: reg
+  };
+}
+
 module.exports = {
   permanentlyDeleteStudent,
-  permanentlyDeleteUser
+  permanentlyDeleteUser,
+  permanentlyDeleteRegistration
 };

@@ -301,7 +301,7 @@
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Phone Number</label>
-          <input type="tel" name="phone" placeholder="+91..." class="erp-input" style="font-size: 13px;">
+          <input type="tel" name="phone" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="erp-input" style="font-size: 13px;">
         </div>
       </div>
 
@@ -352,7 +352,7 @@
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Phone Number</label>
-          <input type="tel" id="editUserPhone" name="phone" class="erp-input" style="font-size: 13px;">
+          <input type="tel" id="editUserPhone" name="phone" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="erp-input" style="font-size: 13px;">
         </div>
       </div>
 

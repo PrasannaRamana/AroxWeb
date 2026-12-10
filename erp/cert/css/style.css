@@ -1351,10 +1351,11 @@ body {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: end;
+  justify-items: center;
   width: 100%;
   max-width: 660px;
   padding: 0 20px;
-  margin-bottom: 20px;
+  margin: 0 auto 20px auto;
   position: relative;
 }
 
@@ -1363,6 +1364,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
   width: 150px;
   margin-bottom: -20px;
 }
@@ -1372,7 +1374,6 @@ body {
   height: 130px;
   object-fit: contain;
   margin-bottom: -30px;
-  margin-left: 70px;
 }
 
 .sig-line {
@@ -1381,7 +1382,6 @@ body {
   background-color: var(--primary-gold);
   position: relative;
   margin-bottom: 8px;
-  margin-left: 70px;
 }
 
 .sig-line-diamond {
@@ -1409,7 +1409,6 @@ body {
   text-transform: uppercase;
   line-height: 1.2;
   white-space: nowrap;
-  margin-left: 70px;
 }
 
 .sig-block .sig-company {
@@ -1418,7 +1417,6 @@ body {
   font-weight: 600;
   margin-top: 2px;
   white-space: nowrap;
-  margin-left: 70px;
 }
 
 /* --- Center Verification Seal Container --- */
@@ -1431,12 +1429,15 @@ body {
   /* Fits exactly within 140px-180px requirement */
   height: 100px;
   z-index: 15;
-  margin-bottom: -20px;
+  margin: 0 auto -20px auto;
   /* Offset downwards relative to grid row baseline */
 }
 
 .seal-badge-container #qrcode {
   position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 2;
   width: 80px;
   height: 80px;
@@ -1455,6 +1456,9 @@ body {
 
 .verification-seal-img {
   position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 1;
   width: 80px;
   height: 80px;
@@ -2402,7 +2406,7 @@ body {
   .seal-badge-container #qrcode img {
     width: 70px !important;
     height: 70px !important;
-    display: block !important;
+    margin: 0 auto;
   }
 
   .icon-action-btn:disabled {
@@ -2496,4 +2500,54 @@ body {
     min-height: 450px !important;
     overflow: auto !important;
   }
+}
+
+/* ==========================================================================
+   EMBEDDED IFRAME LOCK (Student Portal / Admin Preview / PDF Export)
+   Prevents @media (max-width: 1024px) from adding scrollbars or clipping.
+   ========================================================================== */
+html.is-embedded,
+body.is-embedded {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+}
+
+body.is-embedded .generator-nav,
+body.is-embedded .editor-panel,
+body.is-embedded .cert-export-footer {
+  display: none !important;
+}
+
+body.is-embedded #appContainer {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+body.is-embedded .preview-panel {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  background: #ffffff !important;
+}
+
+body.is-embedded .preview-scroller {
+  width: 794px !important;
+  height: 1123px !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
 }

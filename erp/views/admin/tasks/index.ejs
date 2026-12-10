@@ -121,6 +121,8 @@
         <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700;">
           <th style="padding: 12px 16px;">Task Title</th>
           <th style="padding: 12px 16px;">Assigned Staff</th>
+          <th style="padding: 12px 16px;">Document Attachment</th>
+          <th style="padding: 12px 16px;">External Link</th>
           <th style="padding: 12px 16px;">Category</th>
           <th style="padding: 12px 16px;">Priority</th>
           <th style="padding: 12px 16px;">Due Date</th>
@@ -154,28 +156,6 @@
                 <% if (task.description) { %>
                   <div style="font-size: 11px; color: #64748B; margin-top: 2px;"><%= task.description %></div>
                 <% } %>
-                <% if (task.attachment_name || task.attachment_path) {
-                     const docLabel = task.attachment_original_name || task.attachment_name || 'Document';
-                     const docExt = String(task.attachment_ext || '').toUpperCase();
-                %>
-                  <div style="margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 3px 8px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;">
-                    <i data-lucide="paperclip" style="width: 12px; height: 12px; color: #155EEF;"></i>
-                    <span style="font-size: 11px; font-weight: 600; color: #0F172A; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<%= docLabel %>"><%= docLabel %></span>
-                    <% if (docExt) { %><span style="font-size: 9.5px; font-weight: 800; color: #1E40AF; background: #DBEAFE; padding: 1px 5px; border-radius: 4px;"><%= docExt %></span><% } %>
-                    <button type="button" onclick="openTaskAttachmentPreview('<%= task.id %>', '<%= task.attachment_ext || '' %>', '<%= docLabel.replace(/'/g, "\\'") %>')"
-                            style="border: none; background: var(--erp-primary, #0066FF); color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
-                    <a href="/api/employee/tasks/<%= task.id %>/attachment?download=1"
-                       style="font-size: 10.5px; font-weight: 700; color: #155EEF; text-decoration: none; padding: 2px 5px;">Download</a>
-                  </div>
-                <% } %>
-                <% if (task.link_url) { %>
-                  <div style="margin-top: 5px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px;">
-                    <i data-lucide="external-link" style="width: 12px; height: 12px; color: #155EEF;"></i>
-                    <a href="<%= task.link_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 11px; font-weight: 700; color: #1E40AF; text-decoration: none;">
-                      <%= task.link_title || (task.link_type ? ('Open ' + task.link_type) : 'Open Shared Link') %>
-                    </a>
-                  </div>
-                <% } %>
               </td>
               <td style="padding: 12px 16px; font-weight: 600; color: #000;">
                 <div style="display: inline-flex; align-items: center; gap: 6px;">
@@ -184,6 +164,36 @@
                   </div>
                   <span><%= staffName %></span>
                 </div>
+              </td>
+              <td style="padding: 12px 16px;">
+                <% if (task.attachment_name || task.attachment_path) {
+                     const docLabel = task.attachment_original_name || task.attachment_name || 'Document';
+                     const docExt = String(task.attachment_ext || '').toUpperCase();
+                %>
+                  <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 4px 8px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; white-space: nowrap;">
+                    <i data-lucide="paperclip" style="width: 12px; height: 12px; color: #155EEF; flex-shrink: 0;"></i>
+                    <span style="font-size: 11px; font-weight: 600; color: #0F172A; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<%= docLabel %>"><%= docLabel %></span>
+                    <% if (docExt) { %><span style="font-size: 9.5px; font-weight: 800; color: #1E40AF; background: #DBEAFE; padding: 1px 5px; border-radius: 4px;"><%= docExt %></span><% } %>
+                    <button type="button" onclick="openTaskAttachmentPreview('<%= task.id %>', '<%= task.attachment_ext || '' %>', '<%= docLabel.replace(/'/g, "\\'") %>')"
+                            style="border: none; background: var(--erp-primary, #0066FF); color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">View</button>
+                    <a href="/api/employee/tasks/<%= task.id %>/attachment?download=1"
+                       style="font-size: 10.5px; font-weight: 700; color: #155EEF; text-decoration: none; padding: 2px 5px;">Download</a>
+                  </div>
+                <% } else { %>
+                  <span style="font-size: 12px; color: #94A3B8;">—</span>
+                <% } %>
+              </td>
+              <td style="padding: 12px 16px;">
+                <% if (task.link_url) { %>
+                  <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; white-space: nowrap;">
+                    <i data-lucide="external-link" style="width: 12px; height: 12px; color: #155EEF; flex-shrink: 0;"></i>
+                    <a href="<%= task.link_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 11px; font-weight: 700; color: #1E40AF; text-decoration: none;">
+                      <%= task.link_title || (task.link_type ? ('Open ' + task.link_type) : 'Open Shared Link') %>
+                    </a>
+                  </div>
+                <% } else { %>
+                  <span style="font-size: 12px; color: #94A3B8;">—</span>
+                <% } %>
               </td>
               <td style="padding: 12px 16px; text-transform: uppercase; font-size: 11px; font-weight: 600; color: #475569;">
                 <%= (task.category || 'task').replace('_', ' ') %>
@@ -225,12 +235,6 @@
                   <button type="button" onclick="openEditTaskModal('<%= task.id %>')" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; border-radius: 6px; cursor: pointer;">
                     Edit
                   </button>
-                  <select onchange="updateTaskStatusQuick('<%= task.id %>', this.value)" style="padding: 3px 6px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff; cursor: pointer;">
-                    <option value="todo" <%= (task.status === 'todo' || task.status === 'pending') ? 'selected' : '' %>>To Do</option>
-                    <option value="in_progress" <%= task.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
-                    <option value="review" <%= task.status === 'review' ? 'selected' : '' %>>Review</option>
-                    <option value="completed" <%= task.status === 'completed' ? 'selected' : '' %>>Completed</option>
-                  </select>
                   <button onclick="deleteTaskRecord('<%= task.id %>')" class="erp-btn" style="padding: 3px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer;">
                     Delete
                   </button>
@@ -240,7 +244,7 @@
           <% }) %>
         <% } %>
         <tr class="empty-state-row" style="display: <%= (!tasks || tasks.length === 0) ? '' : 'none' %>;">
-          <td colspan="7" style="padding: 32px; text-align: center; color: #64748B;">No matching tasks found.</td>
+          <td colspan="9" style="padding: 32px; text-align: center; color: #64748B;">No matching tasks found.</td>
         </tr>
       </tbody>
     </table>
@@ -340,12 +344,7 @@
 
         <div class="kanban-card-footer">
           <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 11px; color: #64748B;">Status:</span>
-            <select onchange="updateTaskStatusQuick('<%= task.id %>', this.value)" style="padding: 2px 6px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff; cursor: pointer;">
-              <option value="pending" <%= task.status === 'pending' ? 'selected' : '' %>>To Do</option>
-              <option value="in_progress" <%= task.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
-              <option value="completed" <%= task.status === 'completed' ? 'selected' : '' %>>Completed</option>
-            </select>
+            <span style="font-size: 11px; color: #64748B;">Status: <strong style="color: #0F172A;"><%= task.status === 'completed' ? 'Completed' : (task.status === 'in_progress' ? 'In Progress' : (task.status === 'review' ? 'Review' : 'To Do')) %></strong></span>
           </div>
           <div style="display: inline-flex; gap: 4px;">
             <button type="button" onclick="openEditTaskModal('<%= task.id %>')" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; border-radius: 6px; cursor: pointer;">
@@ -363,81 +362,6 @@
     <i data-lucide="check-square" style="width: 36px; height: 36px; margin: 0 auto 10px; color: #94A3B8;"></i>
     <div style="font-weight: 700; font-size: 15px; color: #000;">No Tasks Found</div>
     <div style="font-size: 12px; color: #64748B; margin-top: 4px;">No deliverables matching current filters.</div>
-  </div>
-</div>
-
-<!-- Employee Work Proofs Review Section (Uploaded PDF/PPTX/XLSX/DOCX up to 10MB) -->
-<div class="erp-card" style="margin-top: 28px; padding: 0; overflow: hidden; border: 1px solid #E2E8F0; border-radius: 12px; background: #fff;">
-  <div style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-    <div>
-      <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="file-check-2" style="width: 18px; height: 18px; color: #155EEF;"></i>
-        Employee Work Proofs &amp; Deliverables (<%= (typeof proofs !== 'undefined' && proofs) ? proofs.length : 0 %>)
-      </h3>
-      <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Uploaded .pdf, .pptx, .xlsx, .docx documents submitted by employees from their portal.</p>
-    </div>
-  </div>
-  <div style="overflow-x: auto;">
-    <table class="erp-table" style="width: 100%;">
-      <thead>
-        <tr>
-          <th>Employee</th>
-          <th>Category / Linked Task</th>
-          <th>Document</th>
-          <th>Remarks</th>
-          <th>Review Status</th>
-          <th style="text-align: right;">Admin Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (typeof proofs !== 'undefined' && proofs && proofs.length > 0) { %>
-          <% proofs.forEach(function(pf) { %>
-            <tr>
-              <td>
-                <div style="font-weight: 700; color: #0F172A;"><%= pf.employee_name %></div>
-                <div style="font-size: 11px; color: #64748B;"><%= pf.employee_email %></div>
-              </td>
-              <td>
-                <span class="erp-badge"><%= pf.category %></span>
-                <% if (pf.task_title) { %>
-                  <div style="font-size: 11px; color: #334155; margin-top: 4px;">Task: <strong><%= pf.task_title %></strong></div>
-                <% } %>
-              </td>
-              <td>
-                <a href="<%= pf.file_path %>" target="_blank" style="font-weight: 700; color: #155EEF; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
-                  <i data-lucide="download" style="width: 14px; height: 14px;"></i>
-                  <%= pf.title || pf.original_name %>
-                </a>
-                <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">
-                  <%= pf.file_ext %> · <%= (Number(pf.file_size || 0) / (1024 * 1024)).toFixed(2) %> MB
-                </div>
-              </td>
-              <td style="font-size: 12px; color: #475569;"><%= pf.remarks || '—' %></td>
-              <td>
-                <% if (pf.status === 'approved') { %>
-                  <span style="padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #DCFCE7; color: #166534;">APPROVED</span>
-                <% } else if (pf.status === 'rejected') { %>
-                  <span style="padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #FEE2E2; color: #B91C1C;">REJECTED</span>
-                <% } else if (pf.status === 'needs_revision') { %>
-                  <span style="padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #FEF3C7; color: #92400E;">NEEDS REVISION</span>
-                <% } else { %>
-                  <span style="padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #DBEAFE; color: #1E40AF;">SUBMITTED</span>
-                <% } %>
-              </td>
-              <td style="text-align: right; white-space: nowrap;">
-                <button type="button" onclick="reviewEmployeeProof(<%= pf.id %>, 'approved')" class="erp-btn erp-btn-sm" style="background: #DCFCE7; color: #166534; font-weight: 700;">Approve</button>
-                <button type="button" onclick="reviewEmployeeProof(<%= pf.id %>, 'needs_revision')" class="erp-btn erp-btn-sm" style="background: #FEF3C7; color: #92400E; font-weight: 700;">Revision</button>
-                <button type="button" onclick="reviewEmployeeProof(<%= pf.id %>, 'rejected')" class="erp-btn erp-btn-sm" style="background: #FEE2E2; color: #B91C1C; font-weight: 700;">Reject</button>
-              </td>
-            </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="6" style="text-align: center; padding: 28px; color: #64748B;">No employee proofs uploaded yet.</td>
-          </tr>
-        <% } %>
-      </tbody>
-    </table>
   </div>
 </div>
 
@@ -477,6 +401,18 @@
         </div>
 
         <div>
+          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Category</label>
+          <select id="createTaskCategory" name="category" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
+            <option value="client_outreach">Client Outreach</option>
+            <option value="lead_qualification">Lead Qualification</option>
+            <option value="follow_up">Follow-up Call</option>
+            <option value="meeting">Meeting Preparation</option>
+            <option value="documentation">Documentation / MOU</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Description / Instructions</label>
           <textarea name="description" rows="2" placeholder="Actionable steps for employee..." style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; resize: vertical;"></textarea>
         </div>
@@ -507,7 +443,7 @@
 
         <div style="border-top: 1px solid #E2E8F0; padding-top: 10px;">
           <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">External Google Doc / Sheet / Form Link (Optional)</label>
-          <div style="display: grid; grid-template-columns: 140px 1fr; gap: 8px; margin-bottom: 8px;">
+          <div style="display: grid; grid-template-columns: 140px 1fr; gap: 8px;">
             <select name="link_type" style="height: 36px; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px; background: #fff;">
               <option value="Google Doc">Google Doc</option>
               <option value="Google Sheet">Google Sheet</option>
@@ -517,7 +453,6 @@
             </select>
             <input type="url" name="link_url" placeholder="https://docs.google.com/..." style="height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
           </div>
-          <input type="text" name="link_title" placeholder="Optional link label (e.g. Client Proposal Brief)" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
         </div>
       </div>
 
@@ -531,7 +466,7 @@
 
 <!-- Modal: Edit Task -->
 <div id="adminEditTaskModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
-  <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 500px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+  <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
       <h3 style="font-size: 18px; font-weight: 750; color: #000; margin: 0;">Edit Task Details</h3>
       <button onclick="closeEditTaskModal()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #64748B;">&times;</button>
@@ -558,7 +493,14 @@
 
         <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Category</label>
-          <input type="text" id="editTaskCategory" name="category" placeholder="e.g. follow_up, proposal, support" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+          <select id="editTaskCategory" name="category" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
+            <option value="client_outreach">Client Outreach</option>
+            <option value="lead_qualification">Lead Qualification</option>
+            <option value="follow_up">Follow-up Call</option>
+            <option value="meeting">Meeting Preparation</option>
+            <option value="documentation">Documentation / MOU</option>
+            <option value="other">Other</option>
+          </select>
         </div>
 
         <div>
@@ -582,16 +524,6 @@
         </div>
 
         <div>
-          <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">Status</label>
-          <select id="editTaskStatus" name="status" style="width: 100%; height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; background: #fff;">
-            <option value="todo">To Do</option>
-            <option value="in_progress">In Progress</option>
-            <option value="review">Review</option>
-            <option value="completed">Completed</option>
-          </select>
-        </div>
-
-        <div>
           <label style="font-size: 12px; font-weight: 600; color: #334155; display: block; margin-bottom: 4px;">
             Task Document Attachment <span style="color: #64748B; font-weight: 500;">(.xlsx, .docx, .pdf, .pptx up to 10 MB)</span>
           </label>
@@ -603,7 +535,7 @@
 
         <div style="border-top: 1px solid #E2E8F0; padding-top: 10px;">
           <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">External Google Doc / Sheet / Form Link (Optional)</label>
-          <div style="display: grid; grid-template-columns: 140px 1fr; gap: 8px; margin-bottom: 8px;">
+          <div style="display: grid; grid-template-columns: 140px 1fr; gap: 8px;">
             <select id="editTaskLinkType" name="link_type" style="height: 36px; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px; background: #fff;">
               <option value="Google Doc">Google Doc</option>
               <option value="Google Sheet">Google Sheet</option>
@@ -613,7 +545,6 @@
             </select>
             <input type="url" id="editTaskLinkUrl" name="link_url" placeholder="https://docs.google.com/..." style="height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
           </div>
-          <input type="text" id="editTaskLinkTitle" name="link_title" placeholder="Optional link label" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12.5px;">
         </div>
       </div>
 
@@ -642,14 +573,17 @@
     document.getElementById('editTaskId').value = t.id;
     document.getElementById('editTaskTitle').value = t.title || '';
     document.getElementById('editTaskDesc').value = t.description || '';
-    document.getElementById('editTaskCategory').value = t.category || 'task';
+    const editCatSel = document.getElementById('editTaskCategory');
+    const validCats = ['client_outreach', 'lead_qualification', 'follow_up', 'meeting', 'documentation', 'other'];
+    const rawCat = String(t.category || 'client_outreach').trim();
+    if (editCatSel) {
+      editCatSel.value = validCats.includes(rawCat) ? rawCat : 'other';
+    }
     document.getElementById('editTaskPriority').value = t.priority || 'medium';
-    document.getElementById('editTaskStatus').value = (t.status === 'pending' || !t.status) ? 'todo' : t.status;
     document.getElementById('editTaskAssignee').value = t.assigned_to || '';
     document.getElementById('editTaskDueDate').value = t.due_date ? t.due_date.slice(0, 10) : '';
     if (document.getElementById('editTaskLinkType')) document.getElementById('editTaskLinkType').value = t.link_type || 'Google Doc';
     if (document.getElementById('editTaskLinkUrl')) document.getElementById('editTaskLinkUrl').value = t.link_url || '';
-    if (document.getElementById('editTaskLinkTitle')) document.getElementById('editTaskLinkTitle').value = t.link_title || '';
     const curDocEl = document.getElementById('editTaskCurrentDoc');
     if (curDocEl) {
       if (t.attachment_name || t.attachment_path) {
@@ -686,12 +620,10 @@
     fd.append('description', document.getElementById('editTaskDesc').value.trim());
     fd.append('category', document.getElementById('editTaskCategory').value.trim());
     fd.append('priority', document.getElementById('editTaskPriority').value);
-    fd.append('status', document.getElementById('editTaskStatus').value);
     fd.append('assigned_to', document.getElementById('editTaskAssignee').value);
     fd.append('due_date', document.getElementById('editTaskDueDate').value || '');
     fd.append('link_type', document.getElementById('editTaskLinkType') ? document.getElementById('editTaskLinkType').value : 'Google Doc');
     fd.append('link_url', document.getElementById('editTaskLinkUrl') ? document.getElementById('editTaskLinkUrl').value.trim() : '');
-    fd.append('link_title', document.getElementById('editTaskLinkTitle') ? document.getElementById('editTaskLinkTitle').value.trim() : '');
     if (fileInput && fileInput.files && fileInput.files[0]) {
       fd.append('attachment', fileInput.files[0]);
     }
@@ -778,24 +710,6 @@
       alert('Error assigning task');
       btn.disabled = false;
       btn.textContent = 'Assign Task';
-    }
-  }
-
-  async function updateTaskStatusQuick(id, status) {
-    try {
-      const res = await fetch(`/api/employee/tasks/${id}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-        body: JSON.stringify({ status })
-      });
-      const result = await res.json();
-      if (result.success) {
-        window.location.reload();
-      } else {
-        alert(result.message || 'Failed to update task status');
-      }
-    } catch (err) {
-      alert('Error updating task status');
     }
   }
 

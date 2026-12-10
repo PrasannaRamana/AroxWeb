@@ -279,9 +279,10 @@ exports.resetPassword = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User account not found.' });
     }
 
-    const providedPassword = req.body && req.body.new_password ? String(req.body.new_password) : '';
-    if (providedPassword && providedPassword.length < 6) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
+    const rawProvided = req.body && req.body.new_password !== undefined ? String(req.body.new_password) : '';
+    const providedPassword = rawProvided.trim() === '' ? '' : rawProvided;
+    if (rawProvided !== '' && (!providedPassword || providedPassword.length < 6)) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 non-space characters long.' });
     }
 
     const isAutoTemp = !providedPassword;

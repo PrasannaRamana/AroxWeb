@@ -40,28 +40,53 @@ exports.index = (req, res) => {
             s.phone,
             s.college,
             s.department,
-            COALESCE(NULLIF(r.referral_code, ''), NULLIF(s.referral_code, ''), ?) as applied_referral_code,
+            COALESCE(NULLIF(r.referral_code, ''), ?) as applied_referral_code,
             s.created_at as account_created_at,
+            r.id as reg_db_id,
             r.registration_id,
             r.status as reg_status,
             r.mode as reg_mode,
             r.created_at as registered_at,
             c.title as course_title
-          FROM students s
-          LEFT JOIN registrations r ON r.id = (
-            SELECT r2.id FROM registrations r2
-            WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
-            ORDER BY r2.created_at DESC, r2.id DESC
-            LIMIT 1
-          )
+          FROM registrations r
+          JOIN students s ON r.student_id = s.id
           LEFT JOIN courses c ON r.course_id = c.id
-          WHERE s.deleted_at IS NULL AND (
-             s.referred_by = ?
-             OR UPPER(TRIM(COALESCE(s.referral_code, ''))) IN (${placeholders})
-             OR UPPER(TRIM(COALESCE(r.referral_code, ''))) IN (${placeholders})
+          WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled' AND (
+            r.referred_by = ?
+            OR UPPER(TRIM(COALESCE(r.referral_code, ''))) IN (${placeholders})
           )
-          ORDER BY COALESCE(r.created_at, s.created_at) DESC
-        `).all(refCode || '', emp.id, ...upperCodes, ...upperCodes);
+          UNION ALL
+          SELECT
+            s.id,
+            s.student_id,
+            s.first_name,
+            s.last_name,
+            s.email,
+            s.phone,
+            s.college,
+            s.department,
+            COALESCE(NULLIF(s.referral_code, ''), ?) as applied_referral_code,
+            s.created_at as account_created_at,
+            NULL as reg_db_id,
+            NULL as registration_id,
+            NULL as reg_status,
+            NULL as reg_mode,
+            s.created_at as registered_at,
+            NULL as course_title
+          FROM students s
+          WHERE s.deleted_at IS NULL AND (
+            s.referred_by = ?
+            OR UPPER(TRIM(COALESCE(s.referral_code, ''))) IN (${placeholders})
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM registrations r2
+            WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled' AND (
+              r2.referred_by = ?
+              OR UPPER(TRIM(COALESCE(r2.referral_code, ''))) IN (${placeholders})
+            )
+          )
+          ORDER BY registered_at DESC
+        `).all(refCode || '', emp.id, ...upperCodes, refCode || '', emp.id, ...upperCodes, emp.id, ...upperCodes);
       } else {
         students = db.prepare(`
           SELECT
@@ -73,24 +98,44 @@ exports.index = (req, res) => {
             s.phone,
             s.college,
             s.department,
-            COALESCE(NULLIF(r.referral_code, ''), s.referral_code) as applied_referral_code,
+            NULLIF(r.referral_code, '') as applied_referral_code,
             s.created_at as account_created_at,
+            r.id as reg_db_id,
             r.registration_id,
             r.status as reg_status,
             r.mode as reg_mode,
             r.created_at as registered_at,
             c.title as course_title
-          FROM students s
-          LEFT JOIN registrations r ON r.id = (
-            SELECT r2.id FROM registrations r2
-            WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
-            ORDER BY r2.created_at DESC, r2.id DESC
-            LIMIT 1
-          )
+          FROM registrations r
+          JOIN students s ON r.student_id = s.id
           LEFT JOIN courses c ON r.course_id = c.id
+          WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled' AND r.referred_by = ?
+          UNION ALL
+          SELECT
+            s.id,
+            s.student_id,
+            s.first_name,
+            s.last_name,
+            s.email,
+            s.phone,
+            s.college,
+            s.department,
+            s.referral_code as applied_referral_code,
+            s.created_at as account_created_at,
+            NULL as reg_db_id,
+            NULL as registration_id,
+            NULL as reg_status,
+            NULL as reg_mode,
+            s.created_at as registered_at,
+            NULL as course_title
+          FROM students s
           WHERE s.deleted_at IS NULL AND s.referred_by = ?
-          ORDER BY COALESCE(r.created_at, s.created_at) DESC
-        `).all(emp.id);
+            AND NOT EXISTS (
+              SELECT 1 FROM registrations r2
+              WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled' AND r2.referred_by = ?
+            )
+          ORDER BY registered_at DESC
+        `).all(emp.id, emp.id, emp.id);
       }
 
       return {
@@ -103,13 +148,46 @@ exports.index = (req, res) => {
       };
     });
 
+    const empCountByEmpId = new Map();
+    const empCountByCode = new Map();
+    for (const grp of employeeReferrals) {
+      const cnt = Array.isArray(grp.students) ? grp.students.length : 0;
+      if (grp.employee && grp.employee.id) {
+        empCountByEmpId.set(String(grp.employee.id), cnt);
+      }
+      if (grp.referral_code) {
+        empCountByCode.set(String(grp.referral_code).trim().toUpperCase(), cnt);
+      }
+    }
+
+    const enrichedReferrals = (referrals || []).map(ref => {
+      const codeKey = String(ref.code || '').trim().toUpperCase();
+      const empKey = ref.employee_id ? String(ref.employee_id) : '';
+      let actualCount = null;
+      if (empKey && empCountByEmpId.has(empKey)) {
+        actualCount = empCountByEmpId.get(empKey);
+      } else if (codeKey && empCountByCode.has(codeKey)) {
+        actualCount = empCountByCode.get(codeKey);
+      } else {
+        try {
+          actualCount = (Referral.getReferredStudents(ref.id) || []).length;
+        } catch (_) {
+          actualCount = Number(ref.times_used || 0);
+        }
+      }
+      return {
+        ...ref,
+        actual_student_count: Number(actualCount || 0)
+      };
+    });
+
     res.render('admin/referrals/index', {
       layout: 'layouts/admin',
       title: 'Referral Management | AROX ERP',
       pageTitle: 'Referral Management',
       currentPath: '/admin/referrals',
       user: req.user,
-      referrals,
+      referrals: enrichedReferrals,
       employeeReferrals
     });
   } catch (error) {

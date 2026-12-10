@@ -5,10 +5,10 @@
     border-radius: 16px;
     padding: 24px 26px;
     margin-bottom: 24px;
-    background: linear-gradient(135deg, #090D16 0%, #111827 55%, #172554 100%);
+    background: linear-gradient(135deg, #0066FF 0%, #0284C7 55%, #0EA5E9 100%);
     color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    border: 1px solid rgba(0, 102, 255, 0.24);
+    box-shadow: 0 12px 30px -6px rgba(0, 102, 255, 0.28);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -205,21 +205,29 @@
         <div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; background: #F8FAFC; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
-              <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #000; color: #fff;"><%= catTag %> &bull; <%= modeTag %></span>
+              <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #EFF6FF; color: #0066FF; border: 1px solid #BFDBFE;"><%= catTag %> &bull; <%= modeTag %></span>
               <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: <%= isClassOn ? '#DCFCE7' : '#FEE2E2' %>; color: <%= isClassOn ? '#166534' : '#B91C1C' %>;">
                 <%= isClassOn ? 'Class ON Today' : 'Class OFF Today' %>
               </span>
             </div>
             <div style="font-size: 14.5px; font-weight: 750; color: #000; margin-bottom: 4px;"><%= mc.title %></div>
-            <div style="font-size: 12px; color: #475569;">Batch: <strong style="color:#000;"><%= mc.batch_name || 'Pending Batch Assignment' %></strong></div>
+            <% if (mc.is_unbatched_student && mc.student_name) { %>
+              <div style="font-size: 12px; color: #475569;">Student: <strong style="color:#000;"><%= mc.student_name %></strong><% if (mc.student_code) { %> <span style="font-family:monospace; color:#64748B;">(<%= mc.student_code %>)</span><% } %></div>
+              <% if (mc.student_email || mc.student_phone) { %>
+                <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;"><%= [mc.student_email, mc.student_phone].filter(Boolean).join(' • ') %></div>
+              <% } %>
+              <div style="font-size: 12px; color: #475569; margin-top: 2px;">Batch: <strong style="color:#000;">Unassigned</strong><% if (mc.schedule_days) { %> &bull; <%= mc.schedule_days %><% } %></div>
+            <% } else { %>
+              <div style="font-size: 12px; color: #475569;">Batch: <strong style="color:#000;"><%= mc.batch_name || 'Pending Batch Assignment' %></strong><% if (mc.schedule_days) { %> &bull; <%= mc.schedule_days %><% } %></div>
+            <% } %>
             <div style="font-size: 12px; color: #475569; margin-top: 2px;">Timing: <%= mc.class_timing || 'Timing TBA' %></div>
+            <div style="font-size: 12px; color: #475569; margin-top: 2px;">Start Date: <strong style="color:#000;"><%= mc.start_date || 'TBA' %></strong> &bull; End Date: <strong style="color:#000;"><%= mc.end_date || 'TBA' %></strong></div>
             <% if (mc.classroom_location) { %>
               <div style="font-size: 11.5px; color: #64748B; margin-top: 2px;">Room: <%= mc.classroom_location %></div>
             <% } %>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #E2E8F0;">
-            <span style="font-size: 12px; font-weight: 700; color: #000;"><%= Number(mc.enrolled_count || 0) %> Active Students</span>
-            <a href="/detail.html?course=<%= encodeURIComponent(mc.slug || '') %>&from=<%= (mc.category || '').toLowerCase() === 'internship' ? 'internships' : 'training' %>" target="_blank" style="font-size: 11.5px; font-weight: 700; color: #000; text-decoration: none; border: 1px solid #CBD5E1; background: #fff; padding: 4px 10px; border-radius: 6px;">Preview &rarr;</a>
+            <span style="font-size: 12px; font-weight: 700; color: #000;"><%= mc.is_unbatched_student ? '1 Active Student' : `${Number(mc.enrolled_count || 0)} Active Students` %></span>
           </div>
         </div>
       <% }) %>
@@ -241,7 +249,7 @@
         <h3 style="font-size: 16px; font-weight: 700; margin: 0; color: #000;">Today's Follow-ups & Calls</h3>
         <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">Prioritized customer touches and meetings</p>
       </div>
-      <a href="/employee/follow-ups" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View All &rarr;</a>
+      <a href="/employee/follow-ups" style="font-size: 12px; font-weight: 600; color: #0066FF; text-decoration: none;">View All &rarr;</a>
     </div>
 
     <% if (todayFollowUps && todayFollowUps.length > 0) { %>
@@ -253,7 +261,7 @@
             <div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; background: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
           <% } %>
             <div style="display: flex; align-items: center; gap: 12px;">
-              <div style="width: 36px; height: 36px; border-radius: 8px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <div style="width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); color: #0066FF; border: 1px solid rgba(0, 102, 255, 0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                 <% if (f.type === 'phone_call') { %>
                   <i data-lucide="phone" style="width: 16px; height: 16px;"></i>
                 <% } else if (f.type === 'video_meeting') { %>
@@ -386,8 +394,8 @@
   </div>
 </div>
 
-<!-- Employee Referred Students (Strict Referral Code Scope) -->
-<div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 32px;">
+<!-- Employee Referred Students & Referred Enrollments (Strict Referral Code Scope) -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 32px;">
 
   <!-- My Referred Students Only -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px;">
@@ -403,7 +411,6 @@
         </p>
       </div>
       <div style="display: flex; align-items: center; gap: 12px;">
-        <a href="/employee/tasks" style="font-size: 12px; font-weight: 600; color: #155EEF; text-decoration: underline;">Tasks &amp; Work Proofs &rarr;</a>
         <a href="/employee/students" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View All &rarr;</a>
       </div>
     </div>
@@ -432,6 +439,42 @@
     <% } else { %>
       <div style="text-align: center; padding: 28px 16px; color: #64748B; font-size: 13px;">
         No students have registered with your referral code yet. Share <strong><%= (typeof referralCode !== 'undefined' && referralCode) ? referralCode : 'your code' %></strong> to onboard students!
+      </div>
+    <% } %>
+  </div>
+
+  <!-- Referred Enrollments Only (New + Existing Student Course Enrollments Using Your Code) -->
+  <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 12px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
+      <div>
+        <h3 style="font-size: 16px; font-weight: 750; margin: 0; color: #000;">Referred Enrollments (<%= typeof referredEnrollmentsCount !== 'undefined' ? referredEnrollmentsCount : ((typeof referredEnrollments !== 'undefined' && referredEnrollments && referredEnrollments.length) || 0) %>)</h3>
+        <p style="font-size: 12px; color: #64748B; margin: 2px 0 0 0;">
+          Courses enrolled using your referral code (new &amp; existing accounts)
+        </p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a href="/employee/tasks" style="font-size: 12px; font-weight: 600; color: #155EEF; text-decoration: underline;">Tasks &amp; Proofs &rarr;</a>
+        <a href="/employee/internships" style="font-size: 12px; font-weight: 600; color: #000; text-decoration: underline;">View All &rarr;</a>
+      </div>
+    </div>
+
+    <% if (typeof referredEnrollments !== 'undefined' && referredEnrollments && referredEnrollments.length > 0) { %>
+      <div style="display: flex; flex-direction: column; gap: 10px; max-height: 310px; overflow-y: auto;">
+        <% referredEnrollments.forEach(enr => { %>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 8px; background: #F8FAFC;">
+            <div style="min-width: 0;">
+              <div style="font-weight: 700; font-size: 13px; color: #0F172A;"><%= enr.course_title %></div>
+              <div style="font-size: 11px; color: #64748B;"><%= enr.first_name %> <%= enr.last_name || '' %> (<%= enr.student_code %>) · <%= enr.phone || enr.email %></div>
+            </div>
+            <span style="font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #DCFCE7; color: #15803D; text-transform: uppercase; white-space: nowrap;">
+              <%= enr.reg_status || 'pending' %>
+            </span>
+          </div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div style="text-align: center; padding: 28px 16px; color: #64748B; font-size: 13px;">
+        No course enrollments have used your referral code yet.
       </div>
     <% } %>
   </div>

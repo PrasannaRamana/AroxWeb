@@ -103,8 +103,8 @@ exports.index = (req, res) => {
         trainer_name: timeline.isPendingAssignment ? 'Awaiting Assignment' : timeline.effectiveTrainerName,
         class_timing: timeline.isPendingAssignment ? 'Schedule Pending' : timeline.effectiveTiming,
         duration: timeline.durationLabel,
-        start_date: timeline.isPendingAssignment ? null : timeline.startDate,
-        end_date: timeline.isPendingAssignment ? null : timeline.endDate,
+        start_date: timeline.startDate,
+        end_date: timeline.endDate,
         attendance_percent: attPct,
         module_progress_percent: isVerifiedCompleted ? 100 : modulePct,
         curriculum_percent: isVerifiedCompleted ? 100 : modulePct,
@@ -153,7 +153,7 @@ exports.show = (req, res) => {
              c.learning_outcomes, c.tech_stack,
              c.trainer_id as course_trainer_id, c.trainer_name as course_trainer_name, c.trainer_title,
              c.batch_name as course_batch_name, c.start_date as course_start_date, c.end_date as course_end_date,
-             c.class_timing, c.class_available, c.trainer_available_today, c.trainer_status_note, c.classroom_location,
+             c.class_timing, c.class_available as course_class_available, c.trainer_available_today as course_trainer_available_today, c.trainer_status_note as course_trainer_status_note, c.classroom_location,
              c.description, c.short_description, c.status as course_status, c.mode as course_mode,
              r.*,
              r.batch_name as reg_batch_name,
@@ -161,6 +161,7 @@ exports.show = (req, res) => {
              r.class_timing as reg_class_timing, r.classroom_location as reg_classroom_location,
              b.name as b_name, b.batch_code, b.trainer_id as batch_trainer_id, b.trainer_name as batch_trainer_name,
              b.class_timing as batch_class_timing, b.classroom_location as batch_classroom_location,
+             b.class_available as batch_class_available, b.trainer_available_today as batch_trainer_available_today, b.trainer_status_note as batch_trainer_status_note,
              b.schedule_days as batch_schedule_days, b.start_date as batch_start_date, b.end_date as batch_end_date, b.mode as batch_mode,
              dt.label as track_label, dt.duration_days as track_duration_days
       FROM registrations r
@@ -199,6 +200,8 @@ exports.show = (req, res) => {
       batch_name: timeline.isPendingAssignment ? 'Not Assigned' : timeline.effectiveBatchName,
       trainer_name: timeline.isPendingAssignment ? 'Awaiting Assignment' : timeline.effectiveTrainerName,
       class_timing: timeline.isPendingAssignment ? 'Schedule Pending' : timeline.effectiveTiming,
+      effectiveTodayTiming: timeline.isPendingAssignment ? null : (timeline.effectiveTiming || null),
+      todayClassState: timeline.isPendingAssignment ? 'pending' : 'available',
       classroom_location: timeline.isPendingAssignment ? 'Not Announced' : (timeline.effectiveLocation || 'Not Announced'),
       start_date: timeline.startDate,
       end_date: timeline.endDate,
@@ -331,6 +334,52 @@ exports.show = (req, res) => {
       todayWindowEval.isHoliday = true;
       todayWindowEval.reason = 'Today is marked as a Holiday by Admin.';
     }
+
+    const attStLow = todayAttendance ? String(todayAttendance.status || '').trim().toLowerCase() : '';
+    const isHolidayToday = Boolean(
+      attStLow === 'holiday' ||
+      todayWindowEval.isHoliday ||
+      (todayOverride && (Number(todayOverride.is_holiday) === 1 || String(todayOverride.override_type || '').toLowerCase() === 'holiday'))
+    );
+    const isTimeChangedToday = Boolean(
+      !isHolidayToday &&
+      todayOverride &&
+      ['time_change', 'rescheduled'].includes(String(todayOverride.override_type || '').toLowerCase())
+    );
+    const isCancelledToday = Boolean(
+      !isHolidayToday &&
+      todayOverride &&
+      String(todayOverride.override_type || '').toLowerCase() === 'cancelled'
+    );
+    const isScheduledToday = !timeline.isPendingAssignment
+      ? (isTimeChangedToday || batchService.isScheduledClassDay(todayStr, timeline.confirmedScheduleDays || 'Mon-Sat'))
+      : false;
+    const effClassAvail = registrationRaw.batch_id && registrationRaw.batch_class_available !== undefined && registrationRaw.batch_class_available !== null
+      ? (registrationRaw.batch_class_available !== 0 && registrationRaw.batch_class_available !== '0')
+      : (registrationRaw.class_available !== undefined && registrationRaw.class_available !== null
+          ? (registrationRaw.class_available !== 0 && registrationRaw.class_available !== '0')
+          : (registrationRaw.course_class_available !== 0 && registrationRaw.course_class_available !== '0'));
+    registration.class_available = effClassAvail;
+    registration.trainer_available_today = registrationRaw.batch_id && registrationRaw.batch_trainer_available_today !== undefined && registrationRaw.batch_trainer_available_today !== null
+      ? (registrationRaw.batch_trainer_available_today !== 0 && registrationRaw.batch_trainer_available_today !== '0')
+      : (registrationRaw.trainer_available_today !== undefined && registrationRaw.trainer_available_today !== null
+          ? (registrationRaw.trainer_available_today !== 0 && registrationRaw.trainer_available_today !== '0')
+          : (registrationRaw.course_trainer_available_today !== 0 && registrationRaw.course_trainer_available_today !== '0'));
+    registration.trainer_status_note = (registrationRaw.batch_id && registrationRaw.batch_trainer_status_note)
+      ? registrationRaw.batch_trainer_status_note
+      : (registrationRaw.trainer_status_note || registrationRaw.course_trainer_status_note || '');
+
+    registration.effectiveTodayTiming = timeline.isPendingAssignment
+      ? null
+      : (isHolidayToday
+          ? null
+          : ((todayOverride && todayOverride.class_timing) ? todayOverride.class_timing : (timeline.effectiveTiming || null)));
+
+    if (timeline.isPendingAssignment) registration.todayClassState = 'pending';
+    else if (isHolidayToday) registration.todayClassState = 'holiday';
+    else if (isCancelledToday || !effClassAvail || !isScheduledToday) registration.todayClassState = 'no_class';
+    else if (isTimeChangedToday) registration.todayClassState = 'time_changed';
+    else registration.todayClassState = 'available';
 
     // 2. Assignments & Submissions
     let assignments = [];

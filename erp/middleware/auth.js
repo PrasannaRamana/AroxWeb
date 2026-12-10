@@ -173,4 +173,4 @@ function optionalAuth(req, res, next) {
   next();
 }
 
-module.exports = { authenticate, optionalAuth };
+module.exports = { authenticate, optionalAuth, verifyAndGetUser, extractContextualToken };

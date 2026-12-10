@@ -279,28 +279,28 @@
 
       <div style="margin-bottom: 12px;">
         <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Company / Institution Name *</label>
-        <input type="text" id="modalClientCompany" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+        <input type="text" id="modalClientCompany" required placeholder="e.g. Apex Systems Pvt. Ltd." style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Contact Person *</label>
-          <input type="text" id="modalClientPerson" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="text" id="modalClientPerson" required placeholder="Enter primary contact full name" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Contact Phone *</label>
-          <input type="tel" id="modalClientPhone" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="tel" id="modalClientPhone" required maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Email Address *</label>
-          <input type="email" id="modalClientEmail" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="email" id="modalClientEmail" required placeholder="e.g. partnerships@company.com" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Location</label>
-          <input type="text" id="modalClientLocation" placeholder="Chennai" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="text" id="modalClientLocation" placeholder="e.g. Chennai, Tamil Nadu" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
       </div>
 
@@ -320,7 +320,7 @@
             <option value="Consulting & Staffing">Consulting &amp; Staffing</option>
             <option value="Other">Other — Specify Industry</option>
           </select>
-          <input type="text" id="modalClientIndustryCustom" placeholder="Enter custom industry..." style="display: none; width: 100%; margin-top: 6px; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="text" id="modalClientIndustryCustom" placeholder="Specify industry sector" style="display: none; width: 100%; margin-top: 6px; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Relationship Status</label>
@@ -359,12 +359,12 @@
 
       <div style="margin-bottom: 12px;">
         <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Website URL</label>
-        <input type="url" id="modalClientWebsite" placeholder="https://example.com" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+        <input type="url" id="modalClientWebsite" placeholder="https://www.company.com" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
       </div>
 
       <div style="margin-bottom: 20px;">
         <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Requirements &amp; Notes</label>
-        <textarea id="modalClientRequirements" rows="2" placeholder="Hiring / training requirements..." style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;"></textarea>
+        <textarea id="modalClientRequirements" rows="2" placeholder="Specify corporate training, campus hiring, or partnership requirements..." style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;"></textarea>
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -402,7 +402,7 @@
     document.getElementById('modalClientPerson').value = '';
     document.getElementById('modalClientPhone').value = '';
     document.getElementById('modalClientEmail').value = '';
-    document.getElementById('modalClientLocation').value = 'Chennai';
+    document.getElementById('modalClientLocation').value = '';
     document.getElementById('modalClientIndustry').value = 'IT & Software';
     toggleAdminClientOtherIndustry('IT & Software');
     document.getElementById('modalClientStatus').value = 'prospect';

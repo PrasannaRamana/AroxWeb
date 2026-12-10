@@ -1,5 +1,12 @@
 const { getDb } = require('../config/database');
 
+const VALID_TASK_CATEGORIES = ['client_outreach', 'lead_qualification', 'follow_up', 'meeting', 'documentation', 'other'];
+function normalizeTaskCategory(cat, fallback = 'other') {
+  const clean = String(cat || '').trim().toLowerCase();
+  if (!clean) return 'client_outreach';
+  return VALID_TASK_CATEGORIES.includes(clean) ? clean : fallback;
+}
+
 class EmployeeTask {
   static findAll(filters = {}) {
     const db = getDb();
@@ -81,7 +88,7 @@ class EmployeeTask {
       data.lead_id || null,
       data.priority || 'medium',
       data.status || 'todo',
-      data.category || 'client_outreach',
+      normalizeTaskCategory(data.category, 'client_outreach'),
       data.due_date || null,
       data.attachment_name || null,
       data.attachment_original_name || null,
@@ -121,7 +128,7 @@ class EmployeeTask {
           data.lead_id || null,
           data.priority || 'medium',
           data.status || 'todo',
-          data.category || 'client_outreach',
+          normalizeTaskCategory(data.category, 'other'),
           data.due_date || null,
           data.attachment_name || null,
           data.attachment_original_name || null,
@@ -181,7 +188,7 @@ class EmployeeTask {
       data.description !== undefined && data.description !== null ? data.description : existing.description,
       data.priority !== undefined && data.priority !== null ? data.priority : existing.priority,
       data.status !== undefined && data.status !== null ? data.status : existing.status,
-      data.category !== undefined && data.category !== null ? data.category : existing.category,
+      data.category !== undefined && data.category !== null ? normalizeTaskCategory(data.category, existing.category || 'other') : existing.category,
       data.due_date !== undefined ? (data.due_date || null) : (existing.due_date || null),
       data.assigned_to !== undefined ? (data.assigned_to || existing.assigned_to) : existing.assigned_to,
       data.attachment_name !== undefined ? data.attachment_name : existing.attachment_name,

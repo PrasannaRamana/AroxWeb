@@ -1,14 +1,28 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Initialize QR Code
     const qrContainer = document.getElementById('qr-code');
-    new QRCode(qrContainer, {
-        text: "https://arox.tech/certificate-verify",
-        width: 70,
-        height: 70,
-        colorDark: "#0b1c3b",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.H
-    });
+    const buildProjectVerifyUrl = (certId) => {
+        const origin = (window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : 'https://aroxtech.in';
+        const cleanId = String(certId || '').trim();
+        return cleanId ? `${origin}/verify-certificate?id=${encodeURIComponent(cleanId)}` : `${origin}/verify-certificate`;
+    };
+    const renderProjectQr = (certId) => {
+        if (!qrContainer) return;
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+            text: buildProjectVerifyUrl(certId),
+            width: 70,
+            height: 70,
+            colorDark: "#0b1c3b",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    };
+    const certIdInputEl = document.getElementById('cert-id-input');
+    renderProjectQr(certIdInputEl ? certIdInputEl.value : '');
+    if (certIdInputEl) {
+        certIdInputEl.addEventListener('input', () => renderProjectQr(certIdInputEl.value));
+    }
 
     const preloader = document.getElementById('preloader');
     const certificate = document.getElementById('certificate');

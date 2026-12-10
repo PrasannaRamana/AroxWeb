@@ -46,11 +46,16 @@ const generateVerificationToken = () => {
 };
 
 const buildVerificationUrl = (rawBase, certId) => {
-  const fallback = "https://aroxtech.in/verify.html";
+  const originFallback = (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.origin))
+    ? `${window.location.origin}/verify-certificate`
+    : 'https://aroxtech.in/verify-certificate';
   const raw = String(rawBase || "").trim();
-  const base = raw ? raw.split("?")[0] : fallback;
+  let base = raw ? raw.split("?")[0] : originFallback;
+  if (/aroxtech\.in\/verify/i.test(base) || /certificate-verify$/i.test(base)) {
+    base = originFallback;
+  }
   const safeBase = base.startsWith("http://") || base.startsWith("https://") ? base : `https://${base}`;
-  return `${safeBase}?id=${normalizeCertificateId(certId)}`;
+  return `${safeBase}?id=${encodeURIComponent(normalizeCertificateId(certId))}`;
 };
 
 const safeFilePart = (value, fallback = "certificate") => {
@@ -119,6 +124,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let editingDbId = null;
   let currentDbView = "grid";
   let currentVerificationToken = generateVerificationToken();
+  let externalDataApplied = false;
+  const isEmbeddedView = window.self !== window.top;
+  if (isEmbeddedView) {
+    document.documentElement.classList.add("is-embedded");
+    if (document.body) document.body.classList.add("is-embedded");
+  }
 
   const formatDate = (dateStr) => {
     if (!dateStr) return "";
@@ -267,7 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   };
 
-  const validateFields = () => {
+  const validateFields = ({ forExportOnly = false } = {}) => {
     const name = normalizeText(inputName.value);
     const course = getSelectedCourse();
     const domain = getSelectedDomain();
@@ -275,6 +286,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const startDate = parseDateValue(inputStartDate.value);
     const endDate = parseDateValue(inputEndDate.value);
     const issueDate = parseDateValue(inputIssueDate.value);
+
+    if (forExportOnly || isEmbeddedView) {
+      return true;
+    }
 
     if (!name || name.length < 2 || /[<>]/.test(name)) {
       alert("Please enter a valid candidate name.");
@@ -300,18 +315,13 @@ document.addEventListener("DOMContentLoaded", () => {
       inputEndDate.focus();
       return false;
     }
-    if (issueDate < endDate) {
-      alert("Date of Issue cannot be earlier than the internship End Date.");
-      inputIssueDate.focus();
-      return false;
-    }
     if (!normalizeText(inputDuration.value)) {
       alert("Please enter a valid duration.");
       inputDuration.focus();
       return false;
     }
-    if (!CERT_ID_PATTERN.test(certId)) {
-      alert("Certificate ID must follow AT/INT/YYYY/0001 format.");
+    if (!certId) {
+      alert("Certificate ID is required.");
       inputCertNum.focus();
       return false;
     }
@@ -607,8 +617,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  const runExport = async (type) => {
-    if (!validateFields()) return;
+  const runExport = async (type, { fromPostMessage = false } = {}) => {
+    if (!validateFields({ forExportOnly: true })) return;
 
     const button = type === "pdf" ? btnDownloadPdf : type === "png" ? btnDownloadPng : btnPrint;
     const originalTitle = button?.getAttribute("title") || "";
@@ -618,22 +628,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     
     const preloader = document.getElementById("exportPreloader");
-    if (preloader) preloader.style.display = "flex";
+    if (preloader && !fromPostMessage && !isEmbeddedView) preloader.style.display = "flex";
 
     try {
-      try {
-        await saveToDatabase({ requireValid: false });
-      } catch (e) {
-        console.warn("Auto-save to ERP skipped:", e);
-      }
-
       const canvas = await renderCertificateCanvas({ scale: 3.1234257 });
       if (type === "png") await saveCanvasAsPng(canvas);
       if (type === "pdf") saveCanvasAsPdf(canvas);
       if (type === "print") printCanvas(canvas);
     } catch (error) {
       console.error(`${type.toUpperCase()} export failed:`, error);
-      alert(`${type.toUpperCase()} export failed. Check the console for details.`);
+      if (!fromPostMessage) alert(`${type.toUpperCase()} export failed. Check the console for details.`);
     } finally {
       if (preloader) preloader.style.display = "none";
       if (button) {
@@ -677,7 +681,7 @@ document.addEventListener("DOMContentLoaded", () => {
     inputDomain.value = domainOptionExists ? "" : domain;
     handleDomainChange();
 
-    inputVerifyUrl.value = record.verification_url || buildVerificationUrl("aroxtech.in/verify.html", certId);
+    inputVerifyUrl.value = record.verification_url || buildVerificationUrl("", certId);
     inputVerifyUrl.dispatchEvent(new Event("input"));
 
     inputDescription.value = record.appreciation_text || DEFAULT_DESCRIPTION;
@@ -685,6 +689,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const advanceCertId = async ({ rotateToken = true } = {}) => {
+    if (isEmbeddedView || externalDataApplied) return;
     const year = normalizeText(inputCertYear.value) || String(new Date().getFullYear());
     let nextNum = 101;
 
@@ -1089,6 +1094,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { type, data } = event.data || {};
     if (type === 'UPDATE_DATA' || type === 'UPDATE_CERT') {
       if (!data) return;
+      externalDataApplied = true;
       if (data.name) {
         inputName.value = data.name;
         inputName.dispatchEvent(new Event('input'));
@@ -1134,16 +1140,18 @@ document.addEventListener("DOMContentLoaded", () => {
         inputIssueDate.dispatchEvent(new Event('change'));
       }
       if (data.certId) {
-        const certMatch = String(data.certId).match(/AT\/INT\/(\d{4})\/(\d+)/i) || String(data.certId).match(/(\d{4})\/(\d+)/);
+        const cleanId = String(data.certId).trim();
+        const certMatch = cleanId.match(/AT\/INT\/(\d{4})\/(\d+)/i);
         if (certMatch) {
           inputCertYear.value = certMatch[1];
           inputCertNum.value = certMatch[2];
-          updateCertId();
-        } else {
-          inputCertId.value = data.certId;
-          inputCertId.dispatchEvent(new Event('input'));
-          viewCertId.textContent = data.certId;
         }
+        inputCertId.value = normalizeCertificateId(cleanId);
+        inputCertId.dispatchEvent(new Event('input'));
+        const vUrl = buildVerificationUrl(data.verifyUrl || '', inputCertId.value, currentVerificationToken);
+        inputVerifyUrl.value = vUrl;
+        inputVerifyUrl.dispatchEvent(new Event('input'));
+        updateQRCode(vUrl);
       }
       if (data.desc) {
         inputDescription.value = data.desc;
@@ -1165,7 +1173,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       adjustPreviewScale();
     } else if (type === 'EXPORT_PDF') {
-      runExport("pdf");
+      Promise.resolve(runExport("pdf", { fromPostMessage: true })).finally(() => {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'AROX_EXPORT_DONE' }, '*');
+        }
+      });
+    } else if (type === 'PRINT') {
+      Promise.resolve(runExport("print", { fromPostMessage: true }));
     } else if (type === 'EXPORT_PDF_BLOB') {
       try {
         const canvas = await renderCertificateCanvas({ scale: 2 });
@@ -1195,19 +1209,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const appCont = document.getElementById("appContainer");
     if (appCont) {
-      appCont.style.height = "100vh";
-      appCont.style.flexDirection = "column";
+      appCont.style.setProperty("height", "100%", "important");
+      appCont.style.setProperty("width", "100%", "important");
+      appCont.style.setProperty("flex-direction", "column", "important");
+      appCont.style.setProperty("overflow", "hidden", "important");
     }
 
     const previewPanel = document.querySelector(".preview-panel");
     if (previewPanel) {
-      previewPanel.style.width = "100%";
-      previewPanel.style.maxWidth = "100%";
-      previewPanel.style.flex = "1";
-      previewPanel.style.padding = "0";
+      previewPanel.style.setProperty("width", "100%", "important");
+      previewPanel.style.setProperty("max-width", "100%", "important");
+      previewPanel.style.setProperty("height", "100%", "important");
+      previewPanel.style.setProperty("min-height", "0", "important");
+      previewPanel.style.setProperty("flex", "1", "important");
+      previewPanel.style.setProperty("padding", "0", "important");
+      previewPanel.style.setProperty("overflow", "hidden", "important");
     }
+    document.documentElement.style.setProperty("overflow", "hidden", "important");
+    document.documentElement.style.setProperty("height", "100%", "important");
+    document.body.style.setProperty("overflow", "hidden", "important");
+    document.body.style.setProperty("height", "100%", "important");
   }
 
   try { if (typeof renderDatabase === 'function') renderDatabase(); } catch(e) {}
-  advanceCertId({ rotateToken: false });
+  if (!isEmbeddedView) advanceCertId({ rotateToken: false });
 });

@@ -163,15 +163,26 @@
       case 'payment:updated':
       case 'payment:verified':
       case 'payment:created':
+      case 'payment:qr_updated':
       case 'fee:assigned':
-        if (currentPath.includes('/payments') || currentPath.includes('/dashboard') || currentPath.includes('/courses') || currentPath.includes('/internships') || currentPath.includes('/registrations')) {
+        if (currentPath.includes('/payments') || currentPath.includes('/dashboard') || currentPath.includes('/courses') || currentPath.includes('/enrollments') || currentPath.includes('/internships') || currentPath.includes('/registrations') || currentPath.includes('/settings')) {
           reloadIfNotEditing(600);
         }
         break;
 
       case 'internship:updated':
+      case 'internship:deleted':
       case 'registration:updated':
-        if (currentPath.includes('/internships') || currentPath.includes('/courses') || currentPath.includes('/registrations') || currentPath.includes('/leads') || currentPath.includes('/dashboard')) {
+      case 'registration:deleted':
+        if (currentPath.includes('/enrollments') || currentPath.includes('/internships') || currentPath.includes('/courses') || currentPath.includes('/payments') || currentPath.includes('/registrations') || currentPath.includes('/leads') || currentPath.includes('/dashboard')) {
+          reloadIfNotEditing(600);
+        }
+        break;
+
+      case 'batch:created':
+      case 'batch:updated':
+      case 'schedule_override:updated':
+        if (currentPath.includes('/enrollments') || currentPath.includes('/internships') || currentPath.includes('/courses') || currentPath.includes('/payments') || currentPath.includes('/dashboard') || currentPath.includes('/attendance')) {
           reloadIfNotEditing(600);
         }
         break;
@@ -296,11 +307,12 @@
         // Standard custom sync listeners
         const eventTypes = [
           'notification:new',
-          'registration:created', 'registration:updated',
-          'payment:updated', 'payment:verified', 'payment:created', 'fee:assigned',
-          'internship:updated',
+          'registration:created', 'registration:updated', 'registration:deleted',
+          'payment:updated', 'payment:verified', 'payment:created', 'payment:qr_updated', 'fee:assigned',
+          'internship:updated', 'internship:deleted',
           'referral:used', 'referral:created', 'referral:updated', 'referral:registered',
           'attendance:marked', 'offline_class:updated', 'course:updated', 'mentor:assigned',
+          'batch:created', 'batch:updated', 'schedule_override:updated',
           'certificate:ready', 'certificate:issued', 'certificate:hold', 'certificate:rejected',
           'proof:uploaded', 'proof:reviewed', 'review:created', 'review:acknowledged', 'review:replied',
           'client:updated', 'client:created', 'lead:created', 'lead:updated', 'followup:created', 'followup:completed',

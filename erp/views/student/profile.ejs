@@ -139,7 +139,7 @@
           </div>
           <div>
             <label class="stu-field-lbl">Phone Number *</label>
-            <input type="text" name="phone" class="erp-input" required value="<%= student ? student.phone : '' %>">
+            <input type="tel" name="phone" class="erp-input" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" required value="<%= student ? student.phone : '' %>">
           </div>
           <div>
             <label class="stu-field-lbl">Gender</label>
@@ -204,17 +204,17 @@
 
         <div class="stu-profile-grid-3">
           <div>
-            <label class="stu-field-lbl">Degree</label>
-            <input type="text" name="degree" class="erp-input" value="<%= student ? student.degree : '' %>" placeholder="e.g. B.Tech">
+            <label class="stu-field-lbl" for="stuProfileDegree">Degree / Course Name</label>
+            <input type="text" id="stuProfileDegree" name="degree" class="erp-input" value="<%= student ? (student.degree || '') : '' %>" placeholder="e.g. B.Tech, BCA, MBA">
           </div>
           <div>
             <label class="stu-field-lbl">Department / Major</label>
-            <input type="text" name="department" class="erp-input" value="<%= student ? student.department : '' %>" placeholder="e.g. CSE">
+            <input type="text" name="department" class="erp-input" value="<%= student ? (student.department || '') : '' %>" placeholder="e.g. CSE">
           </div>
           <div>
-            <label class="stu-field-lbl">Year of Study</label>
+            <label class="stu-field-lbl" for="stuProfileYearOfStudy">Year of Study</label>
             <% const curYr = (student && student.year_of_study) ? String(student.year_of_study).trim().toLowerCase() : ''; %>
-            <select name="year_of_study" class="erp-input">
+            <select id="stuProfileYearOfStudy" name="year_of_study" class="erp-input">
               <option value="">Select Year</option>
               <option value="1" <%= ['1', '1st year', 'i year', 'first year'].includes(curYr) ? 'selected' : '' %>>1st Year</option>
               <option value="2" <%= ['2', '2nd year', 'ii year', 'second year'].includes(curYr) ? 'selected' : '' %>>2nd Year</option>
@@ -224,13 +224,14 @@
               <option value="Graduate / Passout" <%= ['graduate', 'graduate / passout', 'passout'].includes(curYr) ? 'selected' : '' %>>Graduate / Passout</option>
               <option value="Working Professional" <%= ['working professional', 'professional'].includes(curYr) ? 'selected' : '' %>>Working Professional</option>
             </select>
+            <div id="stuYearAutoHint" style="font-size: 11px; color: #155EEF; margin-top: 4px; display: none;"></div>
           </div>
         </div>
 
         <div class="stu-profile-grid-3">
           <div>
-            <label class="stu-field-lbl">Graduation Year</label>
-            <input type="text" name="graduation_year" class="erp-input" value="<%= student ? student.graduation_year : '' %>" placeholder="e.g. 2027">
+            <label class="stu-field-lbl" for="stuProfileGradYear">Graduation Year</label>
+            <input type="text" id="stuProfileGradYear" name="graduation_year" class="erp-input" value="<%= student ? (student.graduation_year || '') : '' %>" placeholder="e.g. 2027" maxlength="4">
           </div>
           <div>
             <label class="stu-field-lbl">College Roll / Reg Number</label>
@@ -243,6 +244,7 @@
         </div>
       </div>
 
+      <div id="stuProfileMsgBox" style="display: none; margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600;"></div>
       <div style="display: flex; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #F1F5F9;">
         <button type="submit" id="saveProfileBtn" class="erp-btn erp-btn-primary" style="padding: 11px 22px; border-radius: 8px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px;">
           <i data-lucide="save" style="width: 15px; height: 15px;"></i> Save Settings &amp; Update Info
@@ -267,13 +269,15 @@
           <input type="password" id="current_password" class="erp-input" required autocomplete="current-password" placeholder="Enter current password">
         </div>
         <div>
-          <label class="stu-field-lbl">New Password *</label>
-          <input type="password" id="new_password" class="erp-input" required autocomplete="new-password" placeholder="Create strong password">
+          <label class="stu-field-lbl">New Password * (Min. 6 chars)</label>
+          <input type="password" id="new_password" class="erp-input" required minlength="6" autocomplete="new-password" placeholder="Create strong password">
         </div>
         <div>
           <label class="stu-field-lbl">Confirm New Password *</label>
-          <input type="password" id="confirm_password" class="erp-input" required autocomplete="new-password" placeholder="Re-enter new password">
+          <input type="password" id="confirm_password" class="erp-input" required minlength="6" autocomplete="new-password" placeholder="Re-enter new password">
         </div>
+
+        <div id="stuPassMsgBox" style="display: none; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;"></div>
 
         <button type="submit" id="changePassBtn" class="erp-btn erp-btn-primary" style="width: 100%; padding: 10px 16px; background: #155EEF; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
           <i data-lucide="key-round" style="width: 14px; height: 14px;"></i> Update Password
@@ -322,9 +326,20 @@
     }
   }
 
+  function showStuInlineMsg(boxId, message, isError) {
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    box.style.display = 'block';
+    box.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    box.style.color = isError ? '#B91C1C' : '#065F46';
+    box.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    box.textContent = message;
+  }
+
   function toggleEditProfile() {
-    const inputs = document.querySelectorAll('#studentProfileForm input, #studentProfileForm select');
+    const inputs = document.querySelectorAll('#studentProfileForm input[name], #studentProfileForm select[name]');
     inputs.forEach(input => {
+      if (input.type === 'file') return;
       if (input.readOnly || input.disabled) {
         input.readOnly = false;
         input.disabled = false;
@@ -338,4 +353,150 @@
       }
     });
   }
+
+  function getStuCourseDurationYears(degree) {
+    const raw = String(degree || '').trim().toLowerCase().replace(/[^a-z0-9+/\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!raw) return 0;
+    if (/(integrated|dual|\bb\s*arch\b|\bbarch\b|\bmbbs\b|\bbds\b|\bpharm\s*d\b|\bba\s*llb\b|\bbba\s*llb\b|\bbcom\s*llb\b)/.test(raw)) return 5;
+    if (/(\bb\s*e\b|\bbe\b|\bb\s*tech\b|\bbtech\b|bachelor of (engineering|technology|pharmacy|design|architecture)|\bb\s*pharm\b|\bbpharm\b|\bb\s*des\b|\bb\s*v\s*sc\b|\bb\s*f\s*sc\b|engineering)/.test(raw)) return 4;
+    if (/(\bm\s*e\b|\bme\b|\bm\s*tech\b|\bmtech\b|\bm\s*sc\b|\bmsc\b|\bmca\b|\bmba\b|\bm\s*com\b|\bmcom\b|\bm\s*a\b|\bma\b|\bm\s*pharm\b|\bpgdm\b|\bm\s*des\b|master of|post\s*graduate)/.test(raw)) return 2;
+    if (/(\bb\s*sc\b|\bbsc\b|\bbca\b|\bb\s*com\b|\bbcom\b|\bbba\b|\bbbm\b|\bbms\b|\bb\s*a\b|\bba\b|\bdiploma\b|\bpolytechnic\b|\bllb\b|bachelor)/.test(raw)) return 3;
+    return 0;
+  }
+
+  function computeStuYearOfStudy(degree, graduationYear) {
+    const gradYear = parseInt(String(graduationYear || '').trim(), 10);
+    if (!Number.isFinite(gradYear) || gradYear < 1990 || gradYear > 2100) return '';
+    const duration = getStuCourseDurationYears(degree);
+    if (!duration) return '';
+    const istDate = new Date(Date.now() + 330 * 60000);
+    const curYear = istDate.getUTCFullYear();
+    const curMonth = istDate.getUTCMonth() + 1;
+    const activeFinalGradYear = curMonth >= 6 ? curYear + 1 : curYear;
+    if (gradYear < activeFinalGradYear) return 'Graduate / Passout';
+    const yearsRemaining = gradYear - activeFinalGradYear;
+    const computedYear = duration - yearsRemaining;
+    if (computedYear < 1) return '1';
+    if (computedYear > duration) return 'Graduate / Passout';
+    return String(computedYear);
+  }
+
+  function syncYearOfStudyFromCourseAndGrad(forceUpdate) {
+    const degEl = document.getElementById('stuProfileDegree');
+    const gradEl = document.getElementById('stuProfileGradYear');
+    const yrEl = document.getElementById('stuProfileYearOfStudy');
+    const hintEl = document.getElementById('stuYearAutoHint');
+    if (!degEl || !gradEl || !yrEl) return;
+    if (!forceUpdate && yrEl.value === 'Working Professional') return;
+
+    const computed = computeStuYearOfStudy(degEl.value, gradEl.value);
+    if (computed) {
+      yrEl.value = computed;
+      if (hintEl) {
+        const selectedLbl = yrEl.options[yrEl.selectedIndex] ? yrEl.options[yrEl.selectedIndex].text : computed;
+        hintEl.textContent = 'Auto-updated to ' + selectedLbl + ' from ' + degEl.value.trim() + ' (' + gradEl.value.trim() + ')';
+        hintEl.style.display = 'block';
+      }
+    } else if (hintEl) {
+      hintEl.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const degInput = document.getElementById('stuProfileDegree');
+    const gradInput = document.getElementById('stuProfileGradYear');
+    if (degInput) {
+      degInput.addEventListener('input', () => syncYearOfStudyFromCourseAndGrad(true));
+      degInput.addEventListener('change', () => syncYearOfStudyFromCourseAndGrad(true));
+    }
+    if (gradInput) {
+      gradInput.addEventListener('input', () => syncYearOfStudyFromCourseAndGrad(true));
+      gradInput.addEventListener('change', () => syncYearOfStudyFromCourseAndGrad(true));
+    }
+    syncYearOfStudyFromCourseAndGrad(false);
+
+    const profileForm = document.getElementById('studentProfileForm');
+    if (profileForm) {
+      profileForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('saveProfileBtn');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving...';
+        }
+        try {
+          const fd = new FormData(profileForm);
+          const res = await fetch('/api/student/profile/update', {
+            method: 'POST',
+            headers: { 'X-Role': 'student' },
+            credentials: 'same-origin',
+            body: fd
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update profile');
+          showStuInlineMsg('stuProfileMsgBox', data.message || 'Profile updated successfully!', false);
+          setTimeout(() => window.location.reload(), 750);
+        } catch (err) {
+          showStuInlineMsg('stuProfileMsgBox', err.message || 'Failed to update profile.', true);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        }
+      });
+    }
+
+    const passForm = document.getElementById('studentPasswordForm');
+    if (passForm) {
+      passForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cur = document.getElementById('current_password').value;
+        const np = document.getElementById('new_password').value;
+        const cp = document.getElementById('confirm_password').value;
+        const btn = document.getElementById('changePassBtn');
+        const origHtml = btn ? btn.innerHTML : '';
+
+        if (!np.trim() || np.length < 6) {
+          showStuInlineMsg('stuPassMsgBox', 'New password must be at least 6 characters long.', true);
+          return;
+        }
+        if (np !== cp) {
+          showStuInlineMsg('stuPassMsgBox', 'New password and confirmation do not match.', true);
+          return;
+        }
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Updating...';
+        }
+        try {
+          const res = await fetch('/api/student/profile/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Role': 'student' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ current_password: cur, new_password: np })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update password');
+          if (data.data && data.data.token) {
+            localStorage.setItem('arox_token_student', data.data.token);
+            if ((localStorage.getItem('arox_role') || '').toLowerCase() === 'student') {
+              localStorage.setItem('arox_token', data.data.token);
+            }
+          }
+          passForm.reset();
+          showStuInlineMsg('stuPassMsgBox', 'Password updated successfully! Use only your new password on future logins.', false);
+        } catch (err) {
+          showStuInlineMsg('stuPassMsgBox', err.message || 'Failed to update password.', true);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        }
+      });
+    }
+  });
 </script>

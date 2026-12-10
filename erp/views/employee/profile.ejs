@@ -1,58 +1,78 @@
 <div class="erp-h1" style="margin-bottom: 24px; color: #000000;">
-  <div style="font-size: 24px; font-weight: 750;">My Account & Settings</div>
-  <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Employee profile, credentials, and notification settings</div>
+  <div style="font-size: 24px; font-weight: 750;">My Profile &amp; Account Security</div>
+  <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Employee profile, credentials, security, and workspace preferences</div>
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 32px;">
+  <!-- Card 1: Profile Details, Photo Upload & Referral Code -->
   <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
-    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px;">
-      <div style="width: 56px; height: 56px; border-radius: 12px; background: #000; color: #fff; font-size: 22px; font-weight: 750; display: flex; align-items: center; justify-content: center; overflow: hidden;">
-        <% const empPhoto = (profile && profile.photo) || (user && user.photo); %>
-        <% if (empPhoto) { %>
-          <img src="<%= empPhoto %>" alt="Profile Photo" style="width:100%; height:100%; object-fit:cover;">
+    <% const empAvatarUrl = (profile && profile.photo) || (user && user.photo) || ''; %>
+    <% const empShowName = formatDisplayName((profile && profile.first_name) || user.first_name, (profile && profile.last_name) !== undefined ? profile.last_name : user.last_name, user.email); %>
+    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+      <div id="empProfileAvatarBox" style="width: 60px; height: 60px; border-radius: 50%; background: #000; color: #fff; font-size: 22px; font-weight: 750; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid #E2E8F0; flex-shrink: 0;">
+        <% if (empAvatarUrl) { %>
+          <img id="empProfileAvatarPreview" src="<%= empAvatarUrl %>" alt="Profile Photo" style="width:100%; height:100%; object-fit:cover;">
         <% } else { %>
-          <%= (user.first_name || 'E').charAt(0).toUpperCase() %>
+          <span><%= (empShowName || 'E').charAt(0).toUpperCase() %></span>
         <% } %>
       </div>
       <div>
-        <h3 style="font-size: 18px; font-weight: 750; color: #000; margin: 0;"><%= formatDisplayName((profile && profile.first_name) || user.first_name, (profile && profile.last_name) !== undefined ? profile.last_name : user.last_name, user.email) %></h3>
-        <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; background: #000; color: #fff; border-radius: 4px; text-transform: uppercase;">
-          <%= user.role || 'Employee' %>
-        </span>
+        <h3 style="font-size: 18px; font-weight: 750; color: #000; margin: 0;"><%= empShowName %></h3>
+        <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
+          <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; background: #000; color: #fff; border-radius: 4px; text-transform: uppercase;">
+            <%= user.role || 'Employee' %>
+          </span>
+          <span style="font-size: 11px; font-weight: 700; color: #16A34A;">&bull; Active &amp; Verified</span>
+        </div>
       </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
+    <form id="employeeProfileUpdateForm" onsubmit="handleEmployeeProfileUpdate(event)" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px;">
       <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">EMAIL ADDRESS</span>
-        <span style="font-weight: 600; color: #000;"><%= (profile && profile.email) || user.email %></span>
+        <input type="file" name="photo" id="empPhotoInput" accept="image/*" style="display: none;" onchange="previewEmpAvatar(this)">
+        <button type="button" onclick="document.getElementById('empPhotoInput').click()" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight: 600;">
+          Change Profile Photo
+        </button>
       </div>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">PHONE NUMBER</span>
-        <span style="font-weight: 600; color: #000;"><%= (profile && profile.phone) || user.phone || 'Not set' %></span>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">First Name *</label>
+          <input type="text" id="empFirstNameInput" name="first_name" required value="<%= (profile && profile.first_name) || user.first_name || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Last Name</label>
+          <input type="text" id="empLastNameInput" name="last_name" value="<%= (profile && profile.last_name) !== undefined ? (profile.last_name || '') : (user.last_name || '') %>" placeholder="Optional" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
       </div>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">DEPARTMENT</span>
-        <span style="font-weight: 600; color: #000;"><%= (profile && profile.department) || 'Corporate Outreach & Technical Training' %></span>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Phone</label>
+          <input type="tel" id="empPhoneInput" name="phone" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" value="<%= (profile && profile.phone) || user.phone || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Department</label>
+          <input type="text" id="empDeptInput" name="department" value="<%= (profile && profile.department) || user.department || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
       </div>
-      <% if (profile && profile.designation) { %>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">DESIGNATION</span>
-        <span style="font-weight: 600; color: #000;"><%= profile.designation %></span>
-      </div>
-      <% } %>
-      <div>
-        <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">ACCOUNT STATUS</span>
-        <span style="font-weight: 600; color: #000;">Active & Verified</span>
-      </div>
-      <div style="padding-top: 4px;">
-        <a href="/employee/settings" class="erp-btn erp-btn-secondary" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 12px;text-decoration:none;">
-          Edit Profile &amp; Security
-        </a>
+      <button type="submit" id="empProfileSaveBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+        Save Profile
+      </button>
+    </form>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px; border-top: 1px solid #F1F5F9; padding-top: 14px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">EMAIL ADDRESS</span>
+          <span style="font-weight: 600; color: #000;"><%= (profile && profile.email) || user.email %></span>
+        </div>
+        <div>
+          <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">DESIGNATION</span>
+          <span style="font-weight: 600; color: #000;"><%= (profile && profile.designation) || 'Not specified' %></span>
+        </div>
       </div>
       <div>
         <span style="color: #64748B; font-weight: 500; display: block; font-size: 11px;">CURRENT APPRAISAL</span>
-        <span style="font-weight: 700; color: #000;">★ <%= metrics ? metrics.rating : '4.8' %>/5.0 Top Performer</span>
+        <span style="font-weight: 700; color: #000;">&#9733; <%= metrics ? metrics.rating : '4.8' %>/5.0 Top Performer</span>
       </div>
       <% if (typeof referralCode !== 'undefined' && referralCode) { %>
       <div style="padding: 12px 14px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px;">
@@ -69,21 +89,138 @@
     </div>
   </div>
 
-  <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
-    <h3 style="font-size: 16px; font-weight: 750; color: #000; margin: 0 0 16px 0;">Workspace Preferences</h3>
-    <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
-      <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
-        <span>Email alert for upcoming follow-up calls</span>
-        <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
-      </label>
-      <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
-        <span>Notification on new lead assignment</span>
-        <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
-      </label>
-      <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
-        <span>Daily task summary email at 9:00 AM</span>
-        <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
-      </label>
+  <!-- Right Stack: Account Security (Change Password) & Preferences -->
+  <div style="display: flex; flex-direction: column; gap: 24px;">
+    <div id="security" class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
+      <h3 style="font-size: 16px; font-weight: 750; color: #000; margin: 0 0 16px 0;">Account Security</h3>
+      <form id="employeePasswordForm" onsubmit="handleEmployeePasswordChange(event)">
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Current Password *</label>
+          <input type="password" id="empCurrentPassword" required style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">New Password *</label>
+          <input type="password" id="empNewPassword" required minlength="6" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div style="margin-bottom: 16px;">
+          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Confirm New Password *</label>
+          <input type="password" id="empConfirmPassword" required minlength="6" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+        </div>
+        <div id="empPassMsgBox" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600;"></div>
+        <button type="submit" id="empPassBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+          Update Password
+        </button>
+      </form>
+    </div>
+
+    <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
+      <h3 style="font-size: 16px; font-weight: 750; color: #000; margin: 0 0 16px 0;">Workspace Preferences</h3>
+      <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13px;">
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span>Email alert for upcoming follow-up calls</span>
+          <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
+        </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span>Notification on new lead assignment</span>
+          <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
+        </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span>Real-time Triangular Sync push updates</span>
+          <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
+        </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span>Daily task summary email at 9:00 AM</span>
+          <input type="checkbox" checked style="accent-color: #000; width: 16px; height: 16px;">
+        </label>
+      </div>
     </div>
   </div>
 </div>
+
+<script>
+  function previewEmpAvatar(input) {
+    if (input.files && input.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const box = document.getElementById('empProfileAvatarBox');
+        if (box) box.innerHTML = `<img id="empProfileAvatarPreview" src="${ev.target.result}" alt="Avatar" style="width:100%; height:100%; object-fit:cover;">`;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
+  async function handleEmployeeProfileUpdate(e) {
+    e.preventDefault();
+    const btn = document.getElementById('empProfileSaveBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      const fd = new FormData(document.getElementById('employeeProfileUpdateForm'));
+      const res = await fetch('/api/employee/profile/update', {
+        method: 'POST',
+        headers: { 'X-Role': 'employee' },
+        body: fd
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update profile');
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  function showEmpPassMsg(msg, isError) {
+    const box = document.getElementById('empPassMsgBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    box.style.color = isError ? '#B91C1C' : '#065F46';
+    box.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    box.textContent = msg;
+  }
+
+  async function handleEmployeePasswordChange(e) {
+    e.preventDefault();
+    const cur = document.getElementById('empCurrentPassword').value;
+    const n = document.getElementById('empNewPassword').value;
+    const c = document.getElementById('empConfirmPassword').value;
+    const btn = document.getElementById('empPassBtn');
+
+    if (!n.trim() || n.length < 6) {
+      showEmpPassMsg('New password must be at least 6 characters long.', true);
+      return;
+    }
+    if (n !== c) {
+      showEmpPassMsg('New passwords do not match.', true);
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ current_password: cur, new_password: n })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update password');
+
+      if (data.data && data.data.token) {
+        localStorage.setItem('arox_token_employee', data.data.token);
+        if ((localStorage.getItem('arox_role') || '').toLowerCase() === 'employee') {
+          localStorage.setItem('arox_token', data.data.token);
+        }
+      }
+      showEmpPassMsg('Password updated successfully! Use only your new password on future logins.', false);
+      document.getElementById('employeePasswordForm').reset();
+    } catch (err) {
+      showEmpPassMsg(err.message || 'Failed to update password.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>

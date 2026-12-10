@@ -168,35 +168,74 @@ router.post('/project/submit', upload.single('submission'), async (req, res) => 
 
 /**
  * POST /api/student/profile/update
- * Handles updating student profile details
+ * Handles updating student profile details & completing first-login onboarding
  */
 router.post('/profile/update', upload.single('photo'), async (req, res) => {
   try {
     const db = getDb();
     const {
-      first_name, last_name, phone, gender, dob, address, city, state, pincode,
-      college, university, degree, department, year_of_study, graduation_year, roll_number
+      first_name, last_name, full_name, phone, gender, dob, address, city, state, pincode,
+      college, university, degree, department, year_of_study, graduation_year, roll_number,
+      complete_onboarding, return_to
     } = req.body;
 
-    const student = db.prepare('SELECT id, photo, phone, first_name, last_name FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+    const student = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
     if (!student) {
       return res.status(404).json({ success: false, message: 'Student profile not found.' });
     }
 
-    const effectiveFirstInput = first_name !== undefined ? String(first_name).trim() : (student.first_name || '');
-    const effectivePhone = (phone !== undefined && String(phone).trim()) ? String(phone).trim() : (student.phone || '');
+    const rawNameInput = (full_name !== undefined && String(full_name).trim())
+      ? String(full_name).trim()
+      : (first_name !== undefined ? String(first_name).trim() : (student.first_name || ''));
+    const effectivePhone = (phone !== undefined && String(phone).trim())
+      ? String(phone).trim().replace(/^\+91\s*/, '').replace(/\s+/g, '')
+      : (student.phone || '');
 
-    if (!effectiveFirstInput) {
-      return res.status(400).json({ success: false, message: 'First name is required.' });
+    if (!rawNameInput) {
+      return res.status(400).json({ success: false, message: 'Full name is required.' });
     }
-    if (!effectivePhone) {
+    if (!effectivePhone || effectivePhone === 'N/A') {
       return res.status(400).json({ success: false, message: 'Phone number is required.' });
     }
 
-    let cleanFirst = effectiveFirstInput;
+    const { computeYearOfStudy } = require('../../utils/helpers');
+    const isOnboarding = complete_onboarding === '1' || complete_onboarding === 'true' || complete_onboarding === true;
+    const effGender = gender !== undefined ? String(gender).trim().toLowerCase() : (student.gender || '');
+    const effCollege = college !== undefined ? String(college).trim() : (student.college || '');
+    const effUniversity = university !== undefined ? String(university).trim() : (student.university || '');
+    const effDegree = degree !== undefined ? String(degree).trim() : (student.degree || '');
+    const effDepartment = department !== undefined ? String(department).trim() : (student.department || '');
+    const effGradYear = graduation_year !== undefined ? String(graduation_year).trim() : (student.graduation_year || '');
+    const rawReqYear = year_of_study !== undefined ? String(year_of_study).trim() : '';
+    const computedYear = computeYearOfStudy(effDegree, effGradYear);
+    const isExplicitWorkProf = rawReqYear.toLowerCase() === 'working professional';
+    const degreeOrGradChanged = (
+      (degree !== undefined && effDegree !== String(student.degree || '').trim()) ||
+      (graduation_year !== undefined && effGradYear !== String(student.graduation_year || '').trim())
+    );
+    let effYearOfStudy = rawReqYear || (student.year_of_study || '');
+    if (!isExplicitWorkProf && computedYear) {
+      if (isOnboarding || !effYearOfStudy || degreeOrGradChanged || year_of_study === undefined) {
+        effYearOfStudy = computedYear;
+      }
+    }
+
+    if (isOnboarding) {
+      if (!/^[6-9]?\d{10}$/.test(effectivePhone.replace(/^\+?91/, ''))) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit contact number.' });
+      }
+      if (!['male', 'female', 'other'].includes(effGender)) {
+        return res.status(400).json({ success: false, message: 'Please select your gender.' });
+      }
+      if (!effCollege || !effUniversity || !effDegree || !effDepartment || !effGradYear) {
+        return res.status(400).json({ success: false, message: 'Please fill in all required college and academic details.' });
+      }
+    }
+
+    let cleanFirst = rawNameInput;
     let cleanLast = last_name !== undefined ? String(last_name).trim() : (student.last_name || '');
-    if (last_name === undefined && effectiveFirstInput.includes(' ') && first_name !== undefined) {
-      const parsed = splitFullName(effectiveFirstInput, effectiveFirstInput, '');
+    if ((last_name === undefined || full_name !== undefined) && rawNameInput.includes(' ')) {
+      const parsed = splitFullName(rawNameInput, rawNameInput, '');
       cleanFirst = parsed.first_name;
       cleanLast = parsed.last_name;
     } else if (cleanLast && !cleanFirst.includes(' ') && cleanFirst.toLowerCase() === cleanLast.toLowerCase()) {
@@ -208,18 +247,28 @@ router.post('/profile/update', upload.single('photo'), async (req, res) => {
       photoPath = `/uploads/photos/${req.file.filename}`;
     }
 
+    const hasCompleteDetails = Boolean(
+      cleanFirst &&
+      effectivePhone && effectivePhone !== 'N/A' &&
+      ['male', 'female', 'other'].includes(effGender) &&
+      effCollege && effCollege !== 'AROX Tech Academy' &&
+      effUniversity && effDegree && effDepartment && effGradYear
+    );
+    const nextProfileCompleted = (isOnboarding || hasCompleteDetails || Number(student.profile_completed || 0) === 1) ? 1 : 0;
+
     db.prepare(`
       UPDATE students 
       SET first_name = ?, last_name = ?, phone = ?, gender = COALESCE(?, gender), dob = COALESCE(?, dob), 
           address = COALESCE(?, address), city = COALESCE(?, city), state = COALESCE(?, state), pincode = COALESCE(?, pincode), photo = ?,
           college = COALESCE(?, college), university = COALESCE(?, university), degree = COALESCE(?, degree), department = COALESCE(?, department), 
-          year_of_study = COALESCE(?, year_of_study), graduation_year = COALESCE(?, graduation_year), roll_number = COALESCE(?, roll_number), updated_at = CURRENT_TIMESTAMP
+          year_of_study = COALESCE(?, year_of_study), graduation_year = COALESCE(?, graduation_year), roll_number = COALESCE(?, roll_number),
+          profile_completed = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
-      cleanFirst, cleanLast, effectivePhone, gender || null, dob || null,
+      cleanFirst, cleanLast, effectivePhone, effGender || null, dob || null,
       address || null, city || null, state || null, pincode || null, photoPath,
-      college || null, university || null, degree || null, department || null,
-      year_of_study || null, graduation_year || null, roll_number || null, student.id
+      effCollege || null, effUniversity || null, effDegree || null, effDepartment || null,
+      effYearOfStudy || null, effGradYear || null, roll_number || null, nextProfileCompleted, student.id
     );
 
     db.prepare('UPDATE users SET first_name = ?, last_name = ?, phone = ?, photo = COALESCE(?, photo), updated_at = CURRENT_TIMESTAMP WHERE id = ?')
@@ -227,7 +276,18 @@ router.post('/profile/update', upload.single('photo'), async (req, res) => {
 
     flushDbToDisk();
 
-    res.json({ success: true, message: 'Profile updated successfully!', photo: photoPath });
+    const safeReturnTo = (return_to && String(return_to).startsWith('/') && !String(return_to).startsWith('//'))
+      ? String(return_to)
+      : '/student/dashboard';
+
+    res.json({
+      success: true,
+      message: isOnboarding ? 'Profile setup completed!' : 'Profile updated successfully!',
+      photo: photoPath,
+      year_of_study: effYearOfStudy || '',
+      profile_completed: nextProfileCompleted,
+      redirectUrl: safeReturnTo
+    });
   } catch (error) {
     logger.error('Profile update error:', error);
     res.status(500).json({ success: false, message: 'Internal server error.' });
@@ -246,7 +306,7 @@ router.post('/profile/password', async (req, res) => {
     if (!current_password || !new_password) {
       return res.status(400).json({ success: false, message: 'Current password and new password are required.' });
     }
-    if (String(new_password).length < 6) {
+    if (!String(new_password).trim() || String(new_password).length < 6) {
       return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
     }
 
@@ -276,10 +336,17 @@ router.post('/profile/password', async (req, res) => {
     const cookieOpts = authController.getCookieOpts();
     res.cookie('student_token', refreshedToken, cookieOpts);
     if (req.cookies && req.cookies.token) {
-      res.cookie('token', refreshedToken, cookieOpts);
+      try {
+        const jwt = require('jsonwebtoken');
+        const authConfig = require('../../config/auth');
+        const decodedGen = jwt.verify(req.cookies.token, authConfig.secret);
+        if (decodedGen && Number(decodedGen.id) === Number(user.id)) {
+          res.cookie('token', refreshedToken, cookieOpts);
+        }
+      } catch (_) {}
     }
 
-    res.json({ success: true, message: 'Password changed successfully!', data: { token: refreshedToken } });
+    res.json({ success: true, message: 'Password changed successfully!', data: { token: refreshedToken, userId: user.id, role: user.role_name || 'student' } });
   } catch (error) {
     logger.error('Password change error:', error);
     res.status(500).json({ success: false, message: 'Internal server error.' });

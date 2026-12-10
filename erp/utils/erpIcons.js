@@ -123,6 +123,14 @@ const DUOTONE_ICONS = {
     <path d="m9 13.8 2 2 4-4" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>
   `,
 
+  // File Badge / Project Certs
+  'file-badge': `
+    <path d="M6.5 3.5h7.2L18 7.8v11.7a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>
+    <path d="M13.5 3.5V8H18" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>
+    <circle cx="10.5" cy="14" r="2.6" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.75"/>
+    <path d="m9.2 16.3-.5 2.7 1.8-.9 1.8.9-.5-2.7" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+  `,
+
   // Ticket / Referral
   'ticket': `
     <path d="M3.5 8.5A2 2 0 0 1 5.5 6.5h13a2 2 0 0 1 2 2v1.8a1.7 1.7 0 0 0 0 3.4v1.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.8a1.7 1.7 0 0 0 0-3.4V8.5Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.85"/>

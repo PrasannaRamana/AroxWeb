@@ -55,7 +55,44 @@ const staticOptions = {
   lastModified: true
 };
 
+// Enforce login before serving any Syllabus PDF directly
+const { verifyAndGetUser, extractContextualToken } = require('./erp/middleware/auth');
+function requireSyllabusAuth(req, res, next) {
+  try {
+    const cookies = req.cookies || {};
+    const candidates = [
+      extractContextualToken(req),
+      cookies.student_token,
+      cookies.employee_token,
+      cookies.admin_token,
+      cookies.token,
+      cookies.arox_token
+    ].filter(Boolean);
+    for (const tok of candidates) {
+      const user = verifyAndGetUser(tok);
+      if (user) {
+        req.user = user;
+        return next();
+      }
+    }
+  } catch (e) {}
+  const accept = String(req.headers.accept || '');
+  if (req.xhr || accept.includes('application/json')) {
+    return res.status(401).json({ success: false, message: 'Please log in to download the syllabus.', loginUrl: '/login.html' });
+  }
+  const ref = req.get('Referer') || '/training.html';
+  let returnTo = '/training.html';
+  try {
+    const u = new URL(ref, 'http://localhost');
+    if (u.pathname && u.pathname.charAt(0) === '/') returnTo = u.pathname + u.search;
+  } catch (e) {
+    if (typeof ref === 'string' && ref.charAt(0) === '/') returnTo = ref;
+  }
+  return res.redirect(`/login.html?reason=syllabus&returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 // Marketing Website Assets
+app.use(['/syllabus', '/public/syllabus'], requireSyllabusAuth);
 app.use('/css', express.static(path.join(__dirname, 'css'), staticOptions));
 app.use('/js', express.static(path.join(__dirname, 'js'), staticOptions));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), staticOptions));
@@ -84,7 +121,7 @@ app.get(['/courses', '/courses.html', '/training', '/training.html'], (req, res)
 app.get(['/contact', '/contact.html'], (req, res) => res.sendFile(path.join(__dirname, 'contact.html')));
 app.get(['/apply', '/apply.html'], (req, res) => res.sendFile(path.join(__dirname, 'apply.html')));
 app.get(['/detail', '/detail.html', '/course/:slug', '/training/:slug', '/internship/:slug'], (req, res) => res.sendFile(path.join(__dirname, 'detail.html')));
-app.get(['/internships', '/internships.html'], (req, res) => res.redirect('/training.html?tab=internship#hscrollSection'));
+app.get(['/internships', '/internships.html'], (req, res) => res.redirect('/training.html?tab=internship'));
 app.get('/footer.html', (req, res) => res.sendFile(path.join(__dirname, 'footer.html')));
 
 // Auth & Navigation Pages
@@ -113,17 +150,18 @@ app.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-app.get(['/verify-certificate', '/verify-certificate/:certId'], (req, res) => {
+app.get(['/verify-certificate', '/verify-certificate/:certId', '/verify', '/verify.html', '/certificate-verify'], async (req, res) => {
   const certId = req.params.certId || req.query.id || '';
   if (!certId) {
     return res.render('website/verify-certificate', { layout: false, queryCertId: '', result: null, lookupError: null });
   }
   try {
+    await ensureDatabase();
     const Certificate = require('./erp/models/Certificate');
     const certificateService = require('./erp/services/certificateService');
     const cert = Certificate.findByCertificateId(certId);
     if (!cert) {
-      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `No certificate found matching ID "${certId}".` });
+      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `Invalid Certificate ID or Certificate Not Found: "${certId}".` });
     }
     return res.render('website/verify-certificate', {
       layout: false,

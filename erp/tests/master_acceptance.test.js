@@ -286,7 +286,7 @@ async function runMasterAcceptance() {
     // Selected Certificate Type Enforcement (rejects unselected type on download!)
     const selRegEmail = `cert_sel_${ts}@example.com`;
     const selApplyRes = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
-      first_name: 'Maya', last_name: 'Nair', email: selRegEmail, phone: '9876540001',
+      first_name: 'Maya', last_name: 'Nair', email: selRegEmail, password: 'MayaPass@123', phone: '9876540001',
       course_id: 2, mode: 'online', certificate_types: 'Internship Certificate'
     });
     assert.strictEqual(selApplyRes.status, 201);
@@ -295,7 +295,7 @@ async function runMasterAcceptance() {
     const selReg = db.prepare('SELECT id FROM registrations WHERE student_id = ?').get(selStu.id);
     db.prepare("UPDATE registrations SET status = 'completed', total_amount = 2000, paid_amount = 2000, balance_amount = 0 WHERE id = ?").run(selReg.id);
     db.prepare("INSERT INTO attendance (student_id, course_id, date, status, method) VALUES (?, 2, ?, 'present', 'online')").run(selStu.id, d1);
-    const selLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, { email: selRegEmail, password: selRegEmail.split('@')[0], role: 'student' });
+    const selLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, { email: selRegEmail, password: 'MayaPass@123', role: 'student' });
     const selToken = selLogin.json.data.token;
 
     const selElig = await request(server, {

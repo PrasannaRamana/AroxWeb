@@ -17,6 +17,9 @@ router.post('/apply', optionalAuth, upload.single('photo'), registrationControll
 // PUT /api/registrations/:id - Admin only updates registration/internship details
 router.put('/:id', authenticate, roleGuard('admin', 'super_admin'), registrationController.update);
 
+// DELETE /api/registrations/:id - Admin only deletes an enrollment record
+router.delete('/:id', authenticate, roleGuard('admin', 'super_admin'), registrationController.delete);
+
 // GET /api/registrations/:regId/offer-letter - Download offer letter
 router.get('/:regId/offer-letter', registrationController.getOfferLetter);
 

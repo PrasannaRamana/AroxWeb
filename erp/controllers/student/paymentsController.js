@@ -31,11 +31,15 @@ exports.index = (req, res) => {
 
     // Fetch registration summary for payment plan tracking
     const registrations = db.prepare(`
-      SELECT r.id, r.registration_id as reg_display_id, r.status, r.total_amount, r.paid_amount, r.balance_amount, 
+      SELECT r.id, r.registration_id as reg_display_id, r.status,
+             r.total_amount, r.paid_amount, r.balance_amount, r.batch_id,
+             COALESCE(b.name, r.batch_name) as batch_name,
+             COALESCE(r.program_type, c.category, 'training') as program_type,
              c.title as course_title
       FROM registrations r
       JOIN courses c ON r.course_id = c.id
-      WHERE r.student_id = ? AND r.deleted_at IS NULL
+      LEFT JOIN batches b ON r.batch_id = b.id
+      WHERE r.student_id = ? AND r.deleted_at IS NULL AND LOWER(COALESCE(r.status, '')) != 'cancelled'
       ORDER BY r.created_at DESC
     `).all(student.id) || [];
 

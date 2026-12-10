@@ -6,9 +6,11 @@ const upload = require('../../middleware/upload');
 const { authenticate } = require('../../middleware/auth');
 const roleGuard = require('../../middleware/roleGuard');
 
-// Public / Shared UPI QR & config endpoints (uses configured UPI from settingsService)
+// Public / Shared UPI QR & config endpoints (uses configured UPI / uploaded QR image from settingsService)
 router.get('/qr', paymentController.generateQrPng);
 router.get('/config', paymentController.getConfig);
+router.post('/qr-image', authenticate, roleGuard('admin', 'super_admin'), upload.single('qr_image'), paymentController.uploadQrImage);
+router.delete('/qr-image', authenticate, roleGuard('admin', 'super_admin'), paymentController.deleteQrImage);
 
 // Student submits payment proof (single course or multi-course split allocation)
 router.post('/submit-proof', authenticate, roleGuard('student', 'admin', 'super_admin'), upload.single('receipt'), paymentController.submitProof);

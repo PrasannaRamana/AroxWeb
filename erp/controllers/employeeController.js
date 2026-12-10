@@ -36,11 +36,9 @@ function getEmployeeReferralScope(db, reqUser) {
          )
        )`;
 
-  // Referred Enrollments page: strictly course enrollments (Training/Internship) submitted with this employee's referral code,
-  // regardless of whether the student account was new or already existing. Never auto-inherit from student registration referral.
-  const internshipWhereClause = isAdmin
-    ? 's.deleted_at IS NULL AND r.deleted_at IS NULL'
-    : `s.deleted_at IS NULL AND r.deleted_at IS NULL AND (
+  const regRefCond = isAdmin
+    ? '1=1'
+    : `(
          r.referred_by = @empId
          OR (
            COALESCE(NULLIF(TRIM(r.referral_code), ''), '') != ''
@@ -51,23 +49,31 @@ function getEmployeeReferralScope(db, reqUser) {
          )
        )`;
 
+  // Referred Enrollments page: strictly course enrollments (Training/Internship) submitted with this employee's referral code,
+  // regardless of whether the student account was new or already existing. Never auto-inherit from student registration referral.
+  const internshipWhereClause = isAdmin
+    ? 's.deleted_at IS NULL AND r.deleted_at IS NULL'
+    : `s.deleted_at IS NULL AND r.deleted_at IS NULL AND ${regRefCond}`;
+
   return {
     isAdmin,
     employeeId: reqUser.id,
     referralCode,
     whereClause,
+    regRefCond,
     internshipWhereClause,
     params: { empId: reqUser.id, empRefCode: refParam }
   };
 }
 
 /**
- * Attach all enrolled courses and internships onto each unique student row without multiplying rows.
+ * Attach ONLY enrolled courses/internships attributed to this employee's referral code onto each unique student row.
  */
 function hydrateReferredStudents(db, studentRows, scope) {
   if (!studentRows || studentRows.length === 0) return [];
-  const ids = studentRows.map(s => s.id);
-  const placeholders = ids.map(() => '?').join(', ');
+  const safeIds = studentRows.map(s => parseInt(s.id, 10)).filter(n => Number.isFinite(n) && n > 0);
+  if (safeIds.length === 0) return [];
+  const regRefSql = (scope && scope.regRefCond) ? scope.regRefCond : '1=1';
   const regRows = db.prepare(`
     SELECT
       r.id,
@@ -86,10 +92,11 @@ function hydrateReferredStudents(db, studentRows, scope) {
       r.created_at
     FROM registrations r
     JOIN courses c ON r.course_id = c.id
-    WHERE r.student_id IN (${placeholders})
+    WHERE r.student_id IN (${safeIds.join(', ')})
       AND r.deleted_at IS NULL
+      AND ${regRefSql}
     ORDER BY r.created_at DESC, r.id DESC
-  `).all(...ids);
+  `).all((scope && scope.params) ? scope.params : {});
 
   const byStudent = new Map();
   for (const reg of regRows) {
@@ -158,51 +165,165 @@ const employeeController = {
       const totalRefRow = db.prepare(`SELECT COUNT(*) as cnt FROM students s WHERE ${scope.whereClause}`).get(scope.params);
       const referredStudentsCount = totalRefRow ? parseInt(totalRefRow.cnt, 10) || 0 : 0;
 
+      const regRefCond = scope.regRefCond;
+
       const referredStudents = db.prepare(`
         SELECT s.id, s.student_id, s.first_name, s.last_name, s.email, s.phone, s.college,
                s.referral_code, s.created_at,
-               (SELECT c.title FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id AND r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 1) as course_title,
-               (SELECT r.status FROM registrations r WHERE r.student_id = s.id AND r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 1) as reg_status
+               (SELECT c.title FROM registrations r JOIN courses c ON r.course_id = c.id WHERE r.student_id = s.id AND r.deleted_at IS NULL AND ${regRefCond} ORDER BY r.created_at DESC, r.id DESC LIMIT 1) as course_title,
+               (SELECT r.status FROM registrations r WHERE r.student_id = s.id AND r.deleted_at IS NULL AND ${regRefCond} ORDER BY r.created_at DESC, r.id DESC LIMIT 1) as reg_status
         FROM students s
         WHERE ${scope.whereClause}
         ORDER BY s.created_at DESC
         LIMIT 25
       `).all(scope.params);
 
-      // Assigned mentor courses for this employee (course-level or batch-level trainer assignment)
+      // Strictly only course enrollments where THIS employee's referral code was used (both new and existing students)
+      const totalRefEnrollRow = db.prepare(`
+        SELECT COUNT(*) as cnt
+        FROM registrations r
+        JOIN students s ON r.student_id = s.id
+        WHERE ${scope.internshipWhereClause}
+      `).get(scope.params);
+      const referredEnrollmentsCount = totalRefEnrollRow ? parseInt(totalRefEnrollRow.cnt, 10) || 0 : 0;
+
+      const referredEnrollments = db.prepare(`
+        SELECT r.id, r.registration_id, r.status as reg_status, r.referral_code, r.created_at,
+               ${PROGRAM_TYPE_SQL} as program_type,
+               c.title as course_title,
+               s.student_id as student_code, s.first_name, s.last_name, s.email, s.phone, s.college
+        FROM registrations r
+        JOIN students s ON r.student_id = s.id
+        JOIN courses c ON r.course_id = c.id
+        WHERE ${scope.internshipWhereClause}
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 25
+      `).all(scope.params) || [];
+
+      // Assigned mentor courses for this employee (batch-level, unassigned student-level, and course-level trainer assignments)
+      const batchService = require('../services/batchService');
       const mentorFullName = formatDisplayName(req.user.first_name, req.user.last_name, '');
-      const mentorCourses = db.prepare(`
-        SELECT DISTINCT c.*,
-               COALESCE(
-                 (SELECT b.name FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
-                 c.batch_name
-               ) as effective_batch_name,
-               COALESCE(
-                 (SELECT b.class_timing FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
-                 c.class_timing
-               ) as effective_class_timing,
-               COALESCE(
-                 (SELECT b.classroom_location FROM batches b WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ? ORDER BY b.id DESC LIMIT 1),
-                 c.classroom_location
-               ) as effective_classroom_location,
-               (SELECT COUNT(DISTINCT r.student_id) FROM registrations r WHERE r.course_id = c.id AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled') as enrolled_count
+      const calcEndFallback = (startVal, durDaysVal, durStrVal) => {
+        if (!startVal) return null;
+        try {
+          const days = (durDaysVal && Number(durDaysVal) > 0)
+            ? Number(durDaysVal)
+            : batchService.parseDurationDays(durStrVal || '30 Days').duration_days;
+          return batchService.calculateExpectedEndDate(String(startVal).slice(0, 10), days).expected_end_date;
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const batchMentorRows = db.prepare(`
+        SELECT b.id AS batch_id, b.name AS batch_name, b.program_type AS batch_program_type,
+               b.mode AS batch_mode, b.class_timing AS batch_class_timing,
+               b.classroom_location AS batch_classroom_location, b.schedule_days AS batch_schedule_days,
+               b.start_date AS batch_start_date, b.end_date AS batch_end_date,
+               b.class_available AS batch_class_available,
+               c.id AS id, c.title, c.slug, c.category, c.mode, c.duration, c.class_timing,
+               c.classroom_location, c.start_date, c.end_date, c.class_available,
+               (SELECT COUNT(DISTINCT r.student_id) FROM registrations r WHERE r.batch_id = b.id AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') NOT IN ('cancelled', 'dropped')) AS enrolled_count
+        FROM batches b
+        JOIN courses c ON b.course_id = c.id
+        WHERE b.deleted_at IS NULL AND c.deleted_at IS NULL AND c.is_active = 1
+          AND b.trainer_id = ?
+        ORDER BY b.id DESC
+      `).all(employeeId) || [];
+
+      const unbatchedStudentRows = db.prepare(`
+        SELECT r.id AS registration_id, r.program_type AS reg_program_type, r.mode AS reg_mode,
+               r.class_timing AS reg_class_timing, r.classroom_location AS reg_classroom_location,
+               r.confirmed_schedule_days, r.requested_schedule_days, r.duration_days,
+               r.start_date AS reg_start_date, r.end_date AS reg_end_date, r.status AS reg_status,
+               r.class_available AS reg_class_available,
+               s.student_id AS student_code, s.first_name, s.last_name, s.email AS student_email, s.phone AS student_phone,
+               c.id AS id, c.title, c.slug, c.category, c.mode, c.duration, c.class_timing,
+               c.classroom_location, c.start_date, c.end_date, c.class_available
+        FROM registrations r
+        JOIN students s ON r.student_id = s.id
+        JOIN courses c ON r.course_id = c.id
+        WHERE r.batch_id IS NULL AND r.deleted_at IS NULL AND s.deleted_at IS NULL AND c.deleted_at IS NULL
+          AND COALESCE(LOWER(r.status), '') NOT IN ('cancelled', 'dropped')
+          AND (
+            r.trainer_id = ?
+            OR (r.trainer_id IS NULL AND ? != '' AND LOWER(TRIM(COALESCE(r.trainer_name, ''))) = LOWER(TRIM(?)))
+          )
+        ORDER BY r.id DESC
+      `).all(employeeId, mentorFullName, mentorFullName) || [];
+
+      const coveredCourseIds = new Set(batchMentorRows.map(b => Number(b.id)));
+      const courseMentorRows = db.prepare(`
+        SELECT c.*,
+               (SELECT COUNT(DISTINCT r.student_id) FROM registrations r WHERE r.course_id = c.id AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled') AS enrolled_count
         FROM courses c
         WHERE c.is_active = 1 AND c.deleted_at IS NULL
           AND (
             c.trainer_id = ?
-            OR EXISTS (
-              SELECT 1 FROM batches b
-              WHERE b.course_id = c.id AND b.deleted_at IS NULL AND b.trainer_id = ?
-            )
             OR (c.trainer_id IS NULL AND ? != '' AND LOWER(TRIM(COALESCE(c.trainer_name, ''))) = LOWER(TRIM(?)))
           )
         ORDER BY c.id DESC
-      `).all(employeeId, employeeId, employeeId, employeeId, employeeId, mentorFullName, mentorFullName).map(mc => ({
-        ...mc,
-        batch_name: mc.effective_batch_name || mc.batch_name,
-        class_timing: mc.effective_class_timing || mc.class_timing,
-        classroom_location: mc.effective_classroom_location || mc.classroom_location
-      })) || [];
+      `).all(employeeId, mentorFullName, mentorFullName).filter(c => !coveredCourseIds.has(Number(c.id))) || [];
+
+      const mentorCourses = [
+        ...batchMentorRows.map(b => {
+          const effStart = b.batch_start_date || b.start_date || null;
+          const effEnd = b.batch_end_date || b.end_date || calcEndFallback(effStart, null, b.duration);
+          return {
+            id: b.id,
+            title: b.title,
+            slug: b.slug,
+            category: b.batch_program_type || b.category,
+            mode: b.batch_mode || b.mode,
+            batch_name: b.batch_name,
+            schedule_days: b.batch_schedule_days || null,
+            class_timing: b.batch_class_timing || b.class_timing,
+            classroom_location: b.batch_classroom_location || b.classroom_location,
+            class_available: b.batch_class_available !== undefined && b.batch_class_available !== null ? b.batch_class_available : b.class_available,
+            start_date: effStart ? String(effStart).slice(0, 10) : null,
+            end_date: effEnd ? String(effEnd).slice(0, 10) : null,
+            enrolled_count: Number(b.enrolled_count || 0),
+            is_unbatched_student: false
+          };
+        }),
+        ...unbatchedStudentRows.map(r => {
+          const effStart = r.reg_start_date || r.start_date || null;
+          const effEnd = r.reg_end_date || r.end_date || calcEndFallback(effStart, r.duration_days, r.duration);
+          const stuName = formatDisplayName(r.first_name, r.last_name, r.student_email || r.student_code || 'Student');
+          return {
+            id: r.id,
+            registration_id: r.registration_id,
+            title: r.title,
+            slug: r.slug,
+            category: r.reg_program_type || r.category,
+            mode: r.reg_mode || r.mode,
+            batch_name: 'Unassigned Batch',
+            student_name: stuName,
+            student_code: r.student_code || null,
+            student_email: r.student_email || null,
+            student_phone: r.student_phone || null,
+            schedule_days: r.confirmed_schedule_days || r.requested_schedule_days || null,
+            class_timing: r.reg_class_timing || r.class_timing,
+            classroom_location: r.reg_classroom_location || r.classroom_location,
+            class_available: r.reg_class_available !== undefined && r.reg_class_available !== null ? r.reg_class_available : r.class_available,
+            start_date: effStart ? String(effStart).slice(0, 10) : null,
+            end_date: effEnd ? String(effEnd).slice(0, 10) : null,
+            enrolled_count: 1,
+            is_unbatched_student: true
+          };
+        }),
+        ...courseMentorRows.map(c => {
+          const effStart = c.start_date || null;
+          const effEnd = c.end_date || calcEndFallback(effStart, null, c.duration);
+          return {
+            ...c,
+            start_date: effStart ? String(effStart).slice(0, 10) : null,
+            end_date: effEnd ? String(effEnd).slice(0, 10) : null,
+            enrolled_count: Number(c.enrolled_count || 0),
+            is_unbatched_student: false
+          };
+        })
+      ];
 
       // Assigned tasks for priority queue
       const myTasks = EmployeeTask.findAll({ assigned_to: employeeId });
@@ -235,6 +356,8 @@ const employeeController = {
         referralCode: scope.referralCode,
         referredStudents,
         referredStudentsCount,
+        referredEnrollments,
+        referredEnrollmentsCount,
         mentorCourses,
         myTasks,
         clientStats,
@@ -1184,8 +1307,8 @@ const employeeController = {
       if (!oldTask) {
         return res.status(404).json({ success: false, message: 'Task not found.' });
       }
-      if (!isAdmin && oldTask.assigned_to !== req.user.id && oldTask.assigned_by !== req.user.id) {
-        return res.status(403).json({ success: false, message: 'You can only update status of your own tasks.' });
+      if (isAdmin || Number(oldTask.assigned_to) !== Number(req.user.id)) {
+        return res.status(403).json({ success: false, message: 'Task status can only be updated by the assigned employee.' });
       }
 
       const task = EmployeeTask.updateStatus(req.params.id, status);
@@ -1274,7 +1397,11 @@ const employeeController = {
 
       const path = require('path');
       const updateData = { ...req.body };
-      if (updateData.status === 'pending') updateData.status = 'todo';
+      if (isAdmin) {
+        delete updateData.status;
+      } else if (updateData.status === 'pending') {
+        updateData.status = 'todo';
+      }
       if (req.body.link_url !== undefined) {
         const rawUrl = String(req.body.link_url || '').trim();
         if (rawUrl) {
@@ -1892,29 +2019,10 @@ const employeeController = {
   },
 
   /**
-   * GET /employee/settings
+   * GET /employee/settings -> Redirect cleanly to unified Profile & Account Security page
    */
   async settings(req, res) {
-    try {
-      const user = User.findById(req.user.id);
-      res.render('employee/settings', {
-        layout: 'layouts/employee',
-        title: 'Settings & Preferences - Employee Portal',
-        pageTitle: 'Settings',
-        currentPath: '/employee/settings',
-        user: req.user,
-        profile: user
-      });
-    } catch (error) {
-      logger.error('Employee settings error:', error);
-      res.status(500).render('website/error', {
-        layout: 'layouts/employee',
-        title: 'Error - AROX ERP',
-        code: 500,
-        message: 'Failed to load settings.',
-        user: req.user
-      });
-    }
+    return res.redirect('/employee/profile');
   },
   // ============================================
   // EMPLOYEE WORK PROOFS (.pdf, .pptx, .xlsx, .docx up to 10MB)

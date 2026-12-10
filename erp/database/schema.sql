@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS internships (
 -- Registrations (enrollment)
 CREATE TABLE IF NOT EXISTS registrations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  registration_id TEXT NOT NULL UNIQUE,
+  registration_id TEXT UNIQUE,
   student_id INTEGER NOT NULL,
   course_id INTEGER NOT NULL,
   internship_id INTEGER,

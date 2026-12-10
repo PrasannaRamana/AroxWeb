@@ -230,6 +230,60 @@ function formatDisplayName(firstName, lastName, fallback = '') {
   return `${f} ${l}`.trim();
 }
 
+/**
+ * Determine standard program duration (in years) from degree / course name.
+ * Returns 0 if no degree/course is provided or unrecognized.
+ */
+function getCourseDurationYears(degree) {
+  const raw = String(degree || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9+/\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return 0;
+
+  if (/(integrated|dual|\bb\s*arch\b|\bbarch\b|\bmbbs\b|\bbds\b|\bpharm\s*d\b|\bba\s*llb\b|\bbba\s*llb\b|\bbcom\s*llb\b)/.test(raw)) {
+    return 5;
+  }
+  if (/(\bb\s*e\b|\bbe\b|\bb\s*tech\b|\bbtech\b|bachelor of (engineering|technology|pharmacy|design|architecture)|\bb\s*pharm\b|\bbpharm\b|\bb\s*des\b|\bb\s*v\s*sc\b|\bb\s*f\s*sc\b|engineering)/.test(raw)) {
+    return 4;
+  }
+  if (/(\bm\s*e\b|\bme\b|\bm\s*tech\b|\bmtech\b|\bm\s*sc\b|\bmsc\b|\bmca\b|\bmba\b|\bm\s*com\b|\bmcom\b|\bm\s*a\b|\bma\b|\bm\s*pharm\b|\bpgdm\b|\bm\s*des\b|master of|post\s*graduate)/.test(raw)) {
+    return 2;
+  }
+  if (/(\bb\s*sc\b|\bbsc\b|\bbca\b|\bb\s*com\b|\bbcom\b|\bbba\b|\bbbm\b|\bbms\b|\bb\s*a\b|\bba\b|\bdiploma\b|\bpolytechnic\b|\bllb\b|bachelor)/.test(raw)) {
+    return 3;
+  }
+  return 0;
+}
+
+/**
+ * Compute current Year of Study ('1'..'5' or 'Graduate / Passout') from course/degree and graduation year.
+ * Returns '' when either input is missing or invalid so details are never guessed before provided.
+ */
+function computeYearOfStudy(degree, graduationYear, referenceDate = new Date()) {
+  const gradYear = parseInt(String(graduationYear || '').trim(), 10);
+  if (!Number.isFinite(gradYear) || gradYear < 1990 || gradYear > 2100) return '';
+
+  const duration = getCourseDurationYears(degree);
+  if (!duration) return '';
+
+  const istDate = new Date(referenceDate.getTime() + 330 * 60000);
+  const curYear = istDate.getUTCFullYear();
+  const curMonth = istDate.getUTCMonth() + 1;
+  const activeFinalGradYear = curMonth >= 6 ? curYear + 1 : curYear;
+
+  if (gradYear < activeFinalGradYear) {
+    return 'Graduate / Passout';
+  }
+  const yearsRemaining = gradYear - activeFinalGradYear;
+  const computedYear = duration - yearsRemaining;
+  if (computedYear < 1) return '1';
+  if (computedYear > duration) return 'Graduate / Passout';
+  return String(computedYear);
+}
+
 module.exports = {
   generateStudentId,
   generateRegistrationId,
@@ -245,5 +299,7 @@ module.exports = {
   sanitizeFilename,
   splitFullName,
   normalizeNamePair,
-  formatDisplayName
+  formatDisplayName,
+  getCourseDurationYears,
+  computeYearOfStudy
 };

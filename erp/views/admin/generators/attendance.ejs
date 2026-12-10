@@ -1,69 +1,70 @@
-<%- include('../../partials/generator-nav', { currentGenerator: 'attendance' }) %>
 
-<div style="display: grid; grid-template-columns: 2fr 3fr; gap: 24px;">
+<div class="erp-gen-layout">
   
   <!-- Left Side: Control Panel -->
-  <div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 24px; overflow-y: auto; max-height: calc(100vh - 180px); box-shadow: var(--erp-shadow-subtle);">
+  <div class="erp-gen-panel" style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 24px; overflow-y: auto; box-shadow: var(--erp-shadow-subtle);">
     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--erp-divider);">
       <i data-lucide="calendar-check" style="width: 18px; height: 18px; color: var(--erp-primary);"></i>
       <h3 style="font-size: 16px; font-weight: 700; color: var(--erp-text-primary); margin: 0;">Attendance Details</h3>
     </div>
 
-    <!-- Student Selector -->
-    <div style="margin-bottom: 16px;">
-      <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Quick Fill from Student</label>
-      <select id="studentQuickFill" class="erp-input" onchange="fillFromStudent(this.value)" style="font-size: 13px;">
-        <option value="">-- Select student to auto-fill --</option>
-        <% if (typeof students !== 'undefined' && students.length > 0) { %>
-          <% students.forEach(function(s) { %>
-            <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id %>)</option>
-          <% }) %>
-        <% } %>
-      </select>
-    </div>
+    <!-- Existing Student Search & Selector -->
+    <%- include('../../partials/generator-student-picker', { generatorDocType: 'attendance' }) %>
 
     <div id="erpFormFields" style="display: flex; flex-direction: column; gap: 14px;">
       <div>
         <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Candidate Name</label>
-        <input type="text" id="inputName" class="erp-input" placeholder="e.g., John Doe" value="John Doe" style="font-size: 13px;">
+        <input type="text" id="inputName" class="erp-input" readonly placeholder="Select an existing student above" style="font-size: 13px; background: var(--erp-bg-secondary); cursor: not-allowed;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Internship / Course (Enrolled Course Only)</label>
+        <select id="inputInternSelect" class="erp-input" onchange="onAttendanceCourseChange()" style="font-size: 13px;">
+          <option value="" selected disabled>-- Select an existing student first --</option>
+        </select>
+        <input type="hidden" id="inputIntern" value="">
+        <input type="hidden" id="selectedRegistrationId" value="">
+        <input type="hidden" id="selectedCourseId" value="">
       </div>
       <div>
         <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">College Name</label>
-        <input type="text" id="inputCollege" class="erp-input" placeholder="e.g., ABC Institute of Technology" value="ABC Institute of Technology" style="font-size: 13px;">
+        <input type="text" id="inputCollege" class="erp-input" placeholder="Auto-filled college or institute (editable)" style="font-size: 13px;">
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
           <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Department</label>
-          <input type="text" id="inputDept" class="erp-input" placeholder="e.g., IT" value="IT" style="font-size: 13px;">
+          <input type="text" id="inputDept" class="erp-input" placeholder="Enter department" style="font-size: 13px;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Year</label>
-          <input type="text" id="inputYear" class="erp-input" placeholder="e.g., III Year" value="III Year" style="font-size: 13px;">
+          <input type="text" id="inputYear" class="erp-input" placeholder="Enter year of study" style="font-size: 13px;">
         </div>
-      </div>
-      <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Internship / Course</label>
-        <input type="text" id="inputIntern" class="erp-input" placeholder="e.g., Full Stack Web Development" value="Full Stack Web Development" style="font-size: 13px;">
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Month</label>
-          <input type="text" id="inputMonth" class="erp-input" placeholder="e.g., August 2026" value="August 2026" style="font-size: 13px;">
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Start Date</label>
+          <input type="date" id="inputStartDate" class="erp-input" style="font-size: 13px;">
         </div>
         <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Month</label>
+          <input type="text" id="inputMonth" class="erp-input" placeholder="e.g., August 2026" style="font-size: 13px;">
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
           <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Total Days</label>
-          <input type="number" id="inputDays" class="erp-input" value="30" min="1" max="365" style="font-size: 13px;">
+          <input type="number" id="inputDays" class="erp-input" placeholder="Enter total days" min="1" max="365" style="font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Trainer Name</label>
+          <input type="text" id="inputTrainer" class="erp-input" placeholder="Auto-filled trainer (editable)" style="font-size: 13px;">
         </div>
       </div>
 
-      <button type="button" id="btnGen100All" onclick="grant100AndFillSheet(this)" class="erp-btn" style="background: #16A34A; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 8px; border: none; cursor: pointer; margin-top: 4px;">
-        ⚡ 100% Full Attendance (Fill All + Override Student)
-      </button>
     </div>
   </div>
 
   <!-- Right Side: Preview (60%) -->
-  <div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); overflow: hidden; max-height: calc(100vh - 180px); position: relative; display: flex; flex-direction: column; box-shadow: var(--erp-shadow-subtle);">
+  <div class="erp-gen-panel" style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: var(--erp-shadow-subtle);">
     
     <div style="padding: 10px 16px; background: var(--erp-bg-secondary); border-bottom: 1px solid var(--erp-divider); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
       <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary);">
@@ -76,14 +77,17 @@
       <iframe id="certFrame" src="/attendance/index.html" style="width: 794px; height: 1123px; border: none; position: absolute; top: 0; left: 0; transform-origin: center center;"></iframe>
     </div>
 
-    <div style="padding: 10px 16px; background: var(--erp-bg); border-top: 1px solid var(--erp-divider); display: flex; gap: 8px; justify-content: center; flex-shrink: 0;">
-      <button onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+    <div style="padding: 10px 16px; background: var(--erp-bg); border-top: 1px solid var(--erp-divider); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; flex-shrink: 0;">
+      <button type="button" id="issueCredentialBtn" onclick="issueAttendanceCertificate(this)" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+        <i data-lucide="award" style="width: 14px; height: 14px;"></i> Issue &amp; Save to Student Portal
+      </button>
+      <button type="button" onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF
       </button>
-      <button onclick="openFullscreen()" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+      <button type="button" onclick="openFullscreen()" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="maximize" style="width: 14px; height: 14px;"></i> Fullscreen
       </button>
-      <button onclick="frame.contentWindow.postMessage({ type: 'PRINT' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+      <button type="button" onclick="frame.contentWindow.postMessage({ type: 'PRINT' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="printer" style="width: 14px; height: 14px;"></i> Print
       </button>
     </div>
@@ -106,68 +110,78 @@
   </div>
 </div>
 
-<div id="studentsData" style="display: none;" data-students="<%= Buffer.from(JSON.stringify(typeof students !== 'undefined' ? students : [])).toString('base64') %>"></div>
-
 <script>
   var frame = document.getElementById('certFrame');
-  var studentDb = {};
+  var helper = window.__genHelper || {};
 
-  (function() {
-    var studentsDataEl = document.getElementById('studentsData');
-    if (studentsDataEl) {
-      var raw = studentsDataEl.getAttribute('data-students') || '';
-      if (raw) {
-        try {
-          var list = JSON.parse(atob(raw));
-          list.forEach(function(s) {
-            studentDb[s.id] = {
-              name: (s.first_name + ' ' + (s.last_name || '')).trim(),
-              college: s.college || 'N/A',
-              dept: s.department || 'Computer Science',
-              course: s.course_title || 'Full Stack Web Development'
-            };
-          });
-        } catch(e) {}
-      }
-    }
-  })();
+  function onAttendanceCourseChange() {
+    var sel = document.getElementById('inputInternSelect');
+    if (!sel) return;
+    var opt = sel.options[sel.selectedIndex];
+    var regId = opt ? (opt.getAttribute('data-reg-id') || '') : '';
+    var courseId = opt ? (opt.getAttribute('data-course-id') || '') : '';
+    var courseTitle = opt ? (opt.getAttribute('data-course-title') || '') : '';
+    var startIso = opt ? (opt.getAttribute('data-start-date') || '') : '';
+    var endIso = opt ? (opt.getAttribute('data-end-date') || '') : '';
+    var durDays = opt ? (opt.getAttribute('data-duration-days') || '') : '';
+    var courseDur = opt ? (opt.getAttribute('data-course-duration') || '') : '';
+    var trainerName = opt ? (opt.getAttribute('data-trainer-name') || '') : '';
 
-  function fillFromStudent(id) {
-    if (!id || !studentDb[id]) return;
-    var s = studentDb[id];
-    document.getElementById('inputName').value = s.name;
-    document.getElementById('inputCollege').value = s.college;
-    document.getElementById('inputDept').value = s.dept;
-    document.getElementById('inputIntern').value = s.course;
+    var regEl = document.getElementById('selectedRegistrationId');
+    var cidEl = document.getElementById('selectedCourseId');
+    if (regEl) regEl.value = regId;
+    if (cidEl) cidEl.value = courseId;
+
+    document.getElementById('inputIntern').value = courseTitle;
+    var startEl = document.getElementById('inputStartDate');
+    var monthEl = document.getElementById('inputMonth');
+    var daysEl = document.getElementById('inputDays');
+    var trainerEl = document.getElementById('inputTrainer');
+
+    if (startEl) startEl.value = startIso;
+    if (monthEl && startIso && helper.formatMonthYear) monthEl.value = helper.formatMonthYear(startIso);
+    var daysNum = helper.computeDaysCount ? helper.computeDaysCount(startIso, endIso, durDays, courseDur) : '';
+    if (daysEl && daysNum) daysEl.value = daysNum;
+    if (trainerEl && trainerName) trainerEl.value = trainerName;
     updatePreview();
   }
 
-  // Set default current month
-  var inputMonthEl = document.getElementById('inputMonth');
-  if (inputMonthEl && !inputMonthEl.value) {
-    inputMonthEl.value = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
-  }
-
-  // Auto-select first real student on load if available
-  window.addEventListener('DOMContentLoaded', function() {
-    var quickFill = document.getElementById('studentQuickFill');
-    if (quickFill && quickFill.options.length > 1) {
-      quickFill.selectedIndex = 1;
-      fillFromStudent(quickFill.value);
+  function fillFromStudent(id) {
+    var rec = helper.studentMap && helper.studentMap[id];
+    var nameEl = document.getElementById('inputName');
+    var courseSel = document.getElementById('inputInternSelect');
+    if (!id || !rec) {
+      if (nameEl) nameEl.value = '';
+      if (courseSel) courseSel.innerHTML = '<option value="" selected disabled>-- Select an existing student first --</option>';
+      document.getElementById('inputIntern').value = '';
+      if (document.getElementById('selectedRegistrationId')) document.getElementById('selectedRegistrationId').value = '';
+      if (document.getElementById('selectedCourseId')) document.getElementById('selectedCourseId').value = '';
+      updatePreview();
+      return;
     }
-  });
+
+    if (nameEl) nameEl.value = rec.name;
+    document.getElementById('inputCollege').value = rec.college || '';
+    document.getElementById('inputDept').value = rec.department || '';
+    if (document.getElementById('inputYear')) document.getElementById('inputYear').value = rec.year_of_study || '';
+
+    helper.populateEnrolledCourses(courseSel, rec);
+    onAttendanceCourseChange();
+  }
 
   var fill100State = false;
 
   function updatePreview() {
     var data = {
-      name: document.getElementById('inputName').value,
-      college: document.getElementById('inputCollege').value,
-      dept: document.getElementById('inputDept').value,
-      year: document.getElementById('inputYear').value,
-      intern: document.getElementById('inputIntern').value,
-      month: document.getElementById('inputMonth').value,
-      days: document.getElementById('inputDays').value,
+      name: (document.getElementById('inputName') || {}).value || '',
+      college: (document.getElementById('inputCollege') || {}).value || '',
+      dept: (document.getElementById('inputDept') || {}).value || '',
+      year: (document.getElementById('inputYear') || {}).value || '',
+      intern: (document.getElementById('inputIntern') || {}).value || '',
+      startDate: (document.getElementById('inputStartDate') || {}).value || '',
+      month: (document.getElementById('inputMonth') || {}).value || '',
+      days: (document.getElementById('inputDays') || {}).value || '',
+      trainer: (document.getElementById('inputTrainer') || {}).value || '',
       fill100: fill100State
     };
     if (frame && frame.contentWindow) {
@@ -185,7 +199,7 @@
     if (frame && frame.contentWindow) {
       frame.contentWindow.postMessage({ type: 'FILL_100', enabled: true }, '*');
     }
-    var studentId = document.getElementById('studentQuickFill') ? document.getElementById('studentQuickFill').value : '';
+    var studentId = document.getElementById('selectedStudentId') ? document.getElementById('selectedStudentId').value : '';
     var days = parseInt(document.getElementById('inputDays').value || '30', 10);
     if (studentId) {
       var orig = btn ? btn.innerHTML : '';
@@ -211,9 +225,40 @@
     }
   }
 
-  ['inputName', 'inputCollege', 'inputDept', 'inputYear', 'inputIntern', 'inputMonth', 'inputDays'].forEach(function(id) {
+  async function issueAttendanceCertificate(btn) {
+    var regId = (document.getElementById('selectedRegistrationId') || {}).value || '';
+    var courseId = (document.getElementById('selectedCourseId') || {}).value || '';
+    var optEl = document.getElementById('inputInternSelect');
+    var opt = optEl && optEl.options[optEl.selectedIndex];
+    var enrollYear = (opt && opt.getAttribute('data-enrolling-year')) || String(new Date().getFullYear());
+    var autoCode = 'AT/ATT/' + enrollYear + '/' + (helper.nextSerial || '0001');
+    await helper.sendCredentialToStudentPortal(btn, {
+      certType: 'attendance',
+      registration_id: regId ? parseInt(regId, 10) : undefined,
+      course_id: courseId ? parseInt(courseId, 10) : undefined,
+      certId: autoCode,
+      title: 'Attendance Certificate',
+      issueDate: helper.todayIST || new Date().toISOString().slice(0, 10),
+      metadata: {
+        college: (document.getElementById('inputCollege') || {}).value || '',
+        dept: (document.getElementById('inputDept') || {}).value || '',
+        year: (document.getElementById('inputYear') || {}).value || '',
+        intern: (document.getElementById('inputIntern') || {}).value || '',
+        startDate: (document.getElementById('inputStartDate') || {}).value || '',
+        month: (document.getElementById('inputMonth') || {}).value || '',
+        days: (document.getElementById('inputDays') || {}).value || '',
+        trainer: (document.getElementById('inputTrainer') || {}).value || '',
+        fill100: fill100State
+      }
+    });
+  }
+
+  ['inputCollege', 'inputDept', 'inputYear', 'inputStartDate', 'inputMonth', 'inputDays', 'inputTrainer'].forEach(function(id) {
     var el = document.getElementById(id);
-    if (el) el.addEventListener('input', updatePreview);
+    if (el) {
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    }
   });
 
   function scaleCertPreview() {

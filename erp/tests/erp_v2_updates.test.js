@@ -197,16 +197,18 @@ async function runSuite() {
       db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuLogin.json.data.user.id);
     if (!hasActiveStu) {
       const tmpStuEmail = `suite.stu.${Date.now()}@example.com`;
+      const tmpStuPass = 'SuiteStu#2026';
       const regRes = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
         first_name: 'Suite',
         last_name: 'Student',
         email: tmpStuEmail,
+        password: tmpStuPass,
         phone: '9876543210',
         course_id: 1,
         mode: 'offline'
       });
-      if (regRes.json && regRes.json.data && regRes.json.data.registrationId) {
-        createdRegIds.push(regRes.json.data.registrationId);
+      if (regRes.json && regRes.json.data && regRes.json.data.id) {
+        createdRegIds.push(regRes.json.data.id);
       }
       const sRow = db.prepare('SELECT id, user_id FROM students WHERE UPPER(email) = UPPER(?)').get(tmpStuEmail);
       if (sRow) {
@@ -214,7 +216,7 @@ async function runSuite() {
         if (sRow.user_id) createdUserIds.push(sRow.user_id);
       }
       stuLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
-        email: tmpStuEmail, password: tmpStuEmail.split('@')[0], role: 'student'
+        email: tmpStuEmail, password: tmpStuPass, role: 'student'
       });
     }
     const stuToken = stuLogin.json.data.token;
@@ -231,7 +233,7 @@ async function runSuite() {
     assert.strictEqual(shellJsRes.status, 200, 'erp-shell.js served');
     assert(cssRes.text.includes('.erp-sidebar:hover') && cssRes.text.includes('.erp-sidebar.sidebar-pinned'), 'CSS has hover-open and click-pin sidebar rules');
     assert(cssRes.text.includes('.force-collapse') && shellJsRes.text.includes('force-collapse'), 'Sidebar immediate-hide on unpin implemented in CSS and JS');
-    assert(cssRes.text.includes('scrollbar-width: none') && cssRes.text.includes('scrollbar-width: thin'), 'CSS hides scrollbar when collapsed and shows thin scrollbar on hover/pin');
+    assert(cssRes.text.includes('scrollbar-width: none') && !cssRes.text.includes('scrollbar-width: thin'), 'CSS hides sidebar scrollbar across all states in all 3 ERP panels');
     assert(/\.erp-mobile-toggle\s*\{\s*display:\s*none\s*!important;/.test(cssRes.text), 'CSS enforces hidden hamburger toggle on mobile');
     assert(cssRes.text.includes('.erp-mobile-nav-brand') && cssRes.text.includes('.erp-profile-wrapper'), 'CSS has mobile topbar brand and profile styles');
 
@@ -316,7 +318,7 @@ async function runSuite() {
 
     const stuPayPage = await request(server, { path: '/student/payments', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
     assert.strictEqual(stuPayPage.status, 200);
-    assert(stuPayPage.text.includes(activeUpi), `Student payments shows configured UPI (${activeUpi})`);
+    assert(!stuPayPage.text.includes('Pay via UPI App') && !stuPayPage.text.includes('Official UPI ID'), 'Student payments removes Pay via UPI App button and Official UPI ID box per latest layout');
     assert(stuPayPage.text.includes('/api/payments/qr'), 'Student payments embeds live QR');
     assert(!stuPayPage.text.includes('aroxtechnologies@icici'), 'Legacy UPI removed from Student payments');
     assert(!stuPayPage.text.includes('000905034821') && !stuPayPage.text.includes('ICIC0000009'), 'Bank transfer details removed from Student payments');
@@ -329,12 +331,12 @@ async function runSuite() {
     // ---------------------------------------------------------
     const studentRow = db.prepare('SELECT id FROM students WHERE user_id = ? AND deleted_at IS NULL').get(stuLogin.json.data.user.id);
     assert(studentRow, 'Seeded student row exists');
-    const enroll = db.prepare('SELECT id, course_id, mode, start_date, end_date FROM registrations WHERE student_id = ? LIMIT 1').get(studentRow.id);
+    const enroll = db.prepare('SELECT id, course_id, mode, start_date, end_date, confirmed_schedule_days FROM registrations WHERE student_id = ? LIMIT 1').get(studentRow.id);
     assert(enroll, 'Student has a registration');
 
-    // Clear today's attendance row if present from earlier test run, and ensure assignment is confirmed for active attendance marking
+    // Clear today's attendance row if present from earlier test run, and ensure assignment is confirmed with Daily schedule so test passes any day of week
     db.prepare('DELETE FROM attendance WHERE student_id = ? AND course_id = ? AND date = ?').run(studentRow.id, enroll.course_id, require('../services/attendanceWindowService').getIstNowInfo().todayStr);
-    db.prepare('UPDATE registrations SET assignment_confirmed = 1 WHERE id = ?').run(enroll.id);
+    db.prepare("UPDATE registrations SET assignment_confirmed = 1, confirmed_schedule_days = 'Daily' WHERE id = ?").run(enroll.id);
 
     // Cleanup any leftover test 100% rows from previous interrupted run before taking snapshot
     db.prepare("DELETE FROM attendance WHERE student_id = ? AND remarks LIKE '100% Full Attendance%' AND date < date('now')").run(studentRow.id);
@@ -501,7 +503,8 @@ async function runSuite() {
     const stuDashUpdated = await request(server, { path: '/student/dashboard', headers: { Authorization: `Bearer ${stuToken}`, 'X-Role': 'student' } });
     assert.strictEqual(stuDashUpdated.status, 200);
     assert(stuDashUpdated.text.includes('Class Today: Available'), 'Student dashboard shows Class Today status');
-    assert(stuDashUpdated.text.includes('Trainer Today: Unavailable'), 'Student dashboard shows Trainer Today availability');
+    assert(!stuDashUpdated.text.includes('stu-course-meta-sub'), 'Student dashboard removes stu-course-meta-sub subline');
+    db.prepare('UPDATE registrations SET confirmed_schedule_days = ? WHERE id = ?').run(enroll.confirmed_schedule_days || null, enroll.id);
     console.log('✅ CHECK 4 PASS: Admin offline class updates sync live to Student Dashboard');
 
     // ---------------------------------------------------------
@@ -741,7 +744,8 @@ async function runSuite() {
     assert.strictEqual(applyRes.json.data.alreadyRegisteredUser, true, 'API flags alreadyRegisteredUser: true');
     assert.strictEqual(applyRes.json.data.credentials, null, 'API does NOT recreate/return bogus default credentials');
     assert.strictEqual(applyRes.json.data.referralCode, null, 'Enrollment without referral_code does NOT auto-inherit student account referral');
-    createdRegIds.push(applyRes.json.data.registrationId);
+    assert.strictEqual(applyRes.json.data.registrationId, null, 'Reg ID is omitted for new course enrollments');
+    createdRegIds.push(applyRes.json.data.id);
 
     const reloginCheck = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: customStuEmail, password: customStuPass, role: 'student'
@@ -1132,7 +1136,7 @@ async function runSuite() {
     assert.strictEqual(openEmpTasksPage.json.unreadCount, openOtherEmpPage.json.unreadCount - 1, 'Opening /employee/tasks decrements bell badge count by 1');
 
     // Fee assigning -> targeted Student /student/payments nav badge + bell badge until opened
-    const applyRegRow = db.prepare('SELECT id, course_id FROM registrations WHERE registration_id = ?').get(applyRes.json.data.registrationId);
+    const applyRegRow = db.prepare('SELECT id, course_id FROM registrations WHERE id = ?').get(applyRes.json.data.id);
     assert(applyRegRow && applyRegRow.id, 'Applied registration row exists for fee test');
     await request(server, {
       method: 'POST',
@@ -1256,8 +1260,9 @@ async function runSuite() {
     const cTest1 = allCoursesForTest[0];
     const cTest2 = allCoursesForTest[1];
 
-    // 14a: Enrollment Case 1 (New Email) -> AROX-STU- ID + auto account + Case 2 duplicate block + A1 re-enroll after cancel + Case 3 second course
-    const applyRes1 = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
+    // 14a: Enrollment Case 1 (New Email) requires user-created password (no auto-set email prefix password)
+    const applyCustomPass = 'CustomEnroll#2026';
+    const applyMissingPassRes = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
       first_name: 'Master',
       last_name: 'Student',
       email: applyEmail1,
@@ -1267,9 +1272,25 @@ async function runSuite() {
       department: 'CSE',
       mode: 'offline'
     });
+    assert.strictEqual(applyMissingPassRes.status, 400, 'Guest enrollment without password must be rejected (400)');
+    assert.strictEqual(applyMissingPassRes.json && applyMissingPassRes.json.code, 'PASSWORD_REQUIRED');
+
+    const applyRes1 = await request(server, { method: 'POST', path: '/api/registrations/apply' }, {
+      first_name: 'Master',
+      last_name: 'Student',
+      email: applyEmail1,
+      password: applyCustomPass,
+      phone: '9876501122',
+      course_id: cTest1.id,
+      college: 'MIT Test Campus',
+      department: 'CSE',
+      mode: 'offline'
+    });
+    assert.strictEqual(applyRes1.status, 201, 'Guest enrollment with user-created password succeeds (201)');
+    assert(!applyRes1.json.data.credentials || !applyRes1.json.data.credentials.password, 'Response must not expose/generate auto-set default password');
     assert.strictEqual(applyRes1.status, 201, 'Case 1 new email apply enrollment returns 201');
     assert(applyRes1.json.data && String(applyRes1.json.data.studentId || '').startsWith('AROX-STU-'), 'New student receives sequential AROX-STU-XXXXXX permanent ID');
-    createdRegIds.push(applyRes1.json.data.registrationId);
+    createdRegIds.push(applyRes1.json.data.id);
 
     const applyStuRow = db.prepare('SELECT id, user_id, student_id FROM students WHERE UPPER(email) = UPPER(?)').get(applyEmail1);
     assert(applyStuRow && applyStuRow.user_id, 'Student profile & linked user created cleanly');
@@ -1287,11 +1308,16 @@ async function runSuite() {
     assert.strictEqual(applyDupGuestRes.status, 409, 'Case 2 guest submission with existing email prompts login (409)');
     assert.strictEqual(applyDupGuestRes.json.code, 'LOGIN_REQUIRED_EXISTING_ACCOUNT');
 
-    // Login as Case 1 auto-created student with prefix before @
-    const applyLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+    // Email-prefix auto-password must fail; user-created password must succeed
+    const prefixLoginFail = await request(server, { method: 'POST', path: '/api/auth/login' }, {
       email: applyEmail1, password: applyEmail1.split('@')[0], role: 'student'
     });
-    assert(applyLogin.json && applyLogin.json.data && applyLogin.json.data.token, 'Auto-created student signs in with email prefix default password');
+    assert.strictEqual(prefixLoginFail.status, 401, 'Auto-set email prefix password must NOT log in');
+
+    const applyLogin = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+      email: applyEmail1, password: applyCustomPass, role: 'student'
+    });
+    assert(applyLogin.json && applyLogin.json.data && applyLogin.json.data.token, 'Student signs in with user-created password');
     const applyToken = applyLogin.json.data.token;
 
     // Case 4: Logged-in student cannot submit another registered account's email
@@ -1325,7 +1351,7 @@ async function runSuite() {
     assert.strictEqual(applyDupAuthRes.json.code, 'ALREADY_ENROLLED');
 
     // Policy A1: Cancelling prior enrollment permits clean re-enrollment in SAME course while logged in
-    const applyRegRow1 = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(applyRes1.json.data.registrationId);
+    const applyRegRow1 = db.prepare('SELECT id FROM registrations WHERE id = ?').get(applyRes1.json.data.id);
     db.prepare("UPDATE registrations SET status = 'cancelled' WHERE id = ?").run(applyRegRow1.id);
     const applyReEnroll = await request(server, {
       method: 'POST',
@@ -1340,7 +1366,7 @@ async function runSuite() {
       mode: 'online'
     });
     assert.strictEqual(applyReEnroll.status, 201, 'Policy A1 allows re-enrollment after prior cancelled status');
-    createdRegIds.push(applyReEnroll.json.data.registrationId);
+    createdRegIds.push(applyReEnroll.json.data.id);
 
     // Case 3: Logged-in student enrolling in DIFFERENT course reuses permanent student_id
     const applyCourse2 = await request(server, {
@@ -1358,7 +1384,7 @@ async function runSuite() {
     });
     assert.strictEqual(applyCourse2.status, 201, 'Case 3 second different course enrollment returns 201');
     assert.strictEqual(applyCourse2.json.data.studentId, applyStuRow.student_id, 'Reuses exact existing permanent student ID');
-    createdRegIds.push(applyCourse2.json.data.registrationId);
+    createdRegIds.push(applyCourse2.json.data.id);
 
     // 14b: Student Ownership & Security Boundaries
 
@@ -1408,7 +1434,7 @@ async function runSuite() {
     }
 
     // Valid proof submission always lands as 'pending', never auto-confirmed
-    const activeReg2 = db.prepare('SELECT id FROM registrations WHERE registration_id = ?').get(applyCourse2.json.data.registrationId);
+    const activeReg2 = db.prepare('SELECT id FROM registrations WHERE id = ?').get(applyCourse2.json.data.id);
     const { contentType: pCt, body: pBody } = buildMultipart({
       registration_id: activeReg2.id,
       amount: '5000',
@@ -1441,7 +1467,9 @@ async function runSuite() {
     ]);
     assert.strictEqual(empInternPage.status, 200);
     assert.strictEqual(empTaskPage.status, 200);
-    assert(empTaskPage.text.includes('uploadProofModal'), 'Employee tasks page contains uploadProofModal');
+    assert(!empTaskPage.text.includes('uploadProofModal') && !empTaskPage.text.includes('Upload Work Proof'), 'Employee tasks page removes upload proof modal & upload task buttons');
+    assert(!empTaskPage.text.includes('<input type="checkbox"'), 'Employee tasks page removes table checkbox column');
+    assert(empTaskPage.text.includes('Document Attachment') && empTaskPage.text.includes('External Link'), 'Employee tasks table places Document Attachment and External Link in individual columns');
     assert(!empTaskPage.text.includes('src="/js/doc-preview.js"') && empTaskPage.text.includes('/erp-assets/js/doc-preview.js'), 'Correct /erp-assets/js/doc-preview.js script path used in employee/tasks.ejs');
 
     // Task Google link validation
@@ -1510,7 +1538,7 @@ async function runSuite() {
     if (autoLeaveIst.nowMinutes >= 15) {
       const closedWin = `${formatMinutesTo12Hr(Math.max(1, autoLeaveIst.nowMinutes - 45))} - ${formatMinutesTo12Hr(autoLeaveIst.nowMinutes - 5)}`;
       db.prepare('UPDATE courses SET class_available = 1, class_timing = ? WHERE id = ?').run(closedWin, cTest2.id);
-      db.prepare('UPDATE registrations SET assignment_confirmed = 1, class_timing = ?, start_date = ?, end_date = ? WHERE id = ?')
+      db.prepare("UPDATE registrations SET assignment_confirmed = 1, confirmed_schedule_days = 'Daily', class_timing = ?, start_date = ?, end_date = ? WHERE id = ?")
         .run(closedWin, autoLeaveIst.todayStr, new Date(Date.now() + (330 * 60000) + 86400000).toISOString().split('T')[0], activeReg2.id);
       const expiredMarkRes = await request(server, {
         method: 'POST',
@@ -1780,7 +1808,7 @@ async function runSuite() {
       .run(enrollOrigFin.total_amount || 0, enrollOrigFin.paid_amount || 0, enrollOrigFin.balance_amount || 0, enroll.id);
 
     const adminInternPage = await request(server, { path: '/admin/internships', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
-    assert(adminInternPage.status === 200 && adminInternPage.text.includes('editPaymentMethod') && adminInternPage.text.includes('value="cash"') && adminInternPage.text.includes('value="upi"'), 'Admin Financial & Referral Attribution includes Cash/UPI payment type selector');
+    assert(adminInternPage.status === 200 && adminInternPage.text.includes('bsfPaymentMethod') && adminInternPage.text.includes('value="cash"') && adminInternPage.text.includes('value="upi"') && adminInternPage.text.includes('id="editScheduleSelect"'), 'Admin Enrollments includes Cash/UPI payment selector in fee modal & Edit Batch fields in Edit Enrollment modal');
 
     assert.strictEqual(stuPaymentsPage.status, 200);
     const qrPos = stuPaymentsPage.text.indexOf('payments-action-grid');
@@ -1793,7 +1821,203 @@ async function runSuite() {
 
     console.log('✅ CHECK 15 PASS: Shared Navigation, Overview Welcome Banner & Performance Chart, My Courses CTA, Payments Order & Profile alignment verified');
 
-    console.log('\n🎉 ALL 15 REQUIREMENTS & RBAC CHECKS PASSED SUCCESSFULLY!\n');
+    // CHECK 16: Home-Page Light Interface Theme & Button Animations across all 3 ERP Panels
+    const adminLayoutSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'layouts', 'admin.ejs'), 'utf8');
+    const empLayoutSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'layouts', 'employee.ejs'), 'utf8');
+    const stuLayoutSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'layouts', 'student.ejs'), 'utf8');
+    for (const [label, lSrc] of [['admin', adminLayoutSrc], ['employee', empLayoutSrc], ['student', stuLayoutSrc]]) {
+      assert(lSrc.includes('/erp-assets/css/erp-theme.css?v=7.4'), `${label} layout must load erp-theme.css?v=7.4`);
+      assert(lSrc.includes('/erp-assets/js/erp-shell.js?v=11'), `${label} layout must load erp-shell.js?v=11`);
+      assert(lSrc.includes('/erp-assets/js/catalogue-controller.js?v=4'), `${label} layout must load catalogue-controller.js?v=4`);
+      assert(lSrc.includes('sidebar-logo-large') && !/sidebar-logo-large"[^>]*margin:\s*0 auto/.test(lSrc), `${label} layout left-aligns sidebar logo image`);
+      assert(lSrc.includes('<meta name="theme-color" content="#0066FF">'), `${label} layout must set #0066FF theme-color`);
+      assert(lSrc.includes("DEFAULT: '#0066FF'"), `${label} layout Tailwind primary color must be #0066FF`);
+    }
+    const adminMoreGrid = adminLayoutSrc.match(/class="erp-bottom-nav-more-grid">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/);
+    assert(adminMoreGrid, 'Admin layout includes expanded mobile bottom nav grid');
+    const adminOrderedHrefs = ['/admin/employees', '/admin/tasks', '/admin/clients', '/admin/reports', '/admin/enrollments', '/admin/generators/certificate', '/admin/generators/project', '/admin/generators/offer-letter', '/admin/generators/attendance', '/admin/referrals', '/admin/reviews'];
+    for (let i = 0; i < adminOrderedHrefs.length - 1; i++) {
+      assert(adminMoreGrid[1].indexOf(`href="${adminOrderedHrefs[i]}"`) < adminMoreGrid[1].indexOf(`href="${adminOrderedHrefs[i + 1]}"`), `Expanded bottom nav preserves desktop sidebar order: ${adminOrderedHrefs[i]} before ${adminOrderedHrefs[i + 1]}`);
+    }
+
+    const themeCssRes = await request(server, { path: '/erp-assets/css/erp-theme.css?v=7.4' });
+    assert.strictEqual(themeCssRes.status, 200, 'erp-theme.css?v=7.4 should be served');
+    assert(themeCssRes.text.includes('--erp-btn-grad: linear-gradient(135deg, #0066FF'), 'Primary button must use Home cyan-blue gradient');
+    assert(themeCssRes.text.includes('.erp-btn-primary::after'), 'Primary button must include Home light-sweep shimmer ::after');
+    assert(themeCssRes.text.includes('.btn-primary::after'), 'Standard .btn-primary must include Home light-sweep shimmer ::after');
+    assert(themeCssRes.text.includes('rgba(0, 210, 255, 0.10)'), 'Main canvas must include subtle Home sky radial glow');
+    assert(themeCssRes.text.includes('backdrop-filter: blur(14px)'), 'Topbar must match Home frosted glass header');
+    assert(!themeCssRes.text.includes('.erp-table-hscroll-bar') && themeCssRes.text.includes('.erp-table-scroll-host > table') && themeCssRes.text.includes('.admin-dash-card-head'), 'Theme CSS removes .erp-table-hscroll-bar, keeps task card table horizontal scroll, and styles compact dashboard headers');
+    assert(themeCssRes.text.includes('z-index: 10090;') && themeCssRes.text.includes('flex-wrap: nowrap !important;'), 'Theme CSS places More Filters popover above cards/panels and keeps mobile/tablet toolbar single-line');
+    assert(themeCssRes.text.includes('.erp-sidebar:hover:not(.force-collapse) .erp-nav-item span:not(.erp-nav-badge)') && themeCssRes.text.includes('justify-content: flex-start'), 'Theme CSS keeps sidebar nav badge flex-centered on hover and left-aligns sidebar logo');
+    assert(/\.erp-main\s*\{[\s\S]*?overflow-x:\s*clip;/.test(themeCssRes.text), 'ERP main container must use overflow-x: clip so no extra vertical side scrollbar is triggered');
+
+    const shellJsV11Res = await request(server, { path: '/erp-assets/js/erp-shell.js?v=11' });
+    assert.strictEqual(shellJsV11Res.status, 200, 'erp-shell.js?v=11 should be served');
+    assert(!shellJsV11Res.text.includes('attachScrollBar') && shellJsV11Res.text.includes('ensureScrollHost'), 'erp-shell.js removes floating hscroll bar while keeping horizontal scroll hosts on tables');
+    assert(!shellJsV11Res.text.includes('/api/notifications/mark-page-read') && shellJsV11Res.text.includes('acknowledgeVisitedPageBucket') && shellJsV11Res.text.includes('computeVisiblePageCounts'), 'Notifications clear from list only on click/mark-all while page badges clear on click, mark-all, or page visit');
+    assert(shellJsV11Res.text.includes('initErpTenDigitPhoneInputs'), 'erp-shell.js enforces 10-digit numeric phone inputs across all ERP panels');
+
+    const catCtrlV4Res = await request(server, { path: '/erp-assets/js/catalogue-controller.js?v=4' });
+    assert.strictEqual(catCtrlV4Res.status, 200, 'catalogue-controller.js?v=4 should be served');
+    assert(catCtrlV4Res.text.includes('document.body.appendChild(morePopover)') && catCtrlV4Res.text.includes('getInlineLimit'), 'Catalogue controller portals More Filters overlay onto document.body and adapts inline filters for tablet & mobile');
+
+    const adminDashTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'dashboard', 'index.ejs'), 'utf8');
+    assert(!adminDashTpl.includes('course.price'), 'Top Programs card must show only course name, training/internship category, and enrollment count (no price)');
+
+    assert(jarAdm.text.includes('erp-theme.css?v=7.4'), 'Admin dashboard renders with unified v7.4 theme');
+    assert(jarAdm.text.includes('admin-dash-card-head') && jarAdm.text.includes('Top Programs') && jarAdm.text.includes('Recent Registrations'), 'Admin dashboard includes compact mobile/tablet titles and inline buttons');
+    assert(jarEmp.text.includes('erp-theme.css?v=7.4'), 'Employee dashboard renders with unified v7.4 theme');
+    assert(!jarEmp.text.includes('#090D16'), 'Employee dashboard welcome banner must not use old dark #090D16 gradient');
+    assert(jarStu.text.includes('erp-theme.css?v=7.4'), 'Student dashboard renders with unified v7.4 theme');
+    assert(!jarStu.text.includes('#090D16'), 'Student dashboard welcome banner must not use old dark #090D16 gradient');
+
+    // Company footer section across all website pages & verify page
+    const rootDir = path.join(__dirname, '..', '..');
+    const footerFiles = [
+      'index.html', 'about.html', 'contact.html', 'detail.html',
+      'footer.html', 'services.html', 'training.html',
+      path.join('erp', 'views', 'website', 'verify-certificate.ejs')
+    ];
+    for (const relFile of footerFiles) {
+      const fSrc = fs.readFileSync(path.join(rootDir, relFile), 'utf8');
+      const m = fSrc.match(/<h3 class="footer-col-title">Company<\/h3>[\s\S]*?<ul class="footer-links">([\s\S]*?)<\/ul>/);
+      assert(m, `${relFile} must contain Company footer links list`);
+      const companyUl = m[1];
+      assert(companyUl.includes('href="/verify-certificate">Verify Certificate</a>'), `${relFile} Company footer must include Verify Certificate link`);
+      assert(!companyUl.includes('Careers') && !companyUl.includes('Partners'), `${relFile} Company footer must omit Careers and Partners links`);
+      assert(
+        companyUl.indexOf('Operating Model') < companyUl.indexOf('Verify Certificate') &&
+        companyUl.indexOf('Verify Certificate') < companyUl.indexOf('Contact Us'),
+        `${relFile} Company footer links must place Verify Certificate after Operating Model and before Contact Us`
+      );
+      if (relFile !== 'footer.html') {
+        assert(/class="nav-link(?:\s+active)?\s+nav-dropdown-trigger"[\s\S]*?<span>Courses<\/span>/.test(fSrc), `${relFile} desktop navbar dropdown trigger must label Courses`);
+      }
+    }
+    const mainJsSrc = fs.readFileSync(path.join(rootDir, 'js', 'main.js'), 'utf8');
+    assert(/class="mob-bnav-item\$\{isTraining \? ' active' : ''\}"[\s\S]*?<span>Courses<\/span>/.test(mainJsSrc), 'Mobile bottom nav mob-bnav-item must label Courses');
+
+    const adminAttTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'attendance', 'index.ejs'), 'utf8');
+    const adminEnrollTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'internships', 'index.ejs'), 'utf8');
+    const adminTasksTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'tasks', 'index.ejs'), 'utf8');
+    const empTasksTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'employee', 'tasks.ejs'), 'utf8');
+    assert(!adminAttTpl.includes('Live Synced across') && !adminAttTpl.includes('Mark Batch Holiday'), 'Admin attendance page removes Live Synced badge and Mark Batch Holiday button');
+    assert(!adminEnrollTpl.includes('Live Synced across'), 'Admin enrollments page removes Live Synced badge');
+    assert(!adminTasksTpl.includes('Employee Work Proofs'), 'Admin tasks page removes Employee Work Proofs & Deliverables card');
+    assert(!empTasksTpl.includes('Submitted Work Proofs'), 'Employee tasks page removes Submitted Work Proofs card');
+    console.log('✅ CHECK 16 PASS: Home-Page Light Interface Theme, Sky Gradients, Shimmer Button Animations, Company Footer, Courses Navbar & UI cleanups verified');
+
+    // CHECK 17: 10-Digit Phone Inputs, Modal Banner Removal & Syllabus Download Login Gate
+    const unauthSyllabusHtml = await request(server, {
+      path: '/public/syllabus/advanced-excel.pdf',
+      headers: { Accept: 'text/html' }
+    });
+    assert.strictEqual(unauthSyllabusHtml.status, 302, 'Unauthenticated browser syllabus download must redirect to login');
+    assert(
+      String(unauthSyllabusHtml.headers.location || '').startsWith('/login.html?reason=syllabus&returnTo='),
+      'Unauthenticated syllabus redirect must point to /login.html?reason=syllabus&returnTo=...'
+    );
+
+    const unauthSyllabusApi = await request(server, {
+      path: '/public/syllabus/advanced-excel.pdf',
+      headers: { Accept: 'application/json' }
+    });
+    assert.strictEqual(unauthSyllabusApi.status, 401, 'Unauthenticated JSON syllabus probe must return 401');
+    assert.strictEqual(unauthSyllabusApi.json && unauthSyllabusApi.json.success, false);
+    assert.strictEqual(unauthSyllabusApi.json && unauthSyllabusApi.json.loginUrl, '/login.html');
+
+    const authSyllabusRes = await request(server, {
+      path: '/public/syllabus/advanced-excel.pdf',
+      headers: { Cookie: cookieHeader }
+    });
+    assert.strictEqual(authSyllabusRes.status, 200, 'Authenticated syllabus PDF download must succeed with 200');
+    assert(String(authSyllabusRes.headers['content-type'] || '').includes('pdf'), 'Authenticated syllabus download must serve PDF');
+
+    const rootServerSrc = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
+    assert(rootServerSrc.includes("app.use(['/syllabus', '/public/syllabus'], requireSyllabusAuth)"), 'Website server.js must protect syllabus routes with requireSyllabusAuth');
+
+    const enrollHelperSrc = fs.readFileSync(path.join(rootDir, 'js', 'enrollment-form-helper.js'), 'utf8');
+    assert(!enrollHelperSrc.includes('We found your profile details on file'), 'Enrollment modal helper must not render modal-streamlined-student-banner');
+    assert(enrollHelperSrc.includes('Sign in with your Student Portal password to continue.'), 'Existing Student Account Detected tagline is concise and professional');
+
+    const detailJsSrc = fs.readFileSync(path.join(rootDir, 'js', 'detail.js'), 'utf8');
+    const detailHtmlSrc = fs.readFileSync(path.join(rootDir, 'detail.html'), 'utf8');
+    const trainingHtmlSrc = fs.readFileSync(path.join(rootDir, 'training.html'), 'utf8');
+    const applyHtmlSrc = fs.readFileSync(path.join(rootDir, 'apply.html'), 'utf8');
+    const loginHtmlSrc = fs.readFileSync(path.join(rootDir, 'login.html'), 'utf8');
+    const loginEjsSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'website', 'login.ejs'), 'utf8');
+
+    assert(mainJsSrc.includes('initWebsiteTenDigitPhoneInputs') && mainJsSrc.includes('aroxHandleSyllabusDownload'), 'main.js must enforce 10-digit website phone inputs and gated syllabus download prompt');
+    assert(mainJsSrc.includes('arox-syllabus-login-style') && mainJsSrc.includes('#161822') && mainJsSrc.includes('isBlackTheme'), 'Login Required syllabus prompt styles dark card colors only in black/dark theme while preserving light card');
+    assert(detailJsSrc.includes('aroxHandleSyllabusDownload') && trainingHtmlSrc.includes('aroxHandleSyllabusDownload'), 'Both detail page and training modal syllabus buttons must use aroxHandleSyllabusDownload');
+
+    for (const [fname, src] of [
+      ['apply.html', applyHtmlSrc],
+      ['detail.html', detailHtmlSrc],
+      ['training.html', trainingHtmlSrc],
+      ['login.html', loginHtmlSrc],
+      ['erp/views/website/login.ejs', loginEjsSrc]
+    ]) {
+      assert(src.includes('maxlength="10"') && src.includes('inputmode="numeric"') && src.includes('pattern="[0-9]{10}"'), `${fname} phone input(s) must enforce 10 numeric digits`);
+    }
+    assert(loginHtmlSrc.includes("params.get('reason') === 'syllabus'") && loginEjsSrc.includes("params.get('reason') === 'syllabus'"), 'Login pages must display login prompt notice when redirected from syllabus download');
+
+    const erpPhoneViews = [
+      path.join(__dirname, '..', 'views', 'admin', 'clients', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'employees', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'leads', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'profile', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'settings', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'students', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'students', 'show.ejs'),
+      path.join(__dirname, '..', 'views', 'admin', 'users', 'index.ejs'),
+      path.join(__dirname, '..', 'views', 'employee', 'call-reports.ejs'),
+      path.join(__dirname, '..', 'views', 'employee', 'clients.ejs'),
+      path.join(__dirname, '..', 'views', 'employee', 'leads.ejs'),
+      path.join(__dirname, '..', 'views', 'employee', 'profile.ejs'),
+      path.join(__dirname, '..', 'views', 'employee', 'settings.ejs'),
+      path.join(__dirname, '..', 'views', 'student', 'onboarding.ejs'),
+      path.join(__dirname, '..', 'views', 'student', 'profile.ejs')
+    ];
+    for (const vp of erpPhoneViews) {
+      const vSrc = fs.readFileSync(vp, 'utf8');
+      assert(vSrc.includes('maxlength="10"') && vSrc.includes('inputmode="numeric"') && vSrc.includes('pattern="[0-9]{10}"'), `${path.basename(vp)} phone input must enforce 10 numeric digits`);
+    }
+
+    const adminEmpsTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'employees', 'index.ejs'), 'utf8');
+    const adminStudentsTpl = fs.readFileSync(path.join(__dirname, '..', 'views', 'admin', 'students', 'index.ejs'), 'utf8');
+    assert(adminEmpsTpl.includes('flex-wrap: nowrap; justify-content: flex-end;'), 'Staff & Trainer Roster table keeps action buttons on a single line');
+    assert(adminTasksTpl.includes('Document Attachment') && adminTasksTpl.includes('External Link'), 'Admin tasks table places Document Attachment and External Link in individual columns');
+    assert(adminStudentsTpl.includes('openAdminResetPasswordModal'), 'Admin students directory includes quick Reset Password action');
+    assert(applyHtmlSrc.includes('id="applyPasswordGroup"') && detailHtmlSrc.includes('id="modal-password-group"') && trainingHtmlSrc.includes('id="modal-password-group"') && trainingHtmlSrc.includes('id="quick-modal-password-group"'), 'All 4-step enrollment forms render Create Password input immediately below Email for new guest accounts');
+    assert(!enrollHelperSrc.includes('Student Portal Login Credentials') && !enrollHelperSrc.includes('Default Password') && !detailJsSrc.includes('Student Portal Login:') && !trainingHtmlSrc.includes('Student Portal Login Credentials') && !applyHtmlSrc.includes('Your Login Credentials'), 'Success cards omit Student Portal Login Credentials and Default Password blocks');
+
+    // Forgot Password -> Admin Notification -> Admin Password Reset -> Student Login with New Password
+    const forgotRes = await request(server, { method: 'POST', path: '/api/auth/forgot-password' }, { email: applyEmail1 });
+    assert.strictEqual(forgotRes.status, 200);
+    assert(String(forgotRes.json && forgotRes.json.message || '').includes('Admin'), 'Forgot password response confirms request sent to Admin');
+    const adminForgotNotifs = await request(server, { path: '/api/notifications', headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' } });
+    assert.strictEqual(adminForgotNotifs.status, 200);
+    const forgotNotif = (adminForgotNotifs.json.notifications || []).find(n => n.event_type === 'security:forgot_password' && (n.message || '').includes(applyStuRow.student_id));
+    assert(forgotNotif, 'Admin receives Password Reset Request notification for student');
+    assert.strictEqual(forgotNotif.target_url, `/admin/students/${applyStuRow.id}`, 'Forgot password notification links directly to student profile');
+
+    const adminUpdatedPass = 'AdminUpdated#2026';
+    const adminChangePassRes = await request(server, {
+      method: 'POST',
+      path: `/admin/students/${applyStuRow.id}/reset-password`,
+      headers: { Authorization: `Bearer ${adminToken}`, 'X-Role': 'admin' }
+    }, { new_password: adminUpdatedPass });
+    assert.strictEqual(adminChangePassRes.status, 200, 'Admin changes forgotten student password');
+
+    const stuNewPassLoginRes = await request(server, { method: 'POST', path: '/api/auth/login' }, {
+      email: applyEmail1, password: adminUpdatedPass, role: 'student'
+    });
+    assert.strictEqual(stuNewPassLoginRes.status, 200, 'Student logs in with Admin-changed password');
+    console.log('✅ CHECK 17 PASS: 10-Digit Phone Inputs, Modal Banner Removal, Syllabus Gate, New-Account Password Field & Forgot-Password Admin Flow verified');
+
+    console.log('\n🎉 ALL 17 REQUIREMENTS & RBAC CHECKS PASSED SUCCESSFULLY!\n');
   } finally {
     try {
       const CertificateModel = require('../models/Certificate');
@@ -1845,7 +2069,7 @@ async function runSuite() {
       try { db.prepare('DELETE FROM reviews WHERE id = ?').run(rid); } catch (e) {}
     }
     for (const rid of createdRegIds) {
-      try { db.prepare('DELETE FROM registrations WHERE registration_id = ?').run(rid); } catch (e) {}
+      try { db.prepare('DELETE FROM registrations WHERE id = ? OR registration_id = ?').run(rid, String(rid)); } catch (e) {}
     }
     for (const sid of createdStudentIds) {
       try { db.prepare('DELETE FROM students WHERE id = ?').run(sid); } catch (e) {}

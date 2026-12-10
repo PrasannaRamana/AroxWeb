@@ -236,20 +236,24 @@
             z-index: 2;
             width: 100%;
             height: 100%;
-            padding: 50px 80px;
+            padding: 36px 76px 34px 76px;
             display: flex;
             flex-direction: column;
+            justify-content: space-between;
         }
 
         .top-section {
             display: flex;
             justify-content: center;
-            margin-bottom: 20px;
+            align-items: center;
+            margin-top: -18px;
+            margin-bottom: -22px;
         }
 
         .cert-logo {
-            max-height: 300px;
-            max-width: 300px;
+            height: 170px;
+            width: auto;
+            max-width: 420px;
             object-fit: contain;
             display: block;
         }
@@ -257,14 +261,18 @@
         .middle-section {
             text-align: center;
             flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
         }
 
         .cert-title {
             font-family: 'Cinzel', serif;
             color: var(--primary-blue);
-            font-size: 3rem;
+            font-size: 2.75rem;
             font-weight: 700;
-            margin-top: 5px;
+            margin-top: 0;
             letter-spacing: 2px;
         }
 
@@ -272,7 +280,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 20px;
+            margin-bottom: 14px;
             gap: 15px;
         }
 
@@ -317,7 +325,8 @@
 
         /* Name Line */
         .cert-name-wrapper {
-            margin: 25px auto 20px auto;
+            margin: 14px auto 12px auto;
+            width: 100%;
         }
 
         .cert-name {
@@ -339,15 +348,15 @@
         .cert-for {
             color: #555;
             font-size: 1rem;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
 
         .cert-project-wrapper {
             display: flex;
             justify-content: center;
-            align-items: flex-end;
-            width: 60%;
-            margin: 0 auto 15px auto;
+            align-items: center;
+            width: 78%;
+            margin: 0 auto 12px auto;
             color: var(--primary-orange);
         }
 
@@ -375,7 +384,7 @@
         .cert-duration {
             color: #555;
             font-size: 1rem;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         .cert-date-inline {
@@ -397,16 +406,18 @@
         .cert-appreciation {
             color: #666;
             font-size: 0.9rem;
-            line-height: 1.6;
-            margin-top: 10px;
+            line-height: 1.55;
+            margin-top: 4px;
+            margin-bottom: 6px;
         }
 
         .bottom-section {
             display: flex;
-            justify-content: start;
+            justify-content: space-between;
             align-items: flex-end;
-            margin-top: auto;
-            padding: 0 80px;
+            width: 100%;
+            margin-top: 6px;
+            padding: 0 28px 6px 28px;
         }
 
         .ceo-col,
@@ -416,27 +427,30 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            width: 200px;
-            margin-left: -20px;
-            margin-top: 20px;
+            text-align: center;
+            width: 190px;
+            margin-left: 0;
+            margin-top: 0;
         }
 
         .signature-wrap {
-            height: 70px;
+            height: 68px;
             width: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
             position: relative;
         }
 
         .ceo-sign {
-            max-height: 100px;
+            max-height: 74px;
+            object-fit: contain;
         }
 
         .trainer-sign {
-            max-height: 70px;
+            max-height: 64px;
+            object-fit: contain;
         }
 
         .name-title,
@@ -635,27 +649,27 @@
 
                 <div class="form-group">
                     <label for="cert-id-input">Certificate ID</label>
-                    <input type="text" id="cert-id-input" value="ATX-PC-2026-0001">
+                    <input type="text" id="cert-id-input" placeholder="e.g., ATX-PC-2026-0001">
                 </div>
                 <div class="form-group">
                     <label for="issue-date-input">Date of Issue</label>
-                    <input type="text" id="issue-date-input" value="04 August 2026">
+                    <input type="text" id="issue-date-input" placeholder="e.g., 04 August 2026">
                 </div>
                 <div class="form-group">
                     <label for="name-input">Student Name</label>
-                    <input type="text" id="name-input" value="Student Name">
+                    <input type="text" id="name-input" placeholder="Enter student full name">
                 </div>
                 <div class="form-group">
                     <label for="project-input">Project Title</label>
-                    <input type="text" id="project-input" value="Project Title Here">
+                    <input type="text" id="project-input" placeholder="Enter project title">
                 </div>
                 <div class="form-group">
                     <label for="start-date-input">Start Date</label>
-                    <input type="text" id="start-date-input" value="January 2026">
+                    <input type="text" id="start-date-input" placeholder="e.g., January 2026">
                 </div>
                 <div class="form-group">
                     <label for="end-date-input">End Date</label>
-                    <input type="text" id="end-date-input" value="June 2026">
+                    <input type="text" id="end-date-input" placeholder="e.g., June 2026">
                 </div>
             </form>
         </aside>
@@ -682,8 +696,7 @@
                             <p class="cert-presented">THIS CERTIFICATE IS PROUDLY PRESENTED TO</p>
 
                             <div class="cert-name-wrapper">
-                                <h3 class="cert-name" id="cert-name-val" contenteditable="true" spellcheck="false">
-                                    Student Name</h3>
+                                <h3 class="cert-name" id="cert-name-val" contenteditable="true" spellcheck="false">[Student Name]</h3>
                             </div>
 
                             <p class="cert-for">for successfully completing the project titled</p>
@@ -691,15 +704,15 @@
                             <div class="cert-project-wrapper">
                                 <div class="project-title-container">
                                     <span class="cert-project-title" id="cert-project-val" contenteditable="true"
-                                        spellcheck="false">Project Title Here</span>
+                                        spellcheck="false">[PROJECT TITLE]</span>
                                 </div>
                             </div>
 
                             <p class="cert-duration">
                                 at Arox Tech from <span class="cert-date-inline" id="cert-start-date-val"
-                                    contenteditable="true" spellcheck="false">January 2026</span> to <span
+                                    contenteditable="true" spellcheck="false">[START DATE]</span> to <span
                                     class="cert-date-inline" id="cert-end-date-val" contenteditable="true"
-                                    spellcheck="false">June 2026</span>.
+                                    spellcheck="false">[END DATE]</span>.
                             </p>
                             <p class="cert-appreciation">
                                 We appreciate your dedication, hard work, and valuable contributions<br>
@@ -715,7 +728,7 @@
                                 <div class="cert-meta-item">
                                     <span class="meta-label">DATE OF ISSUE</span>
                                     <span class="meta-value" id="cert-issue-date-val" contenteditable="true"
-                                        spellcheck="false">04 August 2026</span>
+                                        spellcheck="false">[DATE OF ISSUE]</span>
                                 </div>
                             </div>
 
@@ -736,7 +749,7 @@
                                 <div class="cert-meta-item cert-id-qr">
                                     <span class="meta-label">CERTIFICATE ID</span>
                                     <span class="meta-value" id="cert-id-val" contenteditable="true"
-                                        spellcheck="false">ATX-PC-2026-0001</span>
+                                        spellcheck="false">[CERTIFICATE ID]</span>
                                 </div>
                             </div>
 
@@ -764,16 +777,35 @@
     
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            // Initialize QR Code
+            // Initialize & Sync QR Code to /verify-certificate?id=...
             const qrContainer = document.getElementById('qr-code');
-            new QRCode(qrContainer, {
-                text: "https://arox.tech/certificate-verify",
-                width: 70,
-                height: 70,
-                colorDark: "#0b1c3b",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.H
-            });
+            const buildProjectVerifyUrl = (certId, customUrl) => {
+                const origin = (window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : 'https://aroxtech.in';
+                const cleanId = String(certId || '').trim();
+                if (customUrl && /^https?:/i.test(String(customUrl))) {
+                    return String(customUrl);
+                }
+                return cleanId
+                    ? `${origin}/verify-certificate?id=${encodeURIComponent(cleanId)}`
+                    : `${origin}/verify-certificate`;
+            };
+            const updateProjectQR = (certId, customUrl) => {
+                if (!qrContainer) return;
+                qrContainer.innerHTML = '';
+                new QRCode(qrContainer, {
+                    text: buildProjectVerifyUrl(certId, customUrl),
+                    width: 70,
+                    height: 70,
+                    colorDark: "#0b1c3b",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            };
+            const initialCertEl = document.getElementById('cert-id-input');
+            updateProjectQR(initialCertEl ? initialCertEl.value : '');
+            if (initialCertEl) {
+                initialCertEl.addEventListener('input', () => updateProjectQR(initialCertEl.value));
+            }
 
             const preloader = document.getElementById('preloader');
             const certificate = document.getElementById('certificate');
@@ -781,19 +813,22 @@
             const downloadPdfBtn = document.getElementById('download-pdf-btn');
             const printBtn = document.getElementById('print-btn');
 
-            // Input syncing logic with two-way binding for contenteditable
-            const syncInput = (inputId, targetId) => {
+            // Input syncing logic with two-way binding for contenteditable and placeholder fallback
+            const syncInput = (inputId, targetId, placeholderText) => {
                 const input = document.getElementById(inputId);
                 const target = document.getElementById(targetId);
 
                 if (input && target) {
+                    const updateTarget = () => {
+                        const val = (input.value || '').trim();
+                        target.textContent = val || placeholderText;
+                    };
                     // Form to Preview
-                    input.addEventListener('input', (e) => {
-                        target.textContent = e.target.value;
-                    });
+                    input.addEventListener('input', updateTarget);
+                    updateTarget();
                     // Preview to Form
                     target.addEventListener('input', (e) => {
-                        input.value = e.target.textContent;
+                        input.value = e.target.textContent === placeholderText ? '' : e.target.textContent;
                     });
                     // Prevent enter key adding newlines
                     target.addEventListener('keydown', (e) => {
@@ -805,12 +840,12 @@
                 }
             };
 
-            syncInput('cert-id-input', 'cert-id-val');
-            syncInput('issue-date-input', 'cert-issue-date-val');
-            syncInput('name-input', 'cert-name-val');
-            syncInput('project-input', 'cert-project-val');
-            syncInput('start-date-input', 'cert-start-date-val');
-            syncInput('end-date-input', 'cert-end-date-val');
+            syncInput('cert-id-input', 'cert-id-val', '[CERTIFICATE ID]');
+            syncInput('issue-date-input', 'cert-issue-date-val', '[DATE OF ISSUE]');
+            syncInput('name-input', 'cert-name-val', '[Student Name]');
+            syncInput('project-input', 'cert-project-val', '[PROJECT TITLE]');
+            syncInput('start-date-input', 'cert-start-date-val', '[START DATE]');
+            syncInput('end-date-input', 'cert-end-date-val', '[END DATE]');
 
             // Dynamic scale to fit preview perfectly
             const resizeCertificate = () => {
@@ -914,6 +949,9 @@
                     alert("There was an error generating the PDF. Please try again.");
                 } finally {
                     togglePreloader(false);
+                    if (window.parent && window.parent !== window) {
+                        window.parent.postMessage({ type: 'AROX_EXPORT_DONE' }, '*');
+                    }
                 }
             });
 
@@ -942,6 +980,14 @@
                     appContainer.style.flexDirection = 'column';
                     appContainer.style.padding = '0';
                 }
+                const pv = document.querySelector('.preview-viewport');
+                if (pv) {
+                    pv.style.padding = '0';
+                    pv.style.overflow = 'hidden';
+                }
+                document.documentElement.style.overflow = 'hidden';
+                document.body.style.overflow = 'hidden';
+                resizeCertificate();
 
                 window.addEventListener('message', (event) => {
                     if (event.data.type === 'UPDATE_DATA') {
@@ -957,6 +1003,9 @@
                                     el.dispatchEvent(new Event('input'));
                                 }
                             }
+                        }
+                        if (d['cert-id-input'] || d.verifyUrl) {
+                            updateProjectQR(d['cert-id-input'] || (document.getElementById('cert-id-input') || {}).value, d.verifyUrl);
                         }
                     } else if (event.data.type === 'EXPORT_PDF') {
                         downloadPdfBtn.click();

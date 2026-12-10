@@ -216,18 +216,51 @@ router.post('/:id/reject', roleGuard('admin', 'super_admin'), (req, res) => {
 router.post('/', roleGuard('admin', 'super_admin'), async (req, res) => {
   try {
     const db = getDb();
-    const {
-      registration_id,
-      student_id,
-      course_id,
-      certId,
-      certificate_id,
-      issueDate,
-      issue_date,
-      override,
-      domain,
-      course
-    } = req.body;
+      const {
+        registration_id,
+        student_id,
+        course_id,
+        certType,
+        type,
+        certId,
+        certificate_id,
+        issueDate,
+        issue_date,
+        override,
+        domain,
+        course,
+        title,
+        metadata
+      } = req.body;
+
+      const requestedType = String(certType || type || 'completion').trim().toLowerCase();
+      const shouldUseGeneratorFlow = Boolean(certType || type || registration_id || student_id);
+
+      if (shouldUseGeneratorFlow) {
+        const issuedTyped = await certificateService.issueCredentialFromGenerator({
+          studentId: student_id ? parseInt(student_id, 10) : null,
+          registrationId: registration_id ? parseInt(registration_id, 10) : null,
+          courseId: course_id ? parseInt(course_id, 10) : null,
+          certType: requestedType,
+          certCode: certId || certificate_id,
+          title: title || domain || course,
+          issueDate: issueDate || issue_date,
+          metadata: metadata && typeof metadata === 'object' ? metadata : {},
+          adminUser: req.user,
+          req,
+          originUrl: getOriginUrl(req)
+        });
+        if (!issuedTyped.ok) {
+          return res.status(issuedTyped.status || 400).json({ success: false, code: issuedTyped.code, message: issuedTyped.message });
+        }
+        return res.json({
+          success: true,
+          message: 'Credential issued and sent to Student Portal!',
+          data: issuedTyped.certificate,
+          certId: issuedTyped.certificate.certificate_id,
+          artifacts: issuedTyped.artifacts
+        });
+      }
 
     if (registration_id) {
       const direct = await certificateService.approveRegistrationDirect(
@@ -239,6 +272,7 @@ router.post('/', roleGuard('admin', 'super_admin'), async (req, res) => {
           reissue: req.body && (req.body.reissue === true || req.body.reissue === 'true'),
           issueDate: issueDate || issue_date,
           customCertCode: certId || certificate_id,
+          metadata: metadata && typeof metadata === 'object' ? metadata : undefined,
           originUrl: getOriginUrl(req)
         }
       );
@@ -285,6 +319,7 @@ router.post('/', roleGuard('admin', 'super_admin'), async (req, res) => {
           reissue: reissueFlag,
           issueDate: issueDate || issue_date,
           customCertCode: certId || certificate_id,
+          metadata: metadata && typeof metadata === 'object' ? metadata : undefined,
           originUrl: getOriginUrl(req)
         }
       );
@@ -390,11 +425,13 @@ router.get('/:id/download', roleGuard('student', 'admin', 'super_admin'), async 
 
     const format = String(req.query.format || 'pdf').toLowerCase() === 'png' ? 'png' : 'pdf';
     const rawDocType = String(req.query.docType || '').trim().toLowerCase();
-    const allowedDocTypes = ['internship', 'training', 'attendance', 'project', 'completion'];
+    const allowedDocTypes = ['internship', 'training', 'attendance', 'project', 'completion', 'offer_letter'];
     if (rawDocType && !allowedDocTypes.includes(rawDocType)) {
       return res.status(400).json({ success: false, message: 'Invalid certificate document type.' });
     }
-    if (req.user.role === 'student' && rawDocType && cert.registration_id) {
+    const certBaseType = String(cert.type || '').toLowerCase();
+    const isDirectCompletionMatch = certBaseType === 'completion' && ['completion', 'internship', 'training'].includes(rawDocType);
+    if (req.user.role === 'student' && rawDocType && rawDocType !== 'offer_letter' && cert.registration_id && certBaseType !== rawDocType && !isDirectCompletionMatch) {
       const regMeta = db.prepare('SELECT requirements, program_type FROM registrations WHERE id = ?').get(cert.registration_id);
       const rawReq = regMeta && regMeta.requirements ? String(regMeta.requirements).trim().toLowerCase() : '';
       const regProgType = regMeta && regMeta.program_type ? String(regMeta.program_type).trim().toLowerCase() : '';

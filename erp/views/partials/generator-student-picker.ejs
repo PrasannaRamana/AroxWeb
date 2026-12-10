@@ -1,0 +1,729 @@
+<%
+  const _students = typeof students !== 'undefined' && Array.isArray(students) ? students : [];
+  const _nextSerial = typeof nextCertSerial !== 'undefined' ? String(nextCertSerial) : '0001';
+  const _todayIST = typeof todayIST !== 'undefined' ? String(todayIST) : new Date().toISOString().slice(0, 10);
+  const _docType = typeof generatorDocType !== 'undefined' ? String(generatorDocType).trim().toLowerCase() : 'completion';
+%>
+<div style="margin-bottom: 16px; position: relative;" id="generatorStudentPickerWrap">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+    <label for="studentSearchInput" style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin: 0;">Search Student *</label>
+    <span id="studentSearchCount" style="font-size: 11px; color: var(--erp-text-secondary);"><%= _students.length %> student(s)</span>
+  </div>
+
+  <div style="position: relative;">
+    <input
+      type="text"
+      id="studentSearchInput"
+      class="erp-input"
+      placeholder="Search by name, ST-ID, college, email, phone..."
+      autocomplete="off"
+      style="font-size: 13px; padding-right: 32px;"
+    >
+    <input type="hidden" id="selectedStudentId" value="">
+    <button
+      type="button"
+      id="studentSearchClearBtn"
+      title="Clear selected student"
+      style="display: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--erp-text-secondary); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px;"
+    >&times;</button>
+    <div
+      id="studentSearchResults"
+      style="display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; background: var(--erp-bg); border: 1px solid var(--erp-border); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); z-index: 50;"
+    ></div>
+  </div>
+
+  <!-- Live Eligibility Notice (Requirement + Course Payment Check) -->
+  <div id="generatorValidationNotice" role="status" aria-live="polite" style="display: none; margin-top: 10px; padding: 11px 13px; border-radius: 8px; font-size: 12.5px; line-height: 1.45;"></div>
+</div>
+
+<div
+  id="studentsData"
+  style="display: none;"
+  data-students="<%= Buffer.from(JSON.stringify(_students)).toString('base64') %>"
+  data-next-serial="<%= _nextSerial %>"
+  data-today-ist="<%= _todayIST %>"
+  data-doc-type="<%= _docType %>"
+></div>
+
+<script>
+(function() {
+  var MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  function decodeStudentsPayload() {
+    var el = document.getElementById('studentsData');
+    if (!el) return { list: [], nextSerial: '0001', todayIST: '' };
+    var raw = el.getAttribute('data-students') || '';
+    var list = [];
+    if (raw) {
+      try {
+        var bin = atob(raw);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var jsonStr = typeof TextDecoder !== 'undefined' ? new TextDecoder().decode(bytes) : bin;
+        list = JSON.parse(jsonStr);
+      } catch (e) {
+        try { list = JSON.parse(atob(raw)); } catch (_) { list = []; }
+      }
+    }
+    return {
+      list: Array.isArray(list) ? list : [],
+      nextSerial: el.getAttribute('data-next-serial') || '0001',
+      todayIST: el.getAttribute('data-today-ist') || new Date().toISOString().slice(0, 10),
+      docType: el.getAttribute('data-doc-type') || 'completion'
+    };
+  }
+
+  var payload = decodeStudentsPayload();
+  var studentList = payload.list;
+  var studentMap = {};
+  studentList.forEach(function(s) {
+    var fullName = ((s.first_name || '') + ' ' + (s.last_name || '')).trim();
+    var enrollments = Array.isArray(s.enrollments) ? s.enrollments : [];
+    var searchBlob = [
+      fullName,
+      s.student_id || '',
+      s.college || '',
+      s.department || '',
+      s.email || '',
+      s.phone || '',
+      s.city || '',
+      s.course_title || '',
+      s.batch_name || '',
+      enrollments.map(function(e) { return (e.course_title || '') + ' ' + (e.batch_name || '') + ' ' + (e.registration_code || ''); }).join(' ')
+    ].join(' ').toLowerCase();
+
+    studentMap[s.id] = {
+      raw: s,
+      id: s.id,
+      student_id: s.student_id || '',
+      name: fullName,
+      displayLabel: fullName + (s.student_id ? (' (' + s.student_id + ')') : ''),
+      email: s.email || '',
+      phone: s.phone || '',
+      college: s.college || '',
+      department: s.department || '',
+      year_of_study: s.year_of_study || '',
+      city: s.city || '',
+      state: s.state || '',
+      address: [s.college, s.city, s.state].filter(Boolean).join(', '),
+      enrolling_year: s.enrolling_year || String(new Date().getFullYear()),
+      enrollments: enrollments,
+      searchBlob: searchBlob
+    };
+  });
+
+  function toIsoDate(val) {
+    if (!val) return '';
+    var s = String(val).trim();
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+    var dt = new Date(s);
+    return Number.isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
+  }
+
+  function formatPrettyDate(val) {
+    var iso = toIsoDate(val);
+    if (!iso) return val ? String(val) : '';
+    var parts = iso.split('-');
+    var mIdx = parseInt(parts[1], 10) - 1;
+    if (!MONTHS[mIdx]) return iso;
+    return parts[2] + ' ' + MONTHS[mIdx] + ' ' + parts[0];
+  }
+
+  function formatMonthYear(val) {
+    var iso = toIsoDate(val);
+    if (!iso) return val ? String(val) : '';
+    var parts = iso.split('-');
+    var mIdx = parseInt(parts[1], 10) - 1;
+    if (!MONTHS[mIdx]) return iso;
+    return MONTHS[mIdx] + ' ' + parts[0];
+  }
+
+  function computeDaysCount(startIso, endIso, durationDays, courseDuration) {
+    var parsedDays = parseInt(durationDays, 10);
+    if (!Number.isNaN(parsedDays) && parsedDays > 0) return parsedDays;
+    if (startIso && endIso) {
+      var s = new Date(startIso + 'T00:00:00Z');
+      var e = new Date(endIso + 'T00:00:00Z');
+      if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e >= s) {
+        return Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+      }
+    }
+    var m = String(courseDuration || '').match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : '';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  var REQ_LABELS = {
+    'course certificate': 'Course Certificate',
+    'completion': 'Course Certificate',
+    'internship certificate': 'Internship Certificate',
+    'internship report': 'Internship Report',
+    'internship_report': 'Internship Report',
+    'project certificate': 'Project Certificate',
+    'project': 'Project Certificate',
+    'attendance': 'Attendance',
+    'attendance certificate': 'Attendance',
+    'offer_letter': 'Offer Letter',
+    'offer letter': 'Offer Letter'
+  };
+
+  function parseRequirementsList(rawReqs) {
+    if (!rawReqs) return [];
+    var items = [];
+    if (Array.isArray(rawReqs)) {
+      items = rawReqs;
+    } else {
+      var str = String(rawReqs).trim();
+      if (!str) return [];
+      if (str.charAt(0) === '[') {
+        try {
+          var parsed = JSON.parse(str);
+          if (Array.isArray(parsed)) items = parsed;
+        } catch (e) {}
+      }
+      if (!items.length) items = str.split(/[\n,;]+/);
+    }
+    var seen = {};
+    var out = [];
+    items.forEach(function(it) {
+      var clean = String(it || '').trim();
+      if (!clean) return;
+      var norm = clean.toLowerCase().replace(/\s+/g, ' ');
+      var label = REQ_LABELS[norm] || clean;
+      var key = label.toLowerCase();
+      if (!seen[key]) {
+        seen[key] = true;
+        out.push(label);
+      }
+    });
+    return out;
+  }
+
+  function renderSelectedRequirements() {
+    // Requirements Needed card removed from credential detail page
+  }
+
+  function clearSelectedRequirements() {
+    var noticeEl = document.getElementById('generatorValidationNotice');
+    var issueBtn = document.getElementById('issueCredentialBtn');
+    if (noticeEl) {
+      noticeEl.style.display = 'none';
+      noticeEl.innerHTML = '';
+    }
+    if (issueBtn) {
+      issueBtn.disabled = false;
+      issueBtn.style.opacity = '';
+      issueBtn.style.cursor = 'pointer';
+      issueBtn.title = '';
+    }
+  }
+
+  function normalizeRawReqTokens(rawReqs) {
+    if (!rawReqs) return [];
+    var items = [];
+    if (Array.isArray(rawReqs)) {
+      items = rawReqs;
+    } else {
+      var str = String(rawReqs).trim();
+      if (!str) return [];
+      if (str.charAt(0) === '[') {
+        try {
+          var parsed = JSON.parse(str);
+          if (Array.isArray(parsed)) items = parsed;
+        } catch (e) {}
+      }
+      if (!items.length) items = str.split(/[\n,;]+/);
+    }
+    return items.map(function(x) { return String(x || '').trim().toLowerCase().replace(/\s+/g, ' '); }).filter(Boolean);
+  }
+
+  function evaluateCredentialGate(info) {
+    var docType = payload.docType || 'completion';
+    if (docType === 'offer_letter') {
+      return {
+        ok: true,
+        unrestricted: true,
+        code: 'READY_UNRESTRICTED',
+        title: 'Ready to Issue',
+        message: ''
+      };
+    }
+    var progType = String((info && info.program_type) || 'training').toLowerCase();
+    var docLabelMap = {
+      completion: progType === 'internship' ? 'Certificate of Internship' : 'Course Completion Certificate',
+      project: 'Project Completion Certificate',
+      offer_letter: 'Offer Letter',
+      attendance: 'Attendance Certificate'
+    };
+    var addReqTokenMap = {
+      completion: 'Course Certificate',
+      project: 'Project Certificate',
+      attendance: 'Attendance'
+    };
+    var docLabel = docLabelMap[docType] || 'Certificate';
+    var addReqLabel = addReqTokenMap[docType] || 'Course Certificate';
+    var courseTitle = (info && info.course_title) || 'selected course';
+
+    var tokens = normalizeRawReqTokens(info && info.requirements);
+    var rules = {
+      completion: ['course certificate', 'completion', 'completion certificate', 'internship certificate', 'internship report', 'internship_report', 'training certificate', 'internship', 'training'],
+      project: ['project certificate', 'project', 'project completion certificate'],
+      offer_letter: ['offer letter', 'offer_letter', 'offerletter', 'offer'],
+      attendance: ['attendance', 'attendance certificate', 'attendance sheet']
+    };
+    var accepted = rules[docType] || rules.completion;
+    var reqMatched = tokens.some(function(tok) { return accepted.indexOf(tok) !== -1; });
+
+    var totalAmt = Number((info && info.total_amount) || 0);
+    var paidAmt = Number((info && info.paid_amount) || 0);
+    var balAmt = Number((info && info.balance_amount !== undefined && info.balance_amount !== null) ? info.balance_amount : Math.max(0, totalAmt - paidAmt));
+    var paymentCleared = Boolean(info && info.payment_cleared) || (totalAmt > 0 && balAmt <= 0 && paidAmt >= totalAmt);
+
+    if (!reqMatched && paymentCleared) {
+      return {
+        ok: false,
+        canAddRequirement: true,
+        addReqLabel: addReqLabel,
+        regId: (info && info.reg_id) || '',
+        code: 'REQUIREMENT_NOT_MENTIONED',
+        title: 'Document Not Mentioned in Student Requirements',
+        message: 'No dues pending. Select below to add ' + addReqLabel + ' to "' + courseTitle + '".'
+      };
+    }
+
+    if (!reqMatched && !paymentCleared) {
+      return {
+        ok: false,
+        code: 'PAYMENT_AND_REQUIREMENT_MISSING',
+        title: 'Pending Payment & Not in Required Certificates',
+        message: totalAmt <= 0
+          ? (docLabel + ' is not in requirements and course fee is pending.')
+          : (docLabel + ' is not in requirements and ₹' + balAmt.toLocaleString('en-IN') + ' fee is still due.')
+      };
+    }
+
+    if (totalAmt <= 0) {
+      return {
+        ok: false,
+        code: 'PAYMENT_NOT_SET',
+        title: 'Pending Course Fee',
+        message: 'Course fee for "' + courseTitle + '" is not configured/paid yet.'
+      };
+    }
+
+    if (!paymentCleared) {
+      return {
+        ok: false,
+        code: 'PAYMENT_NOT_FULLY_PAID',
+        title: 'Pending Course Fee Due',
+        message: 'Due: ₹' + balAmt.toLocaleString('en-IN') + ' (Paid ₹' + paidAmt.toLocaleString('en-IN') + ' / ₹' + totalAmt.toLocaleString('en-IN') + ').'
+      };
+    }
+
+    return {
+      ok: true,
+      code: 'READY',
+      title: 'Verified & Ready to Issue',
+      message: docLabel + ' required & fee (₹' + totalAmt.toLocaleString('en-IN') + ') cleared.'
+    };
+  }
+
+  async function confirmAddCourseRequirement(opt, reqTokenToAdd, confirmBtn) {
+    if (!opt || !reqTokenToAdd) return;
+    var regId = opt.getAttribute('data-reg-id') || opt.value || '';
+    if (!regId) return;
+    var existing = parseRequirementsList(opt.getAttribute('data-requirements') || '');
+    var lowerList = existing.map(function(x) { return String(x).toLowerCase(); });
+    if (lowerList.indexOf(reqTokenToAdd.toLowerCase()) === -1) {
+      existing.push(reqTokenToAdd);
+    }
+    var updatedReqStr = existing.join(', ');
+    var origLabel = confirmBtn ? confirmBtn.textContent : 'Confirm';
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Saving...';
+    }
+    try {
+      var res = await fetch('/api/registrations/' + encodeURIComponent(regId), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify({ requirements: updatedReqStr })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error((data && data.message) || 'Failed to add certificate to course requirements.');
+      }
+      opt.setAttribute('data-requirements', updatedReqStr);
+      var stuId = (document.getElementById('selectedStudentId') || {}).value || '';
+      var rec = stuId ? studentMap[stuId] : null;
+      if (rec && Array.isArray(rec.enrollments)) {
+        rec.enrollments.forEach(function(en) {
+          if (String(en.registration_id) === String(regId)) {
+            en.requirements = updatedReqStr;
+          }
+        });
+      }
+      evaluateOptionEl(opt);
+    } catch (err) {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = origLabel;
+      }
+      alert(err.message || 'Unable to update course requirements.');
+    }
+  }
+
+  function renderValidationNotice(statusObj, opt) {
+    var noticeEl = document.getElementById('generatorValidationNotice');
+    var issueBtn = document.getElementById('issueCredentialBtn');
+    if (!noticeEl) return;
+
+    if (!statusObj) {
+      noticeEl.style.display = 'none';
+      noticeEl.innerHTML = '';
+      if (issueBtn) {
+        issueBtn.disabled = false;
+        issueBtn.style.opacity = '';
+        issueBtn.style.cursor = 'pointer';
+        issueBtn.title = '';
+      }
+      return;
+    }
+
+    var isReady = Boolean(statusObj.ok);
+    var isReqOnlyMissing = statusObj.code === 'REQUIREMENT_NOT_MENTIONED';
+    var bg = isReady ? '#ECFDF5' : (isReqOnlyMissing ? '#FFFBEB' : '#FEF2F2');
+    var border = isReady ? '#A7F3D0' : (isReqOnlyMissing ? '#FCD34D' : '#FECACA');
+    var titleColor = isReady ? '#065F46' : (isReqOnlyMissing ? '#92400E' : '#991B1B');
+    var bodyColor = isReady ? '#047857' : (isReqOnlyMissing ? '#B45309' : '#B91C1C');
+    var iconGlyph = isReady ? '&#10004;' : (isReqOnlyMissing ? '&#9888;' : '&#10006;');
+
+    var addActionHtml = '';
+    if (statusObj.canAddRequirement && statusObj.addReqLabel) {
+      addActionHtml =
+        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #FCD34D;">'
+        + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#78350F;cursor:pointer;margin:0;">'
+        + '<input type="checkbox" id="genAddReqCheckbox" style="cursor:pointer;"> Add ' + escapeHtml(statusObj.addReqLabel) + ' to this course'
+        + '</label>'
+        + '<button type="button" id="genAddReqConfirmBtn" disabled class="erp-btn erp-btn-primary" style="padding:4px 12px;font-size:11.5px;font-weight:700;opacity:0.55;cursor:not-allowed;">Confirm</button>'
+        + '</div>';
+    }
+
+    noticeEl.style.background = bg;
+    noticeEl.style.border = '1px solid ' + border;
+    noticeEl.innerHTML =
+      '<div style="display:flex;align-items:flex-start;gap:8px;">'
+      + '<span style="font-size:14px;line-height:1.2;color:' + titleColor + ';flex-shrink:0;">' + iconGlyph + '</span>'
+      + '<div style="flex:1;min-width:0;">'
+      + '<div style="font-weight:700;color:' + titleColor + ';margin-bottom:2px;">' + escapeHtml(statusObj.title) + '</div>'
+      + '<div style="color:' + bodyColor + ';font-size:12px;">' + escapeHtml(statusObj.message) + '</div>'
+      + addActionHtml
+      + '</div></div>';
+    noticeEl.style.display = 'block';
+
+    if (statusObj.canAddRequirement) {
+      var addChk = document.getElementById('genAddReqCheckbox');
+      var addBtn = document.getElementById('genAddReqConfirmBtn');
+      if (addChk && addBtn) {
+        addChk.addEventListener('change', function() {
+          addBtn.disabled = !this.checked;
+          addBtn.style.opacity = this.checked ? '1' : '0.55';
+          addBtn.style.cursor = this.checked ? 'pointer' : 'not-allowed';
+        });
+        addBtn.addEventListener('click', function() {
+          if (!addChk.checked) return;
+          confirmAddCourseRequirement(opt, statusObj.addReqLabel, addBtn);
+        });
+      }
+    }
+
+    if (issueBtn) {
+      issueBtn.disabled = !isReady;
+      issueBtn.style.opacity = isReady ? '' : '0.55';
+      issueBtn.style.cursor = isReady ? 'pointer' : 'not-allowed';
+      issueBtn.title = isReady ? '' : statusObj.title;
+    }
+  }
+
+  function evaluateOptionEl(opt) {
+    if (!opt || !opt.value) {
+      renderValidationNotice(null);
+      return null;
+    }
+    if ((payload.docType || 'completion') === 'offer_letter') {
+      renderValidationNotice(null);
+      return { ok: true, unrestricted: true };
+    }
+    var statusObj = evaluateCredentialGate({
+      reg_id: opt.getAttribute('data-reg-id') || opt.value || '',
+      course_title: opt.getAttribute('data-course-title') || '',
+      program_type: opt.getAttribute('data-program-type') || 'training',
+      requirements: opt.getAttribute('data-requirements') || '',
+      total_amount: Number(opt.getAttribute('data-total-amount') || 0),
+      paid_amount: Number(opt.getAttribute('data-paid-amount') || 0),
+      balance_amount: Number(opt.getAttribute('data-balance-amount') || 0),
+      payment_cleared: opt.getAttribute('data-payment-cleared') === '1'
+    });
+    renderValidationNotice(statusObj, opt);
+    return statusObj;
+  }
+
+  function chooseStudent(studentId) {
+    var searchEl = document.getElementById('studentSearchInput');
+    var hiddenEl = document.getElementById('selectedStudentId');
+    var clearBtn = document.getElementById('studentSearchClearBtn');
+    var resultsEl = document.getElementById('studentSearchResults');
+    var rec = studentMap[studentId];
+
+    if (!rec) {
+      if (hiddenEl) hiddenEl.value = '';
+      clearSelectedRequirements();
+      if (typeof window.fillFromStudent === 'function') window.fillFromStudent('');
+      return;
+    }
+
+    if (hiddenEl) hiddenEl.value = String(rec.id);
+    if (searchEl) searchEl.value = rec.displayLabel;
+    if (clearBtn) clearBtn.style.display = 'block';
+    if (resultsEl) resultsEl.style.display = 'none';
+    if (typeof window.fillFromStudent === 'function') window.fillFromStudent(String(rec.id));
+  }
+
+  function getFilteredMatches(query) {
+    var q = String(query || '').trim().toLowerCase();
+    return studentList.filter(function(s) {
+      var rec = studentMap[s.id];
+      return !q || (rec && rec.searchBlob.indexOf(q) !== -1);
+    });
+  }
+
+  function renderSearchDropdown(openDropdown, queryOverride) {
+    var searchEl = document.getElementById('studentSearchInput');
+    var clearBtn = document.getElementById('studentSearchClearBtn');
+    var resultsEl = document.getElementById('studentSearchResults');
+    var countEl = document.getElementById('studentSearchCount');
+    if (!searchEl) return;
+
+    var rawQuery = queryOverride !== undefined ? queryOverride : (searchEl.value || '');
+    if (clearBtn) clearBtn.style.display = rawQuery.trim() ? 'block' : 'none';
+
+    var matches = getFilteredMatches(rawQuery);
+    if (countEl) {
+      countEl.textContent = matches.length + ' student(s)' + (rawQuery.trim() ? ' matched' : '');
+    }
+
+    if (!resultsEl || !openDropdown) {
+      if (resultsEl) resultsEl.style.display = 'none';
+      return;
+    }
+
+    if (matches.length === 0) {
+      resultsEl.innerHTML = '<div style="padding: 10px 12px; font-size: 12px; color: var(--erp-text-secondary);">No existing student found matching "' + escapeHtml(rawQuery.trim()) + '".</div>';
+    } else {
+      var activeId = (document.getElementById('selectedStudentId') || {}).value || '';
+      resultsEl.innerHTML = matches.slice(0, 35).map(function(s) {
+        var rec = studentMap[s.id];
+        var courses = rec.enrollments.map(function(e) { return e.course_title; }).filter(Boolean).join(', ');
+        var isSel = String(rec.id) === String(activeId);
+        return '<button type="button" data-stu-id="' + s.id + '" style="display: block; width: 100%; text-align: left; padding: 9px 12px; background: ' + (isSel ? '#EFF6FF' : 'transparent') + '; border: none; border-bottom: 1px solid var(--erp-divider); cursor: pointer;">'
+          + '<div style="font-size: 13px; font-weight: 700; color: var(--erp-text-primary);">' + escapeHtml(rec.name) + ' <span style="font-size: 11px; font-weight: 600; color: var(--erp-primary);">(' + escapeHtml(rec.student_id) + ')</span></div>'
+          + '<div style="font-size: 11px; color: var(--erp-text-secondary); margin-top: 2px;">'
+          + (rec.college ? escapeHtml(rec.college) + ' &bull; ' : '')
+          + (courses ? escapeHtml(courses) : 'No active enrollment')
+          + '</div>'
+          + '</button>';
+      }).join('');
+      Array.prototype.forEach.call(resultsEl.querySelectorAll('button[data-stu-id]'), function(btn) {
+        btn.addEventListener('click', function() {
+          chooseStudent(this.getAttribute('data-stu-id'));
+        });
+      });
+    }
+    resultsEl.style.display = 'block';
+  }
+
+  function bindPickerEvents() {
+    var searchEl = document.getElementById('studentSearchInput');
+    var hiddenEl = document.getElementById('selectedStudentId');
+    var clearBtn = document.getElementById('studentSearchClearBtn');
+    var resultsEl = document.getElementById('studentSearchResults');
+    var wrap = document.getElementById('generatorStudentPickerWrap');
+
+    ['inputDomainSelect', 'projectCourseSelect', 'offerCourseSelect', 'inputInternSelect'].forEach(function(selId) {
+      var selEl = document.getElementById(selId);
+      if (selEl) {
+        selEl.addEventListener('change', function() {
+          var opt = this.options[this.selectedIndex];
+          if (opt) {
+            evaluateOptionEl(opt);
+          }
+        });
+      }
+    });
+    if (!searchEl) return;
+
+    searchEl.addEventListener('input', function() {
+      var curId = hiddenEl ? hiddenEl.value : '';
+      var curRec = curId ? studentMap[curId] : null;
+      if (curRec && searchEl.value !== curRec.displayLabel) {
+        if (hiddenEl) hiddenEl.value = '';
+        clearSelectedRequirements();
+        if (typeof window.fillFromStudent === 'function') window.fillFromStudent('');
+      }
+      renderSearchDropdown(true);
+    });
+    searchEl.addEventListener('focus', function() {
+      var curId = hiddenEl ? hiddenEl.value : '';
+      var curRec = curId ? studentMap[curId] : null;
+      if (curRec && searchEl.value === curRec.displayLabel) {
+        renderSearchDropdown(true, '');
+      } else {
+        renderSearchDropdown(true);
+      }
+    });
+    searchEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var matches = getFilteredMatches(searchEl.value);
+        if (matches.length > 0) chooseStudent(matches[0].id);
+      } else if (e.key === 'Escape') {
+        if (resultsEl) resultsEl.style.display = 'none';
+      }
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function() {
+        searchEl.value = '';
+        if (hiddenEl) hiddenEl.value = '';
+        clearSelectedRequirements();
+        if (typeof window.fillFromStudent === 'function') window.fillFromStudent('');
+        renderSearchDropdown(true, '');
+        searchEl.focus();
+      });
+    }
+    document.addEventListener('click', function(e) {
+      if (wrap && !wrap.contains(e.target) && resultsEl) {
+        resultsEl.style.display = 'none';
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindPickerEvents);
+  } else {
+    bindPickerEvents();
+  }
+
+  async function sendCredentialToStudentPortal(btnEl, bodyPayload) {
+    var studentId = (document.getElementById('selectedStudentId') || {}).value || '';
+    if (!studentId) {
+      alert('Please search and select an existing student first.');
+      var sEl = document.getElementById('studentSearchInput');
+      if (sEl) sEl.focus();
+      return null;
+    }
+    var activeCourseSel = ['inputDomainSelect', 'projectCourseSelect', 'offerCourseSelect', 'inputInternSelect']
+      .map(function(id) { return document.getElementById(id); })
+      .find(function(el) { return el && el.options && el.selectedIndex >= 0 && el.value; });
+    if (activeCourseSel) {
+      var gateResult = evaluateOptionEl(activeCourseSel.options[activeCourseSel.selectedIndex]);
+      if (gateResult && !gateResult.ok) {
+        alert(gateResult.title + '\n\n' + gateResult.message);
+        return null;
+      }
+    }
+    var origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = 'Sending...';
+    }
+    try {
+      var res = await fetch('/api/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify(Object.assign({ student_id: parseInt(studentId, 10) }, bodyPayload || {}))
+      });
+      var data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to issue credential to Student Portal');
+      }
+      if (btnEl) {
+        btnEl.innerHTML = 'Sent to Student Portal';
+        setTimeout(function() { btnEl.disabled = false; btnEl.innerHTML = origHtml; }, 2200);
+      }
+      alert('Issued and sent to Student Course Details page! ID: ' + (data.certId || (bodyPayload && bodyPayload.certId) || ''));
+      return data;
+    } catch (err) {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = origHtml;
+      }
+      alert(err.message);
+      return null;
+    }
+  }
+
+  window.__genHelper = {
+    nextSerial: payload.nextSerial,
+    todayIST: payload.todayIST,
+    studentList: studentList,
+    studentMap: studentMap,
+    toIsoDate: toIsoDate,
+    formatPrettyDate: formatPrettyDate,
+    formatMonthYear: formatMonthYear,
+    computeDaysCount: computeDaysCount,
+    parseRequirementsList: parseRequirementsList,
+    renderSelectedRequirements: renderSelectedRequirements,
+    clearSelectedRequirements: clearSelectedRequirements,
+    chooseStudent: chooseStudent,
+    sendCredentialToStudentPortal: sendCredentialToStudentPortal,
+    populateEnrolledCourses: function(selectEl, studentRec) {
+      if (!selectEl) return null;
+      selectEl.innerHTML = '';
+      var enrollments = studentRec && Array.isArray(studentRec.enrollments) ? studentRec.enrollments : [];
+      if (!enrollments.length) {
+        var noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = '-- No enrolled courses for this student --';
+        noneOpt.disabled = true;
+        noneOpt.selected = true;
+        selectEl.appendChild(noneOpt);
+        clearSelectedRequirements();
+        return null;
+      }
+      enrollments.forEach(function(en, idx) {
+        var opt = document.createElement('option');
+        opt.value = String(en.registration_id || idx);
+        opt.textContent = en.course_title + (en.batch_name ? ' (' + en.batch_name + ')' : '');
+        opt.setAttribute('data-reg-id', en.registration_id || '');
+        opt.setAttribute('data-course-id', en.course_id || '');
+        opt.setAttribute('data-course-title', en.course_title || '');
+        opt.setAttribute('data-start-date', toIsoDate(en.start_date));
+        opt.setAttribute('data-end-date', toIsoDate(en.end_date));
+        opt.setAttribute('data-duration-days', en.duration_days || '');
+        opt.setAttribute('data-course-duration', en.course_duration || '');
+        opt.setAttribute('data-enrolling-year', en.enrolling_year || studentRec.enrolling_year || '');
+        opt.setAttribute('data-trainer-name', en.trainer_name || '');
+        opt.setAttribute('data-requirements', en.requirements || '');
+        opt.setAttribute('data-program-type', en.program_type || 'training');
+        opt.setAttribute('data-total-amount', String(en.total_amount || 0));
+        opt.setAttribute('data-paid-amount', String(en.paid_amount || 0));
+        opt.setAttribute('data-balance-amount', String(en.balance_amount || 0));
+        opt.setAttribute('data-payment-cleared', en.payment_cleared ? '1' : '0');
+        if (idx === 0) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+      evaluateOptionEl(selectEl.options[selectEl.selectedIndex]);
+      return enrollments[0];
+    }
+  };
+})();
+</script>

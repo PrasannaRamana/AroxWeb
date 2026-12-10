@@ -8,7 +8,7 @@
 <!-- Referral Metric Cards -->
 <% 
   let totalCodes = referrals ? referrals.length : 0;
-  let totalUsed = referrals ? referrals.reduce((sum, r) => sum + (Number(r.times_used) || 0), 0) : 0;
+  let totalUsed = referrals ? referrals.reduce((sum, r) => sum + Number(r.actual_student_count !== undefined ? r.actual_student_count : (r.times_used || 0)), 0) : 0;
   let activeCodes = referrals ? referrals.filter(r => r.is_active).length : 0;
 %>
 <div class="erp-grid-4" style="margin-bottom: 24px;">
@@ -113,7 +113,7 @@
           <% if (referrals && referrals.length > 0) { %>
             <% referrals.forEach(ref => { 
               const rStatus = ref.is_active ? 'active' : 'inactive';
-              const timesUsed = Number(ref.times_used || 0);
+              const timesUsed = Number(ref.actual_student_count !== undefined ? ref.actual_student_count : (ref.times_used || 0));
               const discountNum = Number(ref.discount_percent || 0);
             %>
               <tr data-search="<%= (ref.code + ' ' + (ref.referrer_name || '') + ' ' + (ref.referrer_email || '')).toLowerCase() %>"
@@ -172,7 +172,7 @@
   <% if (referrals && referrals.length > 0) { %>
     <% referrals.forEach(ref => { 
       const rStatus = ref.is_active ? 'active' : 'inactive';
-      const timesUsed = Number(ref.times_used || 0);
+      const timesUsed = Number(ref.actual_student_count !== undefined ? ref.actual_student_count : (ref.times_used || 0));
       const discountNum = Number(ref.discount_percent || 0);
     %>
       <div class="kanban-item-card"
@@ -311,7 +311,7 @@
                   <%= emp.first_name %> <%= emp.last_name || '' %>
                 </div>
                 <div style="font-size: 12px; color: #64748B;">
-                  <%= emp.designation || 'Staff Member' %> &bull; <%= emp.email %>
+                  <%= emp.designation ? (emp.designation + ' • ') : '' %><%= emp.email %>
                 </div>
               </div>
             </div>
@@ -337,7 +337,6 @@
                     <th style="color: #000;">Contact</th>
                     <th style="color: #000;">College / Dept</th>
                     <th style="color: #000;">Enrolled Course</th>
-                    <th style="color: #000;">Refer Code Used</th>
                     <th style="color: #000;">Status</th>
                     <th style="color: #000;">Joined</th>
                   </tr>
@@ -359,12 +358,7 @@
                         <%= st.course_title || 'Registered Account Only' %>
                       </td>
                       <td>
-                        <span style="font-family: monospace; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #F1F5F9; border: 1px solid #CBD5E1; color: #0F172A;">
-                          <%= st.applied_referral_code || group.referral_code %>
-                        </span>
-                      </td>
-                      <td>
-                        <% if (st.registration_id) { %>
+                        <% if (st.reg_db_id || st.registration_id || st.course_title) { %>
                           <span style="display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #DCFCE7; color: #166534; text-transform: capitalize;"><%= st.reg_status || 'Enrolled' %></span>
                         <% } else { %>
                           <span style="display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #FEF3C7; color: #92400E;">Account Only</span>

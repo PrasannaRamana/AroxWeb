@@ -75,7 +75,7 @@
   <div class="catalogue-filters-group">
     <div class="catalogue-search-wrap">
       <i data-lucide="search" class="catalogue-search-icon"></i>
-      <input type="text" class="catalogue-search-input" placeholder="Search by name, reg ID, student ID, email, course...">
+      <input type="text" class="catalogue-search-input" placeholder="Search by name, student ID, email, course...">
     </div>
 
     <select class="catalogue-select" data-filter="program_type" id="empInternProgramFilter" title="Filter by Program Type">
@@ -122,7 +122,7 @@
       <table class="erp-table">
         <thead>
           <tr>
-            <th style="color: #000;">Reg ID &amp; Student</th>
+            <th style="color: #000;">Student &amp; ID</th>
             <th style="color: #000;">Program &amp; Type</th>
             <th style="color: #000;">Joining Date &amp; Duration</th>
             <th style="color: #000;">Mode &amp; Batch</th>
@@ -150,9 +150,9 @@
                   data-newest="<%= item.id %>">
                 <td>
                   <div style="font-weight: 700; color: #000; font-size: 13px;"><%= fullName %></div>
-                  <div style="font-size: 11px; font-family: monospace; color: #334155; font-weight: 600;"><%= item.registration_id %><% if (item.student_code) { %> &bull; <%= item.student_code %><% } %></div>
+                  <% if (item.student_code) { %><div style="font-size: 11px; font-family: monospace; color: #334155; font-weight: 600;"><%= item.student_code %></div><% } %>
                   <div style="font-size: 11px; color: #64748B;"><%= item.email %> &bull; <%= item.phone || '' %></div>
-                  <div style="font-size: 10px; color: #94A3B8;"><%= item.college || '—' %></div>
+                  <div style="font-size: 10px; color: #94A3B8;"><%= item.college || '—' %><%= item.department ? (' · ' + item.department) : '' %><%= item.year_of_study ? (' · ' + item.year_of_study) : '' %></div>
                 </td>
                 <td>
                   <div style="font-weight: 650; color: #000; font-size: 13px;"><%= item.course_title %></div>
@@ -242,7 +242,7 @@
           <div>
             <div class="kanban-card-title"><%= fullName %></div>
             <div class="kanban-card-subtitle">
-              <span style="font-family: monospace; font-weight: 700;"><%= item.registration_id %></span><% if (item.student_code) { %> &bull; <span style="font-family: monospace;"><%= item.student_code %></span><% } %> &bull; <%= item.college || 'College N/A' %>
+              <% if (item.student_code) { %><span style="font-family: monospace; font-weight: 700;"><%= item.student_code %></span> &bull; <% } %><%= item.college || 'College N/A' %>
             </div>
           </div>
           <% if (item.status === 'confirmed' || item.status === 'active') { %>
@@ -344,7 +344,7 @@
     const refCode = item.effective_referral_code || item.referral_code || '—';
 
     heading.textContent = fullName + ' — ' + (item.course_title || 'Enrollment');
-    sub.textContent = (item.registration_id || '') + (item.student_code ? (' • ' + item.student_code) : '') + ' • ' + progTypeLabel;
+    sub.textContent = (item.student_code ? (item.student_code + ' • ') : '') + progTypeLabel;
 
     body.innerHTML = `
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 14px;">
@@ -352,7 +352,7 @@
         <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">Program Type</div><div style="font-weight:700;color:#1D4ED8;margin-top:2px;">${escEmpHtml(progTypeLabel)}</div></div>
         <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">Email</div><div style="color:#0F172A;margin-top:2px;">${escEmpHtml(item.email || '—')}</div></div>
         <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">Phone</div><div style="color:#0F172A;margin-top:2px;">${escEmpHtml(item.phone || '—')}</div></div>
-        <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">College / Dept</div><div style="color:#0F172A;margin-top:2px;">${escEmpHtml(item.college || '—')} ${item.department ? ('(' + escEmpHtml(item.department) + ')') : ''}</div></div>
+        <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">College / Dept / Year</div><div style="color:#0F172A;margin-top:2px;">${escEmpHtml(item.college || '—')}${item.department ? (' (' + escEmpHtml(item.department) + ')') : ''}${item.degree ? (' • ' + escEmpHtml(item.degree)) : ''}${item.year_of_study ? (' • ' + escEmpHtml(item.year_of_study)) : ''}</div></div>
         <div><div style="font-size:11px;color:#64748B;font-weight:700;text-transform:uppercase;">Referral Code</div><div style="font-family:monospace;font-weight:700;color:#0F172A;margin-top:2px;">${escEmpHtml(refCode)}</div></div>
       </div>
 

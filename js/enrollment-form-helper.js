@@ -261,6 +261,7 @@
     const clearIds = [
       'form-name',
       'form-email',
+      'form-password',
       'form-phone',
       'form-college',
       'form-university-other',
@@ -271,12 +272,25 @@
     ];
     clearIds.forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.value = '';
+      if (el) {
+        el.value = '';
+        el.readOnly = false;
+        el.disabled = false;
+        el.style.background = '';
+        el.style.color = '';
+        el.style.cursor = '';
+      }
     });
 
     ['form-gender', 'form-university', 'form-degree', 'form-grad-year', 'form-learning-mode', 'form-duration'].forEach((id) => {
       const sel = document.getElementById(id);
-      if (sel) sel.selectedIndex = 0;
+      if (sel) {
+        sel.selectedIndex = 0;
+        sel.disabled = false;
+        sel.style.background = '';
+        sel.style.color = '';
+        sel.style.cursor = '';
+      }
     });
 
     const schedCustomWrap = document.getElementById('form-schedule-custom-wrap');
@@ -304,13 +318,20 @@
     const confirmCheck = document.getElementById('form-confirm-check');
     if (confirmCheck) confirmCheck.checked = false;
 
+    const modalPassGrp = document.getElementById('modal-password-group');
+    if (modalPassGrp) modalPassGrp.style.display = 'none';
+
     ['error-step1', 'error-step2', 'error-step3', 'error-step4'].forEach((id) => {
       const err = document.getElementById(id);
       if (err) err.textContent = '';
     });
 
     const refInput = document.getElementById('form-referral-code');
-    if (refInput) refInput.readOnly = false;
+    if (refInput) {
+      delete refInput.dataset.refApplied;
+      refInput.value = '';
+      initReferralAntiAutofill(refInput);
+    }
     const refBtn = document.getElementById('btn-validate-referral');
     if (refBtn) {
       refBtn.disabled = false;
@@ -354,32 +375,7 @@
     apiData
   }) {
     const safeEmail = String(email || '').trim();
-    const emailPrefix = (apiData && apiData.credentials && apiData.credentials.password)
-      ? String(apiData.credentials.password)
-      : (safeEmail.includes('@') ? safeEmail.split('@')[0] : safeEmail);
-    const isExistingUser = Boolean(apiData && apiData.alreadyRegisteredUser);
     const progMeta = [learningMode, duration].filter(Boolean).join(', ');
-
-    const credentialsBlock = isExistingUser
-      ? `
-        <div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(0,102,255,0.08);border:1px solid rgba(0,102,255,0.22);font-size:0.82rem;line-height:1.6;">
-          <div style="font-weight:700;color:var(--heading);margin-bottom:4px;">Student Portal Account Linked</div>
-          <div><strong>Portal:</strong> <code>/login</code> (Select &ldquo;Student&rdquo; tab)</div>
-          <div><strong>Email:</strong> <code>${escapeHtml(safeEmail)}</code></div>
-          <div style="margin-top:6px;color:var(--muted);font-size:0.78rem;">
-            Your application has been linked to your existing Student Portal account &mdash; continue signing in with your existing password.
-          </div>
-        </div>`
-      : `
-        <div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(0,102,255,0.08);border:1px solid rgba(0,102,255,0.22);font-size:0.82rem;line-height:1.6;">
-          <div style="font-weight:700;color:var(--heading);margin-bottom:4px;">Student Portal Login Credentials</div>
-          <div><strong>Portal:</strong> <code>/login</code> (Select &ldquo;Student&rdquo; tab)</div>
-          <div><strong>Email:</strong> <code>${escapeHtml(safeEmail)}</code></div>
-          <div><strong>Default Password:</strong> <code>${escapeHtml(emailPrefix)}</code></div>
-          <div style="margin-top:6px;color:var(--muted);font-size:0.78rem;">
-            <strong>Note:</strong> If you do not already have a Student Portal account, your password will be the content before <code>@</code> in your email (<code>${escapeHtml(emailPrefix)}</code>). If you already have an account, continue with your existing password.
-          </div>
-        </div>`;
 
     return `
       <div><strong>Reference ID:</strong> <span style="color:#0066ff;font-weight:700;">${escapeHtml(studentId)}</span></div>
@@ -388,10 +384,6 @@
       <div><strong>Program:</strong> ${escapeHtml(programTitle || '')}${progMeta ? ` (${escapeHtml(progMeta)})` : ''}</div>
       ${referralCode ? `<div><strong>Referral Applied:</strong> <span style="color:#16a34a;font-weight:700;">${escapeHtml(referralCode)}${discountPercent ? ` (${escapeHtml(String(discountPercent))}% Off)` : ''}</span></div>` : ''}
       <div><strong>Status:</strong> Registration Received &#10003;</div>
-      ${credentialsBlock}
-      <div style="margin-top:12px;text-align:center;">
-        <a href="/login?role=student" class="google-btn-next" style="display:inline-block;text-decoration:none;padding:10px 24px;font-size:0.85rem;border-radius:8px;background:#0066ff;color:#fff;font-weight:700;">Login to Student Portal &rarr;</a>
-      </div>
     `;
   }
 
@@ -477,7 +469,33 @@
     setIf('form-start-date', draft.startDate);
     setIf('form-learning-mode', draft.learningMode);
     setIf('form-duration', draft.duration);
-    setIf('form-referral-code', draft.referralCode);
+    if (window.location.search && window.location.search.indexOf('resumeApply=1') !== -1) {
+      setIf('form-referral-code', draft.referralCode);
+    }
+  }
+
+  function initReferralAntiAutofill(input) {
+    if (!input) return;
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('data-lpignore', 'true');
+    input.setAttribute('data-form-type', 'other');
+    input.setAttribute('name', 'arox_ref_nofill_' + Date.now() + '_' + Math.floor(Math.random() * 10000));
+    if (input.dataset.refApplied !== '1') {
+      input.readOnly = true;
+    }
+    if (!input.dataset.refUnlockBound) {
+      input.dataset.refUnlockBound = '1';
+      const unlock = () => {
+        if (input.dataset.refApplied !== '1') {
+          input.readOnly = false;
+        }
+      };
+      input.addEventListener('pointerdown', unlock);
+      input.addEventListener('focus', unlock);
+    }
   }
 
   function buildReturnToLoginUrl(extraParams = {}) {
@@ -496,24 +514,8 @@
 
   async function prefillModalStudentSession(opts = {}) {
     const emailEl = document.getElementById('form-email');
-    if (emailEl && emailEl.parentElement) {
-      let noteEl = document.getElementById('modal-student-session-hint');
-      if (!noteEl) {
-        noteEl = document.createElement('div');
-        noteEl.id = 'modal-student-session-hint';
-        noteEl.style.cssText = 'margin-top:6px;font-size:0.75rem;line-height:1.45;color:var(--muted,#64748b);';
-        emailEl.parentElement.appendChild(noteEl);
-      }
-      noteEl.innerHTML = `Already have an AROX Student account? <a href="#" id="modal-login-first-link" style="color:#0066ff;font-weight:700;text-decoration:underline;">Log in first &rarr;</a> to link under your existing Student ID.`;
-      const loginFirstLink = document.getElementById('modal-login-first-link');
-      if (loginFirstLink) {
-        loginFirstLink.addEventListener('click', (e) => {
-          e.preventDefault();
-          savePendingEnrollment(opts);
-          window.location.href = buildReturnToLoginUrl();
-        });
-      }
-    }
+    const existingNote = document.getElementById('modal-student-session-hint');
+    if (existingNote) existingNote.remove();
 
     try {
       const res = await fetch('/api/auth/me', {
@@ -577,6 +579,10 @@
           emailField.title = 'Signed-in AROX Student account email';
         }
       }
+      const passGrp = document.getElementById('modal-password-group');
+      if (passGrp) passGrp.style.display = 'none';
+      const passInp = document.getElementById('form-password');
+      if (passInp) passInp.value = '';
       lockField('form-phone', cleanPhone);
       if (st.gender) {
         const gEl = document.getElementById('form-gender');
@@ -623,17 +629,109 @@
           lockSelect('form-grad-year');
         }
       }
-      if (st.referral_code) {
-        setField('form-referral-code', String(st.referral_code).toUpperCase());
-      }
-
-      const noteEl = document.getElementById('modal-student-session-hint');
-      if (noteEl && accountEmail) {
+      if (emailEl && emailEl.parentElement && accountEmail) {
+        let noteEl = document.getElementById('modal-student-session-hint');
+        if (!noteEl) {
+          noteEl = document.createElement('div');
+          noteEl.id = 'modal-student-session-hint';
+          noteEl.style.cssText = 'margin-top:6px;font-size:0.75rem;line-height:1.45;color:var(--muted,#64748b);';
+          emailEl.parentElement.appendChild(noteEl);
+        }
         noteEl.innerHTML = `<span style="color:#1d4ed8;font-weight:700;">Signed in as ${escapeHtml(accountEmail)}</span>${st.student_id ? ` (${escapeHtml(st.student_id)})` : ''} &mdash; enrollment will be linked to your permanent Student ID. Profile details are locked; update them in <a href="/student/settings" style="color:#0066ff;font-weight:700;text-decoration:underline;">Student Portal &rarr; Settings</a>.`;
       }
+      const accountRefCode = (st && st.referral_code) ? String(st.referral_code).trim().toUpperCase() : '';
+      u._accountReferralCode = accountRefCode || null;
+      u._isProfileComplete = isStudentProfileComplete(u);
+      window._aroxSessionStudent = u;
       return u;
     } catch (e) {
+      window._aroxSessionStudent = null;
       return null;
+    }
+  }
+
+  function isStudentProfileComplete(u) {
+    if (!u || String(u.role || '').toLowerCase() !== 'student') return false;
+    const st = u.student || {};
+    if (Number(u.profile_completed) === 1 || Number(st.profile_completed) === 1) return true;
+    return Boolean(
+      st.college &&
+      st.college !== 'AROX Tech Academy' &&
+      st.university &&
+      st.degree &&
+      st.department &&
+      st.gender
+    );
+  }
+
+  async function fetchActiveStudentSession() {
+    try {
+      const res = await fetch('/api/auth/me', {
+        credentials: 'same-origin',
+        headers: { 'X-Role': 'student' }
+      });
+      if (!res.ok) {
+        window._aroxSessionStudent = null;
+        return null;
+      }
+      const json = await res.json();
+      if (!json || !json.success || !json.data || String(json.data.role || '').toLowerCase() !== 'student') {
+        window._aroxSessionStudent = null;
+        return null;
+      }
+      const u = json.data;
+      const accountRefCode = (st && st.referral_code) ? String(st.referral_code).trim().toUpperCase() : '';
+      u._accountReferralCode = accountRefCode || null;
+      u._isProfileComplete = isStudentProfileComplete(u);
+      window._aroxSessionStudent = u;
+      return u;
+    } catch (_) {
+      window._aroxSessionStudent = null;
+      return null;
+    }
+  }
+
+  function configureModalStepperForSession(isStreamlined, sessionUser) {
+    const stepperHeader = document.getElementById('modal-stepper-header');
+    const step1Node = document.getElementById('mstep-node-1');
+    const step2Node = document.getElementById('mstep-node-2');
+    const line1El = document.getElementById('mstep-line-1');
+    const line2El = document.getElementById('mstep-line-2');
+    const circle3 = document.getElementById('mstep-circle-3');
+    const circle4 = document.getElementById('mstep-circle-4');
+    const step3Sub = document.querySelector('#modal-view-form-step3 .google-form-subtitle');
+    const step4Sub = document.querySelector('#modal-view-form-step4 .google-form-subtitle');
+    const step3BackBtn = document.getElementById('form-btn-back-step2');
+
+    if (step1Node) step1Node.style.display = isStreamlined ? 'none' : 'flex';
+    if (step2Node) step2Node.style.display = isStreamlined ? 'none' : 'flex';
+    if (line1El && line1El.parentElement) line1El.parentElement.style.display = isStreamlined ? 'none' : 'block';
+    if (line2El && line2El.parentElement) line2El.parentElement.style.display = isStreamlined ? 'none' : 'block';
+    if (stepperHeader) stepperHeader.dataset.streamlined = isStreamlined ? '1' : '0';
+
+    if (isStreamlined) {
+      if (circle3) circle3.dataset.displayNum = '1';
+      if (circle4) circle4.dataset.displayNum = '2';
+      if (step3Sub) step3Sub.textContent = 'Step 1 of 2: Select course mode, schedule & requirements';
+      if (step4Sub) step4Sub.textContent = 'Step 2 of 2: Preview & confirm your enrollment';
+      if (step3BackBtn && !step3BackBtn.dataset.origLabel) {
+        step3BackBtn.dataset.origLabel = step3BackBtn.innerHTML;
+      }
+      if (step3BackBtn) {
+        step3BackBtn.innerHTML = step3BackBtn.dataset.cancelLabel || '&larr; Back';
+      }
+      const existingBanner = document.getElementById('modal-streamlined-student-banner');
+      if (existingBanner) existingBanner.remove();
+    } else {
+      if (circle3) delete circle3.dataset.displayNum;
+      if (circle4) delete circle4.dataset.displayNum;
+      if (step3Sub) step3Sub.textContent = 'Step 3 of 4: Select learning mode & requirements';
+      if (step4Sub) step4Sub.textContent = 'Step 4 of 4: Confirm your application';
+      if (step3BackBtn && step3BackBtn.dataset.origLabel) {
+        step3BackBtn.innerHTML = step3BackBtn.dataset.origLabel;
+      }
+      const banner = document.getElementById('modal-streamlined-student-banner');
+      if (banner) banner.remove();
     }
   }
 
@@ -659,7 +757,7 @@
   function renderExistingEmailLoginHtml() {
     return renderApplyErrorHtml({
       code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
-      message: 'An account with this email already exists. Please log in to continue enrollment under your existing Student ID.'
+      message: 'Sign in with your Student Portal password to continue.'
     });
   }
 
@@ -671,10 +769,10 @@
       const loginHref = buildReturnToLoginUrl(extraDraft.returnParams || {});
       return `
         <div style="margin-top:8px;padding:12px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.28);font-size:0.82rem;line-height:1.5;color:#b91c1c;">
-          <div style="font-weight:700;margin-bottom:6px;">Existing Student Account Detected</div>
+          <div style="font-weight:700;margin-bottom:4px;">Existing Student Account Detected</div>
           <div>${msg}</div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="${loginHref}" class="arox-resume-login-link" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#0066ff;color:#fff;font-weight:700;text-decoration:none;font-size:0.78rem;">Log in &amp; Continue Enrollment &rarr;</a>
+            <a href="${loginHref}" class="arox-resume-login-link" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#0066ff;color:#fff;font-weight:700;text-decoration:none;font-size:0.78rem;">Log in &amp; Continue &rarr;</a>
           </div>
         </div>
       `;
@@ -795,12 +893,16 @@
     getModalScheduleDays,
     initScheduleSelector,
     resetEnrollmentModalForm,
+    initReferralAntiAutofill,
     buildSuccessSummaryHtml,
     savePendingEnrollment,
     consumePendingEnrollment,
     applyDraftToModalForm,
     buildReturnToLoginUrl,
     prefillModalStudentSession,
+    fetchActiveStudentSession,
+    isStudentProfileComplete,
+    configureModalStepperForSession,
     checkExistingStudentEmail,
     renderExistingEmailLoginHtml,
     renderApplyErrorHtml

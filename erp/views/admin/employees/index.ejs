@@ -154,8 +154,8 @@
                   </div>
                 </td>
                 <td>
-                  <div style="font-weight: 600; color: #000; font-size: 13px;"><%= emp.designation || 'Staff Member' %></div>
-                  <div style="font-size: 11px; color: #64748B;"><%= emp.department || 'General Operations' %></div>
+                  <div style="font-weight: 600; color: #000; font-size: 13px;"><%= emp.designation || '—' %></div>
+                  <div style="font-size: 11px; color: #64748B;"><%= emp.department || '—' %></div>
                 </td>
                 <td>
                   <div style="font-size: 13px; color: #000;"><%= emp.email %></div>
@@ -191,17 +191,17 @@
                     <span style="display: inline-block; padding: 2px 8px; background: #F1F5F9; color: #64748B; border-radius: 99px; font-size: 11px; font-weight: 600;">Inactive</span>
                   <% } %>
                 </td>
-                <td style="text-align: right;">
-                  <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
-                    <button onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">
-                      Edit
+                <td style="text-align: right; white-space: nowrap;">
+                  <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-content: flex-end;">
+                    <button type="button" onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" title="Edit Employee" aria-label="Edit Employee" style="padding: 5px 8px; font-size: 11px; border: 1px solid #CBD5E1; color: #000; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                      <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
                     </button>
-                    <button onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 8px; font-size: 11px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; cursor: pointer;">
-                      Reset Pass
+                    <button type="button" onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" title="Reset Pass Key" aria-label="Reset Pass Key" style="padding: 5px 8px; font-size: 11px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                      <i data-lucide="key-round" style="width: 14px; height: 14px;"></i>
                     </button>
                     <% if (user && Number(user.id) !== Number(emp.id) && empRole !== 'super_admin' && Number(emp.role_id) !== 1) { %>
-                      <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 4px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer;">
-                        Delete
+                      <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" title="Delete Employee" aria-label="Delete Employee" style="padding: 5px 8px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
                       </button>
                     <% } %>
                   </div>
@@ -250,9 +250,9 @@
         </div>
 
         <div class="kanban-card-body">
-          <div style="font-weight: 700; color: #000; font-size: 14px;"><%= emp.designation || 'Staff Member' %></div>
+          <div style="font-weight: 700; color: #000; font-size: 14px;"><%= emp.designation || '—' %></div>
           <div class="kanban-chip-row" style="margin-top: 4px;">
-            <span class="kanban-chip"><i data-lucide="building-2"></i> <%= emp.department || 'Operations' %></span>
+            <span class="kanban-chip"><i data-lucide="building-2"></i> <%= emp.department || '—' %></span>
             <span class="kanban-chip" style="background:<%= empRole === 'admin' ? '#1D4ED8' : '#000' %>; color:#fff; text-transform: uppercase;">
               <%= empRole === 'super_admin' ? 'Main Admin' : (empRole === 'admin' ? 'Admin' : 'Employee') %>
             </span>
@@ -267,16 +267,16 @@
           <a href="mailto:<%= emp.email %>" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; text-decoration: none; border-radius: 8px;">
             <i data-lucide="mail" style="width: 13px; height: 13px;"></i> Email
           </a>
-          <div style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
-            <button onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; border-radius: 8px; cursor: pointer;">
-              Edit
+          <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
+            <button type="button" onclick="openEditEmployeeById('<%= emp.id %>')" class="erp-btn erp-btn-secondary" title="Edit Employee" aria-label="Edit Employee" style="padding: 6px 10px; font-size: 12px; border: 1px solid #CBD5E1; color: #000; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+              <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
             </button>
-            <button onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; border-radius: 8px; cursor: pointer;">
-              Reset Pass
+            <button type="button" onclick="openAdminResetPasswordModal('/admin/employees/<%= emp.id %>/reset-password', '<%= empDisplayName %>', '<%= emp.email %>')" class="erp-btn erp-btn-secondary" title="Reset Pass Key" aria-label="Reset Pass Key" style="padding: 6px 10px; font-size: 12px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+              <i data-lucide="key-round" style="width: 14px; height: 14px;"></i>
             </button>
             <% if (user && Number(user.id) !== Number(emp.id) && empRole !== 'super_admin' && Number(emp.role_id) !== 1) { %>
-              <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" style="padding: 6px 12px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer;">
-                Delete
+              <button type="button" data-delete-name="<%= empDisplayName %>" onclick="deleteEmployee('<%= emp.id %>', this.dataset.deleteName)" class="erp-btn" title="Delete Employee" aria-label="Delete Employee" style="padding: 6px 10px; font-size: 12px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
               </button>
             <% } %>
           </div>
@@ -320,7 +320,7 @@
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Phone Number</label>
-          <input type="tel" id="modalEmpPhone" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <input type="tel" id="modalEmpPhone" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px;">
         </div>
       </div>
 
@@ -356,12 +356,10 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
         <div>
-          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">System Role</label>
-          <select id="modalEmpRole" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #334155;" disabled>
-            <option value="employee">Employee / Trainer</option>
-          </select>
+          <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code</label>
+          <input type="text" id="modalEmpReferralCode" placeholder="Auto-generated if left blank" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; text-transform: uppercase;">
         </div>
         <div>
           <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Status</label>
@@ -370,11 +368,6 @@
             <option value="inactive">Inactive</option>
           </select>
         </div>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <label style="display: block; font-size: 12px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code</label>
-        <input type="text" id="modalEmpReferralCode" placeholder="Auto-generated if left blank" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; text-transform: uppercase;">
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -438,7 +431,6 @@
     document.getElementById('modalEmpPhone').value = '';
     setEmpDropdownField('Designation', '');
     setEmpDropdownField('Department', '');
-    document.getElementById('modalEmpRole').value = 'employee';
     document.getElementById('modalEmpStatus').value = 'active';
     document.getElementById('modalEmpReferralCode').value = '';
     document.getElementById('employeeModal').style.display = 'flex';
@@ -453,7 +445,6 @@
     document.getElementById('modalEmpPhone').value = phone;
     setEmpDropdownField('Designation', designation);
     setEmpDropdownField('Department', department);
-    document.getElementById('modalEmpRole').value = 'employee';
     document.getElementById('modalEmpStatus').value = status || 'active';
     document.getElementById('modalEmpReferralCode').value = referralCode || '';
     document.getElementById('employeeModal').style.display = 'flex';

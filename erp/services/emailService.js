@@ -67,9 +67,9 @@ class EmailService {
           <div style="background: #F1F5F9; padding: 20px; border-radius: 12px; margin: 20px 0;">
             <p style="margin: 5px 0;"><strong>Student ID:</strong> ${student.student_id}</p>
             <p style="margin: 5px 0;"><strong>Email:</strong> ${credentials.email}</p>
-            <p style="margin: 5px 0;"><strong>Password:</strong> ${credentials.password}</p>
+            <p style="margin: 5px 0;"><strong>Password:</strong> ${credentials.password || 'Set by you during enrollment'}</p>
           </div>
-          <p style="color: #EF4444; font-size: 14px;">⚠️ Please change your password after your first login.</p>
+          <p style="color: #64748B; font-size: 13px;">Sign in to the Student Portal using your email and the password you created during enrollment.</p>
           <a href="${process.env.ORG_WEBSITE}/login" style="display: inline-block; background: linear-gradient(135deg, #4F46E5, #7C3AED); color: white; padding: 12px 30px; border-radius: 12px; text-decoration: none; margin-top: 15px;">Login to Portal</a>
         </div>
         <p style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 20px;">
@@ -95,7 +95,7 @@ class EmailService {
           <p>Hi <strong>${student.first_name}</strong>,</p>
           <p>Your registration has been confirmed. Here are the details:</p>
           <div style="background: #F1F5F9; padding: 20px; border-radius: 12px; margin: 20px 0;">
-            <p style="margin: 5px 0;"><strong>Registration ID:</strong> ${registration.registration_id}</p>
+            ${registration.registration_id ? `<p style="margin: 5px 0;"><strong>Registration ID:</strong> ${registration.registration_id}</p>` : ''}
             <p style="margin: 5px 0;"><strong>Course:</strong> ${registration.course_title || 'N/A'}</p>
             <p style="margin: 5px 0;"><strong>Batch:</strong> ${registration.batch_name || 'N/A'}</p>
             <p style="margin: 5px 0;"><strong>Start Date:</strong> ${registration.start_date || 'TBD'}</p>
@@ -106,7 +106,7 @@ class EmailService {
 
     return this.sendMail({
       to: student.email,
-      subject: `Registration Confirmed - ${registration.registration_id}`,
+      subject: registration.registration_id ? `Registration Confirmed - ${registration.registration_id}` : `Registration Confirmed - ${registration.course_title || 'AROX'}`,
       html
     });
   }

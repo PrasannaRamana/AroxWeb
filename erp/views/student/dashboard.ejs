@@ -1,71 +1,3 @@
-<!-- Offer Letter Collection Modal (shows on first visit) -->
-<div id="offerLetterModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
-  <div style="background: #fff; border-radius: 16px; width: 100%; max-width: 520px; margin: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; border: 1px solid #E2E8F0;">
-    <!-- Header -->
-    <div style="background: #000000; padding: 28px 32px; color: #fff;">
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
-        <div style="width: 40px; height: 40px; background: rgba(255,255,255,0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-          <i data-lucide="mail" style="width: 20px; height: 20px;"></i>
-        </div>
-        <h2 style="margin: 0; font-size: 20px; font-weight: 700; color: #FFFFFF;">Welcome to AROX!</h2>
-      </div>
-      <p style="margin: 0; font-size: 14px; color: #94A3B8; line-height: 1.5;">Let's set up your offer letter. Please confirm your details below so we can generate your official offer letter.</p>
-    </div>
-    
-    <!-- Form -->
-    <form id="offerLetterForm" style="padding: 24px 32px 28px;">
-      <input type="hidden" id="offerStudentId" value="<%= typeof student !== 'undefined' && student ? student.id : '' %>">
-      <input type="hidden" id="offerPhone" value="<%= typeof student !== 'undefined' && student ? (student.phone || '') : '' %>">
-      
-      <div style="margin-bottom: 16px;">
-        <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">Full Name</label>
-        <input type="text" id="offerName" class="erp-input" placeholder="e.g., S. Kavin" value="<%= typeof student !== 'undefined' && student ? formatDisplayName(student.first_name, student.last_name, '') : '' %>" required>
-      </div>
-
-      <div style="margin-bottom: 16px;">
-        <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">College / University</label>
-        <input type="text" id="offerCollege" class="erp-input" placeholder="e.g., KSR College of Engineering" value="<%= typeof student !== 'undefined' && student ? (student.college || '') : '' %>">
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
-        <div>
-          <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">Department</label>
-          <input type="text" id="offerDept" class="erp-input" placeholder="e.g., IT" value="<%= typeof student !== 'undefined' && student ? (student.department || '') : '' %>">
-        </div>
-        <div>
-          <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">Year of Study</label>
-          <input type="text" id="offerYear" class="erp-input" placeholder="e.g., III Year" value="<%= typeof student !== 'undefined' && student ? (student.year_of_study || '') : '' %>">
-        </div>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <label style="display: block; font-size: 13px; font-weight: 600; color: #000000; margin-bottom: 6px;">Preferred Role / Domain</label>
-        <select id="offerDomain" class="erp-input">
-          <option value="">Select your domain</option>
-          <option value="Full Stack Web Development">Full Stack Web Development</option>
-          <option value="UI & UX Design">UI & UX Design</option>
-          <option value="Data Science & AI">Data Science & AI</option>
-          <option value="Cyber Security">Cyber Security</option>
-          <option value="Digital Marketing">Digital Marketing</option>
-          <option value="App Development">App Development</option>
-          <option value="DevOps Engineering">DevOps Engineering</option>
-        </select>
-      </div>
-
-      <div style="display: flex; gap: 12px;">
-        <button type="submit" style="flex: 1; padding: 12px; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--erp-font);">
-          <i data-lucide="check-circle-2" style="width: 16px; height: 16px;"></i> Confirm & Generate Offer Letter
-        </button>
-        <button type="button" onclick="skipOfferLetter()" style="padding: 12px 20px; background: transparent; color: #64748B; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: var(--erp-font);">
-          Skip for now
-        </button>
-      </div>
-      
-      <p style="margin-top: 12px; font-size: 12px; color: #94A3B8; text-align: center;">You can always generate your offer letter later from the portal.</p>
-    </form>
-  </div>
-</div>
-
 <%
   const displayStudentName = (typeof student !== 'undefined' && student)
     ? formatDisplayName(student.first_name, student.last_name, (typeof user !== 'undefined' && user && user.email) ? user.email.split('@')[0] : 'Student')
@@ -84,10 +16,10 @@
     border-radius: 16px;
     padding: 26px 28px;
     margin-bottom: 24px;
-    background: linear-gradient(135deg, #090D16 0%, #111827 55%, #172554 100%);
+    background: linear-gradient(135deg, #0066FF 0%, #0284C7 55%, #0EA5E9 100%);
     color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    border: 1px solid rgba(0, 102, 255, 0.24);
+    box-shadow: 0 12px 30px -6px rgba(0, 102, 255, 0.28);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -194,16 +126,22 @@
     font-size: 12.5px;
     font-weight: 700;
     color: #0066FF;
-    background: #FFFFFF;
+    background: rgba(255, 255, 255, 0.94);
     border: 1px solid #93C5FD;
     border-radius: 99px;
     text-decoration: none;
     white-space: nowrap;
-    transition: all 0.16s ease;
+    box-shadow: 0 2px 8px rgba(0, 102, 255, 0.08);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .stu-all-courses-btn:hover {
     background: #EFF6FF;
     border-color: #0066FF;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 102, 255, 0.14);
+  }
+  .stu-all-courses-btn:active {
+    transform: scale(0.97);
   }
   .stu-courses-list {
     padding: 18px 22px;
@@ -370,12 +308,6 @@
     line-height: 1.25;
     word-break: break-word;
   }
-  .stu-course-meta-sub {
-    font-size: 10.5px;
-    font-weight: 600;
-    margin-top: 2px;
-    line-height: 1.25;
-  }
   .stu-course-footer {
     display: flex;
     align-items: flex-end;
@@ -417,6 +349,8 @@
     transition: width 0.3s ease;
   }
   .stu-course-view-btn {
+    position: relative;
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -425,18 +359,36 @@
     font-size: 13px;
     font-weight: 700;
     border-radius: 10px;
-    background: #0066FF;
+    background: linear-gradient(135deg, #0066FF 0%, #0EA5E9 55%, #00D2FF 100%);
     color: #FFFFFF;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.25);
     text-decoration: none;
     white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(0, 102, 255, 0.25);
-    transition: background 0.16s ease, transform 0.16s ease;
+    box-shadow: 0 6px 18px rgba(0, 102, 255, 0.25);
+    transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .stu-course-view-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.30), transparent);
+    transition: left 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
   }
   .stu-course-view-btn:hover {
-    background: #0052CC;
+    background: linear-gradient(135deg, #0052CC 0%, #0284C7 55%, #00B4E6 100%);
     color: #FFFFFF;
-    transform: translateY(-1px);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(0, 102, 255, 0.36);
+  }
+  .stu-course-view-btn:hover::after {
+    left: 100%;
+  }
+  .stu-course-view-btn:active {
+    transform: translateY(0) scale(0.97);
   }
   @media (max-width: 1280px) and (min-width: 641px) {
     .stu-course-top-split {
@@ -574,7 +526,7 @@
     </div>
     <div class="erp-card-value" style="color: #000000;"><%= (typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 0 %>%</div>
     <div style="width: 100%; height: 6px; background-color: #E2E8F0; border-radius: 99px; margin-top: 12px; overflow: hidden;">
-      <div style="height: 100%; background-color: #000000; width: <%= ((typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 0) + '%' %>;"></div>
+      <div style="height: 100%; background: linear-gradient(90deg, #0066FF, #00D2FF); width: <%= ((typeof stats !== 'undefined' && stats.attendance !== undefined) ? stats.attendance : 0) + '%' %>;"></div>
     </div>
   </div>
 
@@ -641,7 +593,10 @@
           <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Your enrolled courses, class details and mentor information</div>
         </div>
       </div>
-      <a href="/student/courses" class="stu-all-courses-btn">All Courses &rarr;</a>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <a href="/training.html" class="stu-all-courses-btn" style="background:#0066FF;color:#FFFFFF;border-color:#0066FF;">Browse Courses &rarr;</a>
+        <a href="/student/courses" class="stu-all-courses-btn">All Courses &rarr;</a>
+      </div>
     </div>
 
     <div class="stu-courses-list" id="student-overview-courses-list">
@@ -676,20 +631,21 @@
           const batchLabel = enr.batch_name || 'Unassigned';
           const mentorLabel = enr.trainer_name || 'TBA';
           const durationLabel = enr.duration || 'Standard';
-          const startDateLabel = (!enr.isPendingAssignment && enr.start_date) ? fmtCourseDate(enr.start_date) : 'Pending';
-          const endDateLabel = (!enr.isPendingAssignment && enr.end_date) ? fmtCourseDate(enr.end_date) : 'Pending';
+          const startDateLabel = enr.start_date ? fmtCourseDate(enr.start_date) : 'Pending';
+          const endDateLabel = enr.end_date ? fmtCourseDate(enr.end_date) : 'Pending';
           const hasSchedule = Boolean(enr.hasConfirmedSchedule && (enr.confirmedScheduleDays || enr.scheduleDays || enr.class_timing));
           const scheduleText = enr.isPendingAssignment
             ? (enr.requestedScheduleDays ? (enr.requestedScheduleDays + ' (Req)') : 'Pending')
             : ([enr.confirmedScheduleDays || enr.scheduleDays || 'Mon-Sat', 'Recurring'].filter(Boolean).join(' · '));
           const clsState = enr.todayClassState || (enr.hasConfirmedAvailability ? (enr.class_available ? 'available' : 'no_class') : 'pending');
+          const baseTiming = enr.effectiveTodayTiming || enr.class_timing || '';
           const todayTimeText = clsState === 'pending'
             ? 'TBA'
             : (clsState === 'holiday'
                 ? 'Holiday'
-                : (clsState === 'no_class'
-                    ? 'No Class'
-                    : (enr.effectiveTodayTiming || enr.class_timing || 'TBA') + (clsState === 'time_changed' ? ' (Updated)' : '')));
+                : (baseTiming
+                    ? (baseTiming + (clsState === 'time_changed' ? ' (Updated)' : (clsState === 'no_class' ? ' (Off Today)' : '')))
+                    : (clsState === 'no_class' ? 'No Class' : 'TBA')));
           const availBadgeText = clsState === 'pending'
             ? 'Awaiting Setup'
             : (clsState === 'holiday'
@@ -791,11 +747,6 @@
                 <div class="stu-meta-text">
                   <div class="stu-course-meta-label">Trainer</div>
                   <div class="stu-course-meta-val" style="color: <%= enr.trainer_name ? '#0F172A' : '#64748B' %>;"><%= mentorLabel %></div>
-                  <% if (enr.hasConfirmedAvailability && (!enr.trainer_available_today || enr.trainer_status_note)) { %>
-                    <div class="stu-course-meta-sub" style="color: <%= enr.trainer_available_today ? '#15803D' : '#B45309' %>;">
-                      Trainer Today: <%= enr.trainer_available_today ? 'Available' : 'Unavailable' %><%= enr.trainer_status_note ? (' · ' + enr.trainer_status_note) : '' %>
-                    </div>
-                  <% } %>
                 </div>
               </div>
 
@@ -819,7 +770,7 @@
                 <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width: 15px; height: 15px;"></i></div>
                 <div class="stu-meta-text">
                   <div class="stu-course-meta-label">Start Date</div>
-                  <div class="stu-course-meta-val" style="color: <%= (!enr.isPendingAssignment && enr.start_date) ? '#0F172A' : '#64748B' %>;"><%= startDateLabel %></div>
+                  <div class="stu-course-meta-val" style="color: <%= enr.start_date ? '#0F172A' : '#64748B' %>;"><%= startDateLabel %></div>
                 </div>
               </div>
 
@@ -827,7 +778,7 @@
                 <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width: 15px; height: 15px;"></i></div>
                 <div class="stu-meta-text">
                   <div class="stu-course-meta-label">End Date</div>
-                  <div class="stu-course-meta-val" style="color: <%= (!enr.isPendingAssignment && enr.end_date) ? '#0F172A' : '#64748B' %>;"><%= endDateLabel %></div>
+                  <div class="stu-course-meta-val" style="color: <%= enr.end_date ? '#0F172A' : '#64748B' %>;"><%= endDateLabel %></div>
                 </div>
               </div>
             </div>
@@ -943,7 +894,7 @@
             <span id="perfFeeLabel" style="color: #0F172A;"><%= stStats.totalPayments > 0 ? (feePctVal + '%') : 'Awaiting Fee Setup' %></span>
           </div>
           <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden;">
-            <div id="perfFeeBar" style="height: 100%; width: <%= stStats.totalPayments > 0 ? feePctVal : 0 %>%; background: #000000; border-radius: 99px;"></div>
+            <div id="perfFeeBar" style="height: 100%; width: <%= stStats.totalPayments > 0 ? feePctVal : 0 %>%; background: linear-gradient(90deg, #0066FF, #00D2FF); border-radius: 99px;"></div>
           </div>
         </div>
       </div>
@@ -1058,73 +1009,6 @@
 </script>
 
 <script>
-  // Show offer letter modal on first portal visit
-  (function() {
-    const showModal = !localStorage.getItem('offerLetterDismissed_<%= typeof student !== "undefined" && student ? student.id : "default" %>');
-    if (showModal) {
-      const modal = document.getElementById('offerLetterModal');
-      if (modal) {
-        modal.style.display = 'flex';
-        lucide.createIcons();
-      }
-    }
-  })();
-
-  function skipOfferLetter() {
-    const modal = document.getElementById('offerLetterModal');
-    if (modal) modal.style.display = 'none';
-    localStorage.setItem('offerLetterDismissed_<%= typeof student !== "undefined" && student ? student.id : "default" %>', 'true');
-  }
-
-  document.getElementById('offerLetterForm').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const btn = this.querySelector('button[type="submit"]');
-    const origText = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<span style="display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;"></span> Saving...';
-
-    try {
-      const fullName = (document.getElementById('offerName').value || '').trim();
-      const parts = fullName.split(/\s+/);
-      const fd = new FormData();
-      if (parts[0]) fd.append('first_name', parts[0]);
-      fd.append('last_name', parts.length > 1 ? parts.slice(1).join(' ') : '');
-      const phoneHidden = (document.getElementById('offerPhone')?.value || '').trim();
-      if (phoneHidden) fd.append('phone', phoneHidden);
-      fd.append('college', document.getElementById('offerCollege').value || '');
-      fd.append('department', document.getElementById('offerDept').value || '');
-      fd.append('year_of_study', document.getElementById('offerYear').value || '');
-
-      const res = await fetch('/api/student/profile/update', {
-        method: 'POST',
-        headers: { 'X-Role': 'student' },
-        body: fd
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || 'Could not save details.');
-      }
-
-      const modal = document.getElementById('offerLetterModal');
-      if (modal) modal.style.display = 'none';
-      localStorage.setItem('offerLetterDismissed_<%= typeof student !== "undefined" && student ? student.id : "default" %>', 'true');
-      showToast('Details saved! Check My Courses to download your Offer Letter.');
-      setTimeout(() => window.location.reload(), 1000);
-    } catch (err) {
-      showToast(err.message || 'Failed to save details.');
-      btn.disabled = false;
-      btn.innerHTML = origText;
-    }
-  });
-
-  function showToast(msg) {
-    const toast = document.createElement('div');
-    toast.style.cssText = 'position: fixed; bottom: 24px; right: 24px; background: #065F46; color: #fff; padding: 14px 24px; border-radius: 10px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 10000; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease;';
-    toast.innerHTML = '<span style="color: #6EE7B7;">✓</span> ' + msg;
-    document.body.appendChild(toast);
-    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3500);
-  }
-
   // Real-Time In-Place Sync for Student Overview Course Cards (preserves SSE/polling without unnecessary page reloads)
   (function initStudentOverviewCourseSync() {
     const listEl = document.getElementById('student-overview-courses-list');
@@ -1174,20 +1058,21 @@
       const batchLabel = enr.batch_name || 'Unassigned';
       const mentorLabel = enr.trainer_name || 'TBA';
       const durationLabel = enr.duration || 'Standard';
-      const startDateLabel = (!enr.isPendingAssignment && enr.start_date) ? fmtCourseDate(enr.start_date) : 'Pending';
-      const endDateLabel = (!enr.isPendingAssignment && enr.end_date) ? fmtCourseDate(enr.end_date) : 'Pending';
+      const startDateLabel = enr.start_date ? fmtCourseDate(enr.start_date) : 'Pending';
+      const endDateLabel = enr.end_date ? fmtCourseDate(enr.end_date) : 'Pending';
       const hasSchedule = Boolean(enr.hasConfirmedSchedule && (enr.confirmedScheduleDays || enr.scheduleDays || enr.class_timing));
       const scheduleText = enr.isPendingAssignment
         ? (enr.requestedScheduleDays ? (enr.requestedScheduleDays + ' (Req)') : 'Pending')
         : ([enr.confirmedScheduleDays || enr.scheduleDays || 'Mon-Sat', 'Recurring'].filter(Boolean).join(' · '));
       const clsState = enr.todayClassState || (enr.hasConfirmedAvailability ? (enr.class_available ? 'available' : 'no_class') : 'pending');
+      const baseTiming = enr.effectiveTodayTiming || enr.class_timing || '';
       const todayTimeText = clsState === 'pending'
         ? 'TBA'
         : (clsState === 'holiday'
             ? 'Holiday'
-            : (clsState === 'no_class'
-                ? 'No Class'
-                : (enr.effectiveTodayTiming || enr.class_timing || 'TBA') + (clsState === 'time_changed' ? ' (Updated)' : '')));
+            : (baseTiming
+                ? (baseTiming + (clsState === 'time_changed' ? ' (Updated)' : (clsState === 'no_class' ? ' (Off Today)' : '')))
+                : (clsState === 'no_class' ? 'No Class' : 'TBA')));
       const availBadgeText = clsState === 'pending'
         ? 'Awaiting Setup'
         : (clsState === 'holiday'
@@ -1288,7 +1173,6 @@
               <div class="stu-meta-text">
                 <div class="stu-course-meta-label">Trainer</div>
                 <div class="stu-course-meta-val" style="color:${enr.trainer_name ? '#0F172A' : '#64748B'};">${esc(mentorLabel)}</div>
-                ${(enr.hasConfirmedAvailability && (!enr.trainer_available_today || enr.trainer_status_note)) ? `<div class="stu-course-meta-sub" style="color:${enr.trainer_available_today ? '#15803D' : '#B45309'};">Trainer Today: ${enr.trainer_available_today ? 'Available' : 'Unavailable'}${enr.trainer_status_note ? (' · ' + esc(enr.trainer_status_note)) : ''}</div>` : ''}
               </div>
             </div>
 
@@ -1312,7 +1196,7 @@
               <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width:15px;height:15px;"></i></div>
               <div class="stu-meta-text">
                 <div class="stu-course-meta-label">Start Date</div>
-                <div class="stu-course-meta-val" style="color:${(!enr.isPendingAssignment && enr.start_date) ? '#0F172A' : '#64748B'};">${esc(startDateLabel)}</div>
+                <div class="stu-course-meta-val" style="color:${enr.start_date ? '#0F172A' : '#64748B'};">${esc(startDateLabel)}</div>
               </div>
             </div>
 
@@ -1320,7 +1204,7 @@
               <div class="stu-meta-icon-box"><i data-lucide="calendar" style="width:15px;height:15px;"></i></div>
               <div class="stu-meta-text">
                 <div class="stu-course-meta-label">End Date</div>
-                <div class="stu-course-meta-val" style="color:${(!enr.isPendingAssignment && enr.end_date) ? '#0F172A' : '#64748B'};">${esc(endDateLabel)}</div>
+                <div class="stu-course-meta-val" style="color:${enr.end_date ? '#0F172A' : '#64748B'};">${esc(endDateLabel)}</div>
               </div>
             </div>
           </div>
@@ -1387,11 +1271,6 @@
     .erp-grid-2 { grid-template-columns: 1fr !important; }
     .erp-grid-4 { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; }
     .erp-h1 { font-size: 20px !important; margin-bottom: 16px !important; }
-    #offerLetterModal > div { margin: 12px !important; }
-    #offerLetterModal form { padding: 16px 20px 20px !important; }
-    #offerLetterModal form > div[style*="grid-template-columns: 1fr 1fr"] {
-      grid-template-columns: 1fr !important;
-    }
   }
   @media (max-width: 480px) {
     .erp-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }

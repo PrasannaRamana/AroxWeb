@@ -44,7 +44,7 @@
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
         <div>
           <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Phone</label>
-          <input type="tel" id="empPhoneInput" name="phone" value="<%= (profile && profile.phone) || user.phone || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
+          <input type="tel" id="empPhoneInput" name="phone" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" value="<%= (profile && profile.phone) || user.phone || '' %>" style="width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
         </div>
         <div>
           <label style="display: block; font-size: 11px; font-weight: 700; margin-bottom: 4px;">Department</label>
@@ -78,6 +78,7 @@
         <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Confirm New Password *</label>
         <input type="password" id="empConfirmPassword" required minlength="6" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;">
       </div>
+      <div id="empPassMsgBox" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600;"></div>
       <button type="submit" id="empPassBtn" class="erp-btn erp-btn-primary" style="padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
         Update Password
       </button>
@@ -143,6 +144,16 @@
     }
   }
 
+  function showEmpPassMsg(msg, isError) {
+    const box = document.getElementById('empPassMsgBox');
+    if (!box) return;
+    box.style.display = 'block';
+    box.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    box.style.color = isError ? '#B91C1C' : '#065F46';
+    box.style.border = isError ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    box.textContent = msg;
+  }
+
   async function handleEmployeePasswordChange(e) {
     e.preventDefault();
     const cur = document.getElementById('empCurrentPassword').value;
@@ -150,8 +161,12 @@
     const c = document.getElementById('empConfirmPassword').value;
     const btn = document.getElementById('empPassBtn');
 
+    if (!n.trim() || n.length < 6) {
+      showEmpPassMsg('New password must be at least 6 characters long.', true);
+      return;
+    }
     if (n !== c) {
-      alert('New passwords do not match.');
+      showEmpPassMsg('New passwords do not match.', true);
       return;
     }
 
@@ -159,16 +174,23 @@
     try {
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'employee' },
+        credentials: 'same-origin',
         body: JSON.stringify({ current_password: cur, new_password: n })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to update password');
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to update password');
 
-      alert('Password updated successfully!');
+      if (data.data && data.data.token) {
+        localStorage.setItem('arox_token_employee', data.data.token);
+        if ((localStorage.getItem('arox_role') || '').toLowerCase() === 'employee') {
+          localStorage.setItem('arox_token', data.data.token);
+        }
+      }
+      showEmpPassMsg('Password updated successfully! Use only your new password on future logins.', false);
       document.getElementById('employeePasswordForm').reset();
     } catch (err) {
-      alert(err.message);
+      showEmpPassMsg(err.message || 'Failed to update password.', true);
     } finally {
       btn.disabled = false;
     }

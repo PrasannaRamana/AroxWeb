@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title : 'Complete Your Profile | AROX Student Portal' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      display: flex;
+      flex-direction: column;
+    }
+    .ob-topbar {
+      background: #FFFFFF;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ob-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #0F172A;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .ob-brand img {
+      height: 30px;
+      width: auto;
+      object-fit: contain;
+    }
+    .ob-logout-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #DC2626;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ob-logout-btn:hover { background: #FEF2F2; }
+    .ob-container {
+      width: 100%;
+      max-width: 720px;
+      margin: 32px auto;
+      padding: 0 18px 40px;
+      flex: 1;
+    }
+    .ob-hero {
+      margin-bottom: 22px;
+      text-align: center;
+    }
+    .ob-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .ob-title {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: #0F172A;
+      margin-bottom: 6px;
+    }
+    .ob-subtitle {
+      font-size: 13.5px;
+      color: #64748B;
+      line-height: 1.5;
+    }
+    .ob-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .ob-step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #64748B;
+    }
+    .ob-step-pill.active {
+      border-color: #0066FF;
+      background: #EFF6FF;
+      color: #0066FF;
+    }
+    .ob-step-pill.done {
+      border-color: #16A34A;
+      background: #F0FDF4;
+      color: #15803D;
+    }
+    .ob-step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: currentColor;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .ob-step-num span { color: #FFFFFF; }
+    .ob-step-line {
+      width: 48px;
+      height: 2px;
+      background: #CBD5E1;
+      border-radius: 99px;
+    }
+    .ob-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    .ob-step-panel { display: none; }
+    .ob-step-panel.active { display: block; }
+    .ob-card-hdr {
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .ob-card-hdr h2 {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .ob-card-hdr p {
+      font-size: 13px;
+      color: #64748B;
+      margin-top: 3px;
+    }
+    .ob-photo-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #F8FAFC;
+      border: 1px dashed #CBD5E1;
+    }
+    .ob-avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .ob-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .ob-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .ob-field { margin-bottom: 16px; }
+    .ob-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1E293B;
+      margin-bottom: 6px;
+    }
+    .ob-input, .ob-select {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .ob-input:focus, .ob-select:focus {
+      border-color: #0066FF;
+      box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.12);
+    }
+    .ob-input[readonly] {
+      background: #F1F5F9;
+      color: #64748B;
+      cursor: not-allowed;
+    }
+    .ob-other-wrap { margin-top: 8px; }
+    .ob-error {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #DC2626;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .ob-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid #E2E8F0;
+    }
+    .ob-btn {
+      height: 44px;
+      padding: 0 22px;
+      border-radius: 10px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .ob-btn-primary {
+      background: #0066FF;
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(0, 102, 255, 0.25);
+    }
+    .ob-btn-primary:hover { background: #0052CC; }
+    .ob-btn-secondary {
+      background: #F1F5F9;
+      color: #334155;
+      border: 1px solid #CBD5E1;
+    }
+    .ob-btn-secondary:hover { background: #E2E8F0; }
+    @media (max-width: 640px) {
+      .ob-card { padding: 20px; }
+      .ob-grid-2 { grid-template-columns: 1fr; gap: 0; }
+      .ob-topbar { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="ob-topbar">
+    <a href="/" class="ob-brand">
+      <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo">
+      <span>Student Portal</span>
+    </a>
+    <form action="/api/auth/logout" method="POST">
+      <input type="hidden" name="role" value="student">
+      <button type="submit" class="ob-logout-btn">Logout</button>
+    </form>
+  </header>
+
+  <main class="ob-container">
+    <div class="ob-hero">
+      <span class="ob-badge">First-Time Student Setup</span>
+      <h1 class="ob-title">Complete Your Student Profile</h1>
+      <p class="ob-subtitle">Please fill in your personal and college information once to unlock your dashboard and enable fast one-step course enrollments.</p>
+    </div>
+
+    <div class="ob-stepper">
+      <div class="ob-step-pill active" id="ob-pill-1">
+        <span class="ob-step-num"><span>1</span></span>
+        <span>Personal Info</span>
+      </div>
+      <div class="ob-step-line"></div>
+      <div class="ob-step-pill" id="ob-pill-2">
+        <span class="ob-step-num"><span>2</span></span>
+        <span>College Info</span>
+      </div>
+    </div>
+
+    <%
+      const fullNameVal = student
+        ? [student.first_name, student.last_name].filter(Boolean).join(' ').trim()
+        : ([user.first_name, user.last_name].filter(Boolean).join(' ').trim());
+      const phoneVal = (student && student.phone && student.phone !== 'N/A')
+        ? String(student.phone).replace(/^\+91\s*/, '').trim()
+        : '';
+      const genderVal = student && student.gender ? String(student.gender).toLowerCase() : '';
+      const collegeVal = (student && student.college && student.college !== 'AROX Tech Academy') ? student.college : '';
+    %>
+
+    <div class="ob-card">
+      <form id="studentOnboardingForm" enctype="multipart/form-data" novalidate>
+        <input type="hidden" id="ob-return-to" value="<%= typeof returnTo !== 'undefined' && returnTo ? returnTo : '/student/dashboard' %>">
+
+        <!-- STEP 1: Personal Information -->
+        <div class="ob-step-panel active" id="ob-step-1">
+          <div class="ob-card-hdr">
+            <h2>Personal Information</h2>
+            <p>Step 1 of 2: Verify your identity and contact details</p>
+          </div>
+
+          <div class="ob-photo-row">
+            <div class="ob-avatar" id="ob-avatar-preview">
+              <% if (student && student.photo) { %>
+                <img src="<%= student.photo %>" alt="Profile">
+              <% } else { %>
+                <span><%= (fullNameVal || user.email || 'S').charAt(0).toUpperCase() %></span>
+              <% } %>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#0F172A;">Profile Photo (Optional)</div>
+              <div style="font-size:11.5px;color:#64748B;margin:2px 0 8px;">JPG, PNG or WEBP (Max 2MB)</div>
+              <input type="file" id="ob-photo" name="photo" accept="image/jpeg,image/png,image/webp" style="display:none;">
+              <button type="button" class="ob-btn ob-btn-secondary" style="height:34px;padding:0 12px;font-size:12px;" onclick="document.getElementById('ob-photo').click()">Upload Photo</button>
+            </div>
+          </div>
+
+          <div class="ob-grid-2">
+            <div class="ob-field">
+              <label class="ob-label" for="ob-full-name">Full Name *</label>
+              <input type="text" id="ob-full-name" class="ob-input" value="<%= fullNameVal %>" placeholder="e.g. Karthik Subramanian" required>
+            </div>
+            <div class="ob-field">
+              <label class="ob-label" for="ob-email">Email Address</label>
+              <input type="email" id="ob-email" class="ob-input" value="<%= user.email %>" readonly>
+            </div>
+          </div>
+
+          <div class="ob-grid-2">
+            <div class="ob-field">
+              <label class="ob-label" for="ob-phone">Contact Number (+91) *</label>
+              <input type="tel" id="ob-phone" class="ob-input" value="<%= phoneVal %>" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+            </div>
+            <div class="ob-field">
+              <label class="ob-label" for="ob-gender">Gender *</label>
+              <select id="ob-gender" class="ob-select" required>
+                <option value="" disabled <%= !genderVal ? 'selected' : '' %>>Select gender...</option>
+                <option value="male" <%= genderVal === 'male' ? 'selected' : '' %>>Male</option>
+                <option value="female" <%= genderVal === 'female' ? 'selected' : '' %>>Female</option>
+                <option value="other" <%= genderVal === 'other' ? 'selected' : '' %>>Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="ob-error" id="ob-err-1"></div>
+
+          <div class="ob-actions">
+            <div></div>
+            <button type="button" class="ob-btn ob-btn-primary" id="ob-next-btn">Next: College Info &rarr;</button>
+          </div>
+        </div>
+
+        <!-- STEP 2: College Information -->
+        <div class="ob-step-panel" id="ob-step-2">
+          <div class="ob-card-hdr">
+            <h2>College Information</h2>
+            <p>Step 2 of 2: Your academic background (matching enrollment records)</p>
+          </div>
+
+          <div class="ob-field">
+            <label class="ob-label" for="ob-college">College Name *</label>
+            <input type="text" id="ob-college" class="ob-input" value="<%= collegeVal %>" placeholder="e.g. PSG College of Technology" required>
+          </div>
+
+          <div class="ob-field">
+            <label class="ob-label" for="form-university">University *</label>
+            <select id="form-university" class="ob-select" required>
+              <option value="" disabled selected>Select university...</option>
+              <option value="Anna University">Anna University</option>
+              <option value="Bharathiar University">Bharathiar University</option>
+              <option value="Bharathidasan University">Bharathidasan University</option>
+              <option value="Madras University">Madras University</option>
+              <option value="Periyar University">Periyar University</option>
+              <option value="Other">Other University</option>
+            </select>
+            <div class="ob-other-wrap" id="university-other-wrap" style="display:none;">
+              <input type="text" class="ob-input" id="form-university-other" placeholder="Enter your university name">
+            </div>
+          </div>
+
+          <div class="ob-grid-2">
+            <div class="ob-field">
+              <label class="ob-label" for="form-degree">Degree *</label>
+              <select id="form-degree" class="ob-select" required>
+                <option value="" disabled selected>Select degree...</option>
+                <option value="B.E">B.E</option>
+                <option value="B.Tech">B.Tech</option>
+                <option value="B.Sc">B.Sc</option>
+                <option value="BCA">BCA</option>
+                <option value="B.Com">B.Com</option>
+                <option value="BBA">BBA</option>
+                <option value="M.E">M.E</option>
+                <option value="M.Tech">M.Tech</option>
+                <option value="M.Sc">M.Sc</option>
+                <option value="MCA">MCA</option>
+                <option value="MBA">MBA</option>
+                <option value="Diploma">Diploma</option>
+                <option value="Other">Other</option>
+              </select>
+              <div class="ob-other-wrap" id="degree-other-wrap" style="display:none;">
+                <input type="text" class="ob-input" id="form-degree-other" placeholder="Enter your degree">
+              </div>
+            </div>
+
+            <div class="ob-field">
+              <label class="ob-label" for="form-grad-year">Graduation Year *</label>
+              <select id="form-grad-year" class="ob-select" required>
+                <option value="" disabled selected>Select year...</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="ob-field">
+            <label class="ob-label" for="form-spec">Specialization / Department *</label>
+            <select id="form-spec" class="ob-select" disabled required>
+              <option value="" disabled selected>Select degree first...</option>
+            </select>
+            <div class="ob-other-wrap" id="spec-other-wrap" style="display:none;">
+              <input type="text" class="ob-input" id="form-spec-other" placeholder="e.g. Robotics & Automation">
+            </div>
+          </div>
+
+          <div class="ob-error" id="ob-err-2"></div>
+
+          <div class="ob-actions">
+            <button type="button" class="ob-btn ob-btn-secondary" id="ob-back-btn">&larr; Back</button>
+            <button type="submit" class="ob-btn ob-btn-primary" id="ob-submit-btn">Save &amp; Continue to Portal &rarr;</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/enrollment-form-helper.js"></script>
+  <script>
+    (function () {
+      if (window.AroxEnrollForm && typeof window.AroxEnrollForm.initAcademicCascadingSelects === 'function') {
+        window.AroxEnrollForm.initAcademicCascadingSelects();
+      }
+
+      const photoInp = document.getElementById('ob-photo');
+      if (photoInp) {
+        photoInp.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const av = document.getElementById('ob-avatar-preview');
+            if (av) av.innerHTML = '<img src="' + ev.target.result + '" alt="Profile">';
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const step1 = document.getElementById('ob-step-1');
+      const step2 = document.getElementById('ob-step-2');
+      const pill1 = document.getElementById('ob-pill-1');
+      const pill2 = document.getElementById('ob-pill-2');
+      const err1 = document.getElementById('ob-err-1');
+      const err2 = document.getElementById('ob-err-2');
+
+      function showErr(el, msg) {
+        if (!el) return;
+        if (msg) {
+          el.textContent = msg;
+          el.style.display = 'block';
+        } else {
+          el.textContent = '';
+          el.style.display = 'none';
+        }
+      }
+
+      function goStep(num) {
+        step1.classList.toggle('active', num === 1);
+        step2.classList.toggle('active', num === 2);
+        pill1.classList.toggle('active', num === 1);
+        pill1.classList.toggle('done', num === 2);
+        pill2.classList.toggle('active', num === 2);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.getElementById('ob-next-btn').addEventListener('click', () => {
+        const name = document.getElementById('ob-full-name').value.trim();
+        const phone = document.getElementById('ob-phone').value.trim().replace(/^\+91\s*/, '').replace(/\s+/g, '');
+        const gender = document.getElementById('ob-gender').value;
+        if (!name) { showErr(err1, 'Please enter your full name.'); return; }
+        if (!/^[6-9]\d{9}$/.test(phone)) { showErr(err1, 'Please enter a valid 10-digit mobile number.'); return; }
+        if (!gender) { showErr(err1, 'Please select your gender.'); return; }
+        showErr(err1, '');
+        goStep(2);
+      });
+
+      document.getElementById('ob-back-btn').addEventListener('click', () => goStep(1));
+
+      document.getElementById('studentOnboardingForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const college = document.getElementById('ob-college').value.trim();
+        const acad = window.AroxEnrollForm ? window.AroxEnrollForm.getAcademicValues() : {
+          university: document.getElementById('form-university').value,
+          degree: document.getElementById('form-degree').value,
+          specialization: document.getElementById('form-spec').value,
+          gradYear: document.getElementById('form-grad-year').value
+        };
+
+        if (!college) { showErr(err2, 'Please enter your college name.'); return; }
+        if (!acad.university) { showErr(err2, 'Please select or enter your university.'); return; }
+        if (!acad.degree) { showErr(err2, 'Please select or enter your degree.'); return; }
+        if (!acad.gradYear) { showErr(err2, 'Please select your graduation year.'); return; }
+        if (!acad.specialization) { showErr(err2, 'Please select or enter your specialization / department.'); return; }
+        showErr(err2, '');
+
+        const btn = document.getElementById('ob-submit-btn');
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Saving Profile…';
+
+        try {
+          const fullName = document.getElementById('ob-full-name').value.trim();
+          const parts = fullName.split(/\s+/);
+          const fd = new FormData();
+          fd.append('full_name', fullName);
+          fd.append('first_name', parts[0] || fullName);
+          fd.append('last_name', parts.slice(1).join(' '));
+          fd.append('phone', document.getElementById('ob-phone').value.trim());
+          fd.append('gender', document.getElementById('ob-gender').value);
+          fd.append('college', college);
+          fd.append('university', acad.university);
+          fd.append('degree', acad.degree);
+          fd.append('department', acad.specialization);
+          fd.append('graduation_year', acad.gradYear);
+          fd.append('complete_onboarding', '1');
+          fd.append('return_to', document.getElementById('ob-return-to').value || '/student/dashboard');
+          if (photoInp && photoInp.files && photoInp.files[0]) {
+            fd.append('photo', photoInp.files[0]);
+          }
+
+          const res = await fetch('/api/student/profile/update', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Role': 'student' },
+            body: fd
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) {
+            throw new Error(result.message || 'Could not save details.');
+          }
+          window.location.href = result.redirectUrl || '/student/dashboard';
+        } catch (err) {
+          showErr(err2, err.message || 'Network error while saving details.');
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,63 +1,1161 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Verify Certificate | AROX Tech</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style id="arox-critical-theme">
+    html { background-color: #030712; }
+    html.theme-light, html.theme-light body, html:not(.dark) { background-color: #F8FAFC !important; color-scheme: light; }
+    html.theme-dark, html.theme-dark body, html.dark { background-color: #030712 !important; color-scheme: dark; }
+  </style>
+  <script>
+    (function () {
+      try {
+        var storedTheme = localStorage.getItem('arox-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        var isDark = storedTheme === 'dark';
+        var root = document.documentElement;
+        root.className = (root.className ? root.className.replace(/theme-[a-z]+|dark/g, '').trim() + ' ' : '') + 'theme-' + storedTheme + (isDark ? ' dark' : '');
+        root.style.colorScheme = storedTheme;
+        root.style.backgroundColor = isDark ? '#000000' : '#FFFFFF';
+
+        var syncLogos = function () {
+          var isLight = root.classList.contains('theme-light') || root.getAttribute('data-theme') === 'light' || !root.classList.contains('dark');
+          var src = isLight ? '/public/assets/logo/logo-light.png' : '/public/assets/logo/logo-dark.png';
+          document.querySelectorAll('#nav-logo-img, #footer-logo-img').forEach(function (el) {
+            if (el && el.getAttribute('src') !== src) el.src = src;
+          });
+          document.querySelectorAll('#theme-checkbox').forEach(function (cb) {
+            if (cb && cb.checked !== isLight) cb.checked = isLight;
+          });
+        };
+
+        document.addEventListener('DOMContentLoaded', syncLogos);
+        window.addEventListener('arox-theme-change', syncLogos);
+      } catch (e) {
+        document.documentElement.className = 'theme-dark dark';
+      }
+    })();
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify Student Certificate | AROX Tech</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
   <style>
-    * { box-sizing: border-box; font-family: 'Montserrat', sans-serif; }
-    body { margin: 0; min-height: 100vh; background: #F8FAFC; color: #0F172A; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .verify-card { width: 100%; max-width: 560px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 28px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08); }
-    .brand { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; color: #64748B; text-transform: uppercase; margin-bottom: 6px; }
-    h1 { margin: 0 0 8px 0; font-size: 22px; font-weight: 800; color: #000; }
-    .sub { margin: 0 0 20px 0; font-size: 13px; color: #475569; }
-    .search-row { display: flex; gap: 10px; margin-bottom: 18px; }
-    .search-row input { flex: 1; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 13.5px; font-family: monospace; }
-    .search-row button { padding: 10px 18px; background: #000; color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
-    .result-box { border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; background: #F8FAFC; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 12px; }
-    .badge.valid { background: #DCFCE7; color: #166534; }
-    .badge.invalid { background: #FEE2E2; color: #B91C1C; }
-    .row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #E2E8F0; font-size: 13px; }
-    .row:last-child { border-bottom: none; }
-    .label { color: #64748B; font-weight: 500; }
-    .val { color: #000; font-weight: 700; text-align: right; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    ul, ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1, h2, h3, p {
+      margin: 0;
+    }
+
+    img, svg {
+      display: block;
+      vertical-align: middle;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    :root {
+      --vf-bg: #030712;
+      --vf-card-bg: rgba(13, 21, 38, 0.88);
+      --vf-card-border: rgba(148, 163, 184, 0.16);
+      --vf-input-bg: rgba(8, 14, 28, 0.92);
+      --vf-input-border: rgba(148, 163, 184, 0.24);
+      --vf-text: #F8FAFC;
+      --vf-muted: #94A3B8;
+      --vf-pill-bg: rgba(15, 28, 56, 0.78);
+      --vf-pill-border: rgba(56, 189, 248, 0.28);
+      --vf-pill-text: #93C5FD;
+      --vf-preview-hdr: rgba(17, 26, 46, 0.95);
+    }
+
+    html.theme-light,
+    [data-theme="light"] {
+      --vf-bg: #F1F5F9;
+      --vf-card-bg: rgba(255, 255, 255, 0.96);
+      --vf-card-border: rgba(15, 23, 42, 0.1);
+      --vf-input-bg: #F8FAFC;
+      --vf-input-border: #CBD5E1;
+      --vf-text: #0F172A;
+      --vf-muted: #475569;
+      --vf-pill-bg: #EFF6FF;
+      --vf-pill-border: rgba(37, 99, 235, 0.24);
+      --vf-pill-text: #1D4ED8;
+      --vf-preview-hdr: #F8FAFC;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--vf-bg) !important;
+      color: var(--vf-text);
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    .verify-main {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 108px 20px 44px;
+      overflow: hidden;
+      background: radial-gradient(ellipse 80% 45% at 50% 18%, rgba(14, 116, 244, 0.22), transparent 68%),
+                  radial-gradient(ellipse 65% 32% at 50% 24%, rgba(6, 182, 212, 0.14), transparent 72%),
+                  var(--vf-bg);
+    }
+
+    html.theme-light .verify-main,
+    [data-theme="light"] .verify-main {
+      background: radial-gradient(ellipse 80% 45% at 50% 16%, rgba(37, 99, 235, 0.1), transparent 68%),
+                  var(--vf-bg);
+    }
+
+    /* Subtle luminous wave lines matching screenshot backdrop */
+    .verify-wave-bg {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 500px;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .verify-wave-bg::before,
+    .verify-wave-bg::after {
+      content: '';
+      position: absolute;
+      left: -12%;
+      right: -12%;
+      height: 260px;
+      border-radius: 50%;
+      filter: blur(55px);
+      opacity: 0.45;
+    }
+
+    .verify-wave-bg::before {
+      top: 120px;
+      background: linear-gradient(90deg, transparent 5%, rgba(0, 149, 255, 0.28) 38%, rgba(56, 189, 248, 0.34) 52%, rgba(0, 102, 255, 0.2) 72%, transparent 95%);
+      transform: rotate(-3deg);
+    }
+
+    .verify-wave-bg::after {
+      top: 175px;
+      height: 180px;
+      background: linear-gradient(90deg, transparent 10%, rgba(14, 165, 233, 0.18) 45%, rgba(59, 130, 246, 0.24) 62%, transparent 90%);
+      transform: rotate(2deg);
+    }
+
+    html.theme-light .verify-wave-bg::before,
+    html.theme-light .verify-wave-bg::after,
+    [data-theme="light"] .verify-wave-bg::before,
+    [data-theme="light"] .verify-wave-bg::after {
+      opacity: 0.18;
+    }
+
+    .verify-container {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .verify-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--vf-pill-bg);
+      border: 1px solid var(--vf-pill-border);
+      color: var(--vf-pill-text);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      margin-bottom: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .verify-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.75rem, 3.6vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--vf-text);
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .verify-subtitle {
+      margin: 0 0 28px;
+      max-width: 540px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--vf-muted);
+      text-align: center;
+      font-weight: 500;
+    }
+
+    /* Search / Verify Card */
+    .verify-card {
+      width: 100%;
+      max-width: 660px;
+      background: var(--vf-card-bg);
+      border: 1px solid var(--vf-card-border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.42);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      margin-bottom: 28px;
+    }
+
+    html.theme-light .verify-card,
+    [data-theme="light"] .verify-card {
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.08);
+    }
+
+    .verify-code-label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--vf-muted);
+      margin-bottom: 10px;
+    }
+
+    .verify-form-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .verify-input {
+      flex: 1 1 260px;
+      min-width: 0;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--vf-input-border);
+      background: var(--vf-input-bg);
+      color: var(--vf-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .verify-input:focus {
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+    }
+
+    .verify-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      color: #FFFFFF;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .verify-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.48);
+    }
+
+    .verify-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+      transform: none;
+    }
+
+    .verify-clear-btn {
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--vf-muted);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .verify-clear-btn:hover {
+      color: var(--vf-text);
+      background: rgba(148, 163, 184, 0.1);
+    }
+
+    /* Status Alert inside Verify Card */
+    .verify-status-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .verify-status-banner.is-visible {
+      display: flex;
+    }
+
+    .verify-status-banner.is-valid {
+      background: rgba(16, 185, 129, 0.13);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #6EE7B7;
+    }
+
+    .verify-status-banner.is-invalid {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #FCA5A5;
+    }
+
+    html.theme-light .verify-status-banner.is-valid,
+    [data-theme="light"] .verify-status-banner.is-valid {
+      background: #ECFDF5;
+      border-color: #6EE7B7;
+      color: #065F46;
+    }
+
+    html.theme-light .verify-status-banner.is-invalid,
+    [data-theme="light"] .verify-status-banner.is-invalid {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+      color: #991B1B;
+    }
+
+    /* Official Document Preview Card (View Only) */
+    .verify-preview-card {
+      display: none;
+      width: 100%;
+      max-width: 680px;
+      background: var(--vf-card-bg);
+      border: 1px solid var(--vf-card-border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(14px);
+    }
+
+    .verify-preview-card.is-visible {
+      display: block;
+    }
+
+    .verify-preview-card.is-landscape {
+      max-width: 860px;
+    }
+
+    html.theme-light .verify-preview-card,
+    [data-theme="light"] .verify-preview-card {
+      box-shadow: 0 22px 54px rgba(15, 23, 42, 0.1);
+    }
+
+    .verify-preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--vf-preview-hdr);
+      border-bottom: 1px solid var(--vf-card-border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--vf-muted);
+    }
+
+    .verify-preview-hdr-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--vf-text);
+    }
+
+    .verify-preview-stage {
+      position: relative;
+      width: 100%;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 11, 24, 0.72);
+    }
+
+    html.theme-light .verify-preview-stage,
+    [data-theme="light"] .verify-preview-stage {
+      background: #E2E8F0;
+    }
+
+    .verify-preview-viewport {
+      position: relative;
+      width: 100%;
+      max-width: min(560px, 88vw);
+      max-height: 70vh;
+      aspect-ratio: 794 / 1123;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .verify-preview-card.is-landscape .verify-preview-viewport {
+      max-width: min(780px, 92vw);
+      max-height: 64vh;
+      aspect-ratio: 1123 / 794;
+    }
+
+    #verifyDocFrame {
+      position: absolute;
+      border: none;
+      background: #FFFFFF;
+      transform-origin: center center;
+      pointer-events: none;
+    }
+
+    .verify-view-only-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      background: transparent;
+      cursor: default;
+    }
+
+    @media (max-width: 640px) {
+      .verify-main { padding: 98px 14px 56px; }
+      .verify-card { padding: 16px; }
+      .verify-btn { width: 100%; }
+      .verify-clear-btn { width: 100%; height: 36px; }
+      .verify-preview-stage { padding: 12px; }
+    }
   </style>
 </head>
 <body>
-  <div class="verify-card">
-    <div class="brand">AROX Tech Credential Registry</div>
-    <h1>Certificate Verification</h1>
-    <p class="sub">Enter a Certificate ID (e.g. AROX-CERT-000001) to verify authenticity.</p>
-
-    <form class="search-row" method="GET" action="/verify-certificate">
-      <input type="text" name="id" value="<%= typeof queryCertId !== 'undefined' && queryCertId ? queryCertId : '' %>" placeholder="AROX-CERT-000001" required>
-      <button type="submit">Verify</button>
-    </form>
-
-    <% if (typeof result !== 'undefined' && result) { %>
-      <div class="result-box">
-        <% if (result.valid) { %>
-          <span class="badge valid">Verified Authentic Credential</span>
-          <div class="row"><span class="label">Certificate ID</span><span class="val" style="font-family: monospace;"><%= result.certificate_id %></span></div>
-          <div class="row"><span class="label">Recipient Name</span><span class="val"><%= result.student_name %></span></div>
-          <div class="row"><span class="label">Student ID</span><span class="val" style="font-family: monospace;"><%= result.student_id || 'N/A' %></span></div>
-          <div class="row"><span class="label">Program</span><span class="val"><%= result.course_title %></span></div>
-          <div class="row"><span class="label">Category</span><span class="val" style="text-transform: capitalize;"><%= result.category || 'Program' %></span></div>
-          <div class="row"><span class="label">Issue Date</span><span class="val"><%= result.issue_date || 'Verified' %></span></div>
-        <% } else { %>
-          <span class="badge invalid">Certificate Not Valid / Pending</span>
-          <p style="margin: 0; font-size: 13px; color: #475569;">This certificate ID is either revoked, pending Admin approval, or not registered.</p>
-        <% } %>
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <header id="site-header">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a href="/index.html" class="nav-logo">
+          <img id="nav-logo-img" src="/public/assets/logo/logo-dark.png" alt="Arox Tech Logo"
+            onerror="this.style.display='none';document.getElementById('nav-logo-text').style.display='block'" />
+          <span id="nav-logo-text"
+            style="display:none;font-family:var(--font-display);font-weight:800;font-size:1.25rem;color:var(--heading);letter-spacing:-.03em;">AROX</span>
+          <span class="mobile-breadcrumb-sep">/</span>
+          <span class="mobile-breadcrumb-current">Verify</span>
+        </a>
+        <div class="nav-divider">/</div>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="/index.html" class="nav-link">Home</a>
+          <a href="/about.html" class="nav-link">About</a>
+          <a href="/services.html" class="nav-link">Services</a>
+          <div class="nav-dropdown">
+            <a href="/training.html?tab=training" class="nav-link active nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+              <span>Courses</span>
+              <svg class="nav-dropdown-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </a>
+            <div class="nav-dropdown-menu" role="menu">
+              <a href="/training.html?tab=training" class="nav-dropdown-item" role="menuitem">
+                <span class="nav-dd-title">Training</span>
+                <span class="nav-dd-sub">Hands-on developer tracks</span>
+              </a>
+              <a href="/training.html?tab=internship" class="nav-dropdown-item" role="menuitem">
+                <span class="nav-dd-title">Internships</span>
+                <span class="nav-dd-sub">Real-world project programs</span>
+              </a>
+              <div class="nav-dropdown-divider"></div>
+              <a href="/verify-certificate" class="nav-dropdown-item nav-dropdown-verify" role="menuitem">
+                <span class="nav-dd-title">Verify Certificate</span>
+                <span class="nav-dd-sub">Authenticate issued credentials</span>
+              </a>
+            </div>
+          </div>
+          <a href="/contact.html" class="nav-link">Contact</a>
+        </nav>
       </div>
-    <% } else if (typeof lookupError !== 'undefined' && lookupError) { %>
-      <div class="result-box">
-        <span class="badge invalid">Not Found</span>
-        <p style="margin: 0; font-size: 13px; color: #475569;"><%= lookupError %></p>
+      <div class="nav-right">
+        <a href="/login" class="nav-login">Login</a>
+        <label class="switch" title="Toggle theme">
+          <input id="theme-checkbox" type="checkbox" aria-label="Toggle theme" />
+          <span class="slider">
+            <div class="star star_1"></div>
+            <div class="star star_2"></div>
+            <div class="star star_3"></div>
+            <svg viewBox="0 0 16 16" class="cloud_1 cloud">
+              <path
+                transform="matrix(.77976 0 0 .78395-299.99-418.63)"
+                fill="#fff"
+                d="m391.84 540.91c-.421-.329-.949-.524-1.523-.524-1.351 0-2.451 1.084-2.485 2.435-1.395.526-2.388 1.88-2.388 3.466 0 1.874 1.385 3.423 3.182 3.667v.034h12.73v-.006c1.775-.104 3.182-1.584 3.182-3.395 0-1.747-1.309-3.186-2.994-3.379.007-.106.011-.214.011-.322 0-2.707-2.271-4.901-5.072-4.901-2.073 0-3.856 1.202-4.643 2.925"
+              ></path>
+            </svg>
+          </span>
+        </label>
+        <button id="hamburger-btn" class="nav-hamburger" aria-label="Toggle mobile menu">
+          <svg id="hamburger-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line class="line-1" x1="4" y1="6" x2="20" y2="6"></line>
+            <line class="line-2" x1="4" y1="12" x2="20" y2="12"></line>
+            <line class="line-3" x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+        </button>
       </div>
-    <% } %>
+    </div>
+  </header>
+
+  <div id="mobile-menu" aria-hidden="true">
+    <div class="mobile-menu-panel">
+      <nav class="mobile-nav">
+        <a href="/index.html" class="mobile-nav-link">
+          <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.4 12 3.8l8 6.6V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8.6Z" fill="currentColor" fill-opacity="0.16"/><path d="M2.5 11 12 3.2 21.5 11"/><rect x="9.5" y="13.5" width="5" height="7.5" rx="1.2" fill="currentColor" stroke="none"/></svg>
+          <span>Home</span>
+        </a>
+        <a href="/about.html" class="mobile-nav-link">
+          <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity="0.16"/><path d="M12 11.2v5.2" stroke-width="2.2"/><circle cx="12" cy="7.7" r="1.25" fill="currentColor" stroke="none"/></svg>
+          <span>About</span>
+        </a>
+        <a href="/services.html" class="mobile-nav-link">
+          <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 20.5 7.7 12 12.2 3.5 7.7 12 3.2Z" fill="currentColor" fill-opacity="0.32"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16.3 12 20.8 20.5 16.3"/></svg>
+          <span>Services</span>
+        </a>
+        <div class="mobile-nav-group">
+          <a href="/training.html?tab=training" class="mobile-nav-link active">
+            <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.2 12 4.5l9.5 4.7L12 13.9 2.5 9.2Z" fill="currentColor" fill-opacity="0.34"/><path d="M6.5 11.5v4.3c0 1.8 2.5 3.2 5.5 3.2s5.5-1.4 5.5-3.2v-4.3" fill="currentColor" fill-opacity="0.16"/><path d="M20.5 9.8v5.6"/><circle cx="20.5" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+            <span>Courses</span>
+          </a>
+          <div class="mobile-nav-sublist">
+            <a href="/training.html?tab=training" class="mobile-nav-sublink">Training</a>
+            <a href="/training.html?tab=internship" class="mobile-nav-sublink">Internships</a>
+            <a href="/verify-certificate" class="mobile-nav-sublink is-verify">Verify Certificate</a>
+          </div>
+        </div>
+        <a href="/contact.html" class="mobile-nav-link">
+          <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 3.2h2.7a1.8 1.8 0 0 1 1.8 1.5l.4 2.4a1.8 1.8 0 0 1-.5 1.6l-1.3 1.3a13.2 13.2 0 0 0 4.1 4.1l1.3-1.3a1.8 1.8 0 0 1 1.6-.5l2.4.4a1.8 1.8 0 0 1 1.5 1.8v2.7a1.8 1.8 0 0 1-2 1.8A16.8 16.8 0 0 1 3 5.2a1.8 1.8 0 0 1 1.8-2Z" fill="currentColor" fill-opacity="0.24"/></svg>
+          <span>Contact</span>
+        </a>
+      </nav>
+      <div class="mobile-bottom">
+        <a href="/login" class="mobile-login-btn">
+          <svg class="mobile-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14" fill="currentColor" fill-opacity="0.12"/><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="m10 16 4-4-4-4"/><path d="M14 12H3.5"/></svg>
+          <span>Login</span>
+        </a>
+      </div>
+    </div>
   </div>
+
+  <%
+    const hasInitialResult = typeof result !== 'undefined' && result;
+    const isInitialValid = Boolean(hasInitialResult && result.valid);
+    const initialErr = (typeof lookupError !== 'undefined' && lookupError)
+      ? lookupError
+      : (hasInitialResult && !result.valid
+          ? `Invalid Certificate ID or Certificate Not Issued ("${result.certificate_id || queryCertId || ''}").`
+          : '');
+    const initialPayloadB64 = hasInitialResult ? Buffer.from(JSON.stringify(result)).toString('base64') : '';
+    const isInitLandscape = Boolean(isInitialValid && String(result.type || '').toLowerCase() === 'project');
+  %>
+
+  <main class="verify-main">
+    <div class="verify-wave-bg" aria-hidden="true"></div>
+    <div class="verify-container">
+      <div class="verify-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span>Official Certificate Verification Portal</span>
+      </div>
+
+      <h1 class="verify-title">Verify Student Certificate</h1>
+      <p class="verify-subtitle">
+        Enter the Certificate ID printed at the bottom of your Arox Tech document to verify its authenticity.
+      </p>
+
+      <!-- Verify Card -->
+      <section class="verify-card" aria-label="Certificate Verification Form">
+        <label for="verifyCertIdInput" class="verify-code-label">Certificate Identification Code</label>
+        <form id="verifySearchForm" class="verify-form-row" method="GET" action="/verify-certificate">
+          <input
+            type="text"
+            id="verifyCertIdInput"
+            name="id"
+            class="verify-input"
+            value="<%= typeof queryCertId !== 'undefined' && queryCertId ? queryCertId : '' %>"
+            placeholder="e.g. AT/INT/2026/0011 or ATX-PC-2026-0001"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button type="submit" id="verifySubmitBtn" class="verify-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Verify Certificate</span>
+          </button>
+          <button type="button" id="verifyClearBtn" class="verify-clear-btn">Clear</button>
+        </form>
+
+        <div
+          id="verifyStatusBanner"
+          role="status"
+          aria-live="polite"
+          class="verify-status-banner <%= isInitialValid ? 'is-visible is-valid' : (initialErr ? 'is-visible is-invalid' : '') %>"
+        >
+          <% if (isInitialValid) { %>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            <span id="verifyStatusText">Certificate Verified Successfully — Authentic record found for ID: <%= result.certificate_id %></span>
+          <% } else if (initialErr) { %>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+            <span id="verifyStatusText"><%= initialErr %></span>
+          <% } else { %>
+            <span id="verifyStatusText"></span>
+          <% } %>
+        </div>
+      </section>
+
+      <!-- Official Document Preview (View Only) -->
+      <section
+        id="verifyPreviewCard"
+        class="verify-preview-card <%= isInitialValid ? 'is-visible' : '' %> <%= isInitLandscape ? 'is-landscape' : '' %>"
+        aria-label="Official Document Preview"
+      >
+        <div class="verify-preview-header">
+          <div class="verify-preview-hdr-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Official Document Preview (View Only)</span>
+          </div>
+          <span id="verifyPreviewCertType" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;">
+            <%= isInitialValid ? (String(result.type || '').toLowerCase() === 'project' ? 'Project Certificate' : (String(result.type || '').toLowerCase() === 'attendance' ? 'Attendance Certificate' : 'Verified Credential')) : '' %>
+          </span>
+        </div>
+        <div class="verify-preview-stage">
+          <div class="verify-preview-viewport" id="verifyPreviewViewport" oncontextmenu="return false;">
+            <iframe
+              id="verifyDocFrame"
+              src=""
+              scrolling="no"
+              tabindex="-1"
+              title="Verified Certificate Preview"
+            ></iframe>
+            <div class="verify-view-only-shield" title="View Only — Official Verified Credential" oncontextmenu="return false;"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Site Footer (Exact Home Page Design & Structure) -->
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-watermark">Arox Tech</div>
+      <div class="footer-grid">
+        <!-- Brand Section -->
+        <div class="footer-brand">
+          <a href="/index.html" class="footer-brand-logo">
+            <img id="footer-logo-img" src="/public/assets/logo/logo-dark.png" alt="Arox Tech" onerror="this.src='/assets/logo/logo-dark.png'" />
+          </a>
+          <p class="footer-tagline">
+            We build scalable software architectures, robust digital platforms, and high-impact AI solutions for modern businesses.
+          </p>
+          <div class="footer-socials">
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="Instagram">
+              <svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+            </a>
+            <a href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="WhatsApp">
+              <svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+            </a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="Facebook">
+              <svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+            </a>
+            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="LinkedIn">
+              <svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 1 / Col 2: Company -->
+        <details class="footer-col footer-col-company" open>
+          <summary class="footer-col-header">
+            <div class="footer-col-header-left">
+              <div>
+                <h3 class="footer-col-title">Company</h3>
+                <div class="footer-title-bar"></div>
+              </div>
+            </div>
+            <div class="footer-chevron">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+            </div>
+          </summary>
+          <div class="footer-col-body">
+            <ul class="footer-links">
+              <li><a class="footer-link" href="/about.html">About Us</a></li>
+              <li><a class="footer-link" href="/about.html#mission-section">Purpose &amp; Vision</a></li>
+              <li><a class="footer-link" href="/about.html#process-section">Operating Model</a></li>
+              <li><a class="footer-link" href="/verify-certificate">Verify Certificate</a></li>
+              <li><a class="footer-link" href="/contact.html">Contact Us</a></li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- Row 1 / Col 3: Services -->
+        <details class="footer-col footer-col-services" open>
+          <summary class="footer-col-header">
+            <div class="footer-col-header-left">
+              <div>
+                <h3 class="footer-col-title">Services</h3>
+                <div class="footer-title-bar"></div>
+              </div>
+            </div>
+            <div class="footer-chevron">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+            </div>
+          </summary>
+          <div class="footer-col-body">
+            <ul class="footer-links">
+              <li><a class="footer-link" href="/services.html?service=development#domain-section-0"><span>Development</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/services.html?service=creative#domain-section-1"><span>Creative &amp; Experience</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/services.html?service=business#domain-section-2"><span>Business Solutions</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/services.html?service=infrastructure#domain-section-3"><span>Infrastructure</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- Row 1 / Col 4: Training -->
+        <details class="footer-col footer-col-training" open>
+          <summary class="footer-col-header">
+            <div class="footer-col-header-left">
+              <div>
+                <h3 class="footer-col-title">Training</h3>
+                <div class="footer-title-bar"></div>
+              </div>
+            </div>
+            <div class="footer-chevron">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+            </div>
+          </summary>
+          <div class="footer-col-body">
+            <ul class="footer-links">
+              <li><a class="footer-link" href="/detail.html?course=full-stack-web-development&amp;from=training">Full Stack Web Dev</a></li>
+              <li><a class="footer-link" href="/detail.html?course=data-science-and-ai&amp;from=training">Python &amp; Data Science</a></li>
+              <li><a class="footer-link" href="/detail.html?course=data-science-and-ai&amp;from=training">AI &amp; Machine Learning</a></li>
+              <li><a class="footer-link" href="/detail.html?course=cyber-security&amp;from=training">Cyber Security</a></li>
+              <li><a class="footer-link" href="/detail.html?course=devops-engineering&amp;from=training">Cloud &amp; DevOps</a></li>
+              <li><a class="footer-link" href="/detail.html?course=ui-ux-designing&amp;from=training">UI/UX Designing</a></li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- Row 2 / Col 2: Internships -->
+        <details class="footer-col footer-col-internships" open>
+          <summary class="footer-col-header">
+            <div class="footer-col-header-left">
+              <div>
+                <h3 class="footer-col-title">Internship</h3>
+                <div class="footer-title-bar"></div>
+              </div>
+            </div>
+            <div class="footer-chevron">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+            </div>
+          </summary>
+          <div class="footer-col-body">
+            <ul class="footer-links">
+              <li><a class="footer-link" href="/training.html?tab=internship&amp;domain=cse_it#internshipDomainWrap"><span>CSE &amp; IT</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/training.html?tab=internship&amp;domain=ece#internshipDomainWrap"><span>ECE</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/training.html?tab=internship&amp;domain=mech#internshipDomainWrap"><span>MECH</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+              <li><a class="footer-link" href="/training.html?tab=internship&amp;domain=management#internshipDomainWrap"><span>MANAGEMENT</span><svg class="footer-arrow-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></a></li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- Row 2 / Col 3: Contact -->
+        <details class="footer-col footer-col-contact" open>
+          <summary class="footer-col-header">
+            <div class="footer-col-header-left">
+              <div>
+                <h3 class="footer-col-title">Contact</h3>
+                <div class="footer-title-bar"></div>
+              </div>
+            </div>
+            <div class="footer-chevron">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+            </div>
+          </summary>
+          <div class="footer-col-body">
+            <ul class="footer-contact-items">
+              <li class="footer-contact-item">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.8-5.4-6.8-11a6.8 6.8 0 1 1 13.6 0c0 5.6-6.8 11-6.8 11Z" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="10" r="2.5" fill="currentColor" fill-opacity="0.06"/></svg>
+                <span>Salem, Tamil Nadu, India</span>
+              </li>
+              <li class="footer-contact-item">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 3.2h2.7a1.8 1.8 0 0 1 1.8 1.5l.4 2.4a1.8 1.8 0 0 1-.5 1.6l-1.3 1.3a13.2 13.2 0 0 0 4.1 4.1l1.3-1.3a1.8 1.8 0 0 1 1.6-.5l2.4.4a1.8 1.8 0 0 1 1.5 1.8v2.7a1.8 1.8 0 0 1-2 1.8A16.8 16.8 0 0 1 3 5.2a1.8 1.8 0 0 1 1.8-2Z" fill="currentColor" fill-opacity="0.24"/></svg>
+                <a href="tel:+911234567890">+91 12345 67890</a>
+              </li>
+              <li class="footer-contact-item">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.8" fill="currentColor" fill-opacity="0.15"/><path d="m3.6 6.2 8.4 6.2 8.4-6.2"/></svg>
+                <a href="mailto:info@aroxtech.com">info@aroxtech.com</a>
+              </li>
+              <li class="footer-contact-item">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity="0.14"/><path d="M12 7v5.2l3.5 2" stroke-width="2.1"/></svg>
+                <span>Mon - Sat: 9:00 AM - 6:00 PM</span>
+              </li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-bottom-inner">
+        <p class="footer-copyright-bottom">&copy; <span>AROX Tech 2026</span> All Rights Reserved</p>
+      </div>
+    </div>
+  </footer>
+
+  <div id="verifyBootstrapData" style="display:none;" data-initial="<%= initialPayloadB64 %>" data-query-id="<%= typeof queryCertId !== 'undefined' && queryCertId ? queryCertId : '' %>"></div>
+  <script src="/js/main.js" defer></script>
+  <script>
+    (function () {
+      var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      var inputEl = document.getElementById('verifyCertIdInput');
+      var formEl = document.getElementById('verifySearchForm');
+      var submitBtn = document.getElementById('verifySubmitBtn');
+      var clearBtn = document.getElementById('verifyClearBtn');
+      var statusBanner = document.getElementById('verifyStatusBanner');
+      var previewCard = document.getElementById('verifyPreviewCard');
+      var previewViewport = document.getElementById('verifyPreviewViewport');
+      var previewTypeBadge = document.getElementById('verifyPreviewCertType');
+      var docFrame = document.getElementById('verifyDocFrame');
+      var activeIsLandscape = false;
+      var activePayloadMsg = null;
+
+      function formatPrettyDate(val) {
+        if (!val) return '';
+        var s = String(val).trim();
+        var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return s;
+        var idx = parseInt(m[2], 10) - 1;
+        return MONTHS[idx] ? (m[3] + ' ' + MONTHS[idx] + ' ' + m[1]) : s;
+      }
+
+      function computeDaysCount(startVal, endVal, durDays, courseDuration) {
+        var parsedDays = parseInt(durDays, 10);
+        if (!Number.isNaN(parsedDays) && parsedDays > 0) return parsedDays + ' DAYS';
+        if (startVal && endVal) {
+          var s = new Date(String(startVal).slice(0, 10) + 'T00:00:00Z');
+          var e = new Date(String(endVal).slice(0, 10) + 'T00:00:00Z');
+          if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e >= s) {
+            return (Math.round((e.getTime() - s.getTime()) / 86400000) + 1) + ' DAYS';
+          }
+        }
+        return courseDuration ? String(courseDuration).toUpperCase() : '';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function fitVerifyIframe() {
+        if (!docFrame || !previewViewport) return;
+        var wrapW = previewViewport.clientWidth;
+        var wrapH = previewViewport.clientHeight;
+        if (wrapW <= 0 || wrapH <= 0) return;
+        var certW = activeIsLandscape ? 1123 : 794;
+        var certH = activeIsLandscape ? 794 : 1123;
+        var scale = Math.min(wrapW / certW, wrapH / certH);
+        docFrame.style.width = certW + 'px';
+        docFrame.style.height = certH + 'px';
+        docFrame.style.left = Math.round((wrapW - certW) / 2) + 'px';
+        docFrame.style.top = Math.round((wrapH - certH) / 2) + 'px';
+        docFrame.style.transform = 'scale(' + scale + ')';
+      }
+
+      function setStatus(type, msg) {
+        if (!statusBanner) return;
+        if (!msg) {
+          statusBanner.className = 'verify-status-banner';
+          statusBanner.innerHTML = '';
+          return;
+        }
+        var isOk = type === 'valid';
+        statusBanner.className = 'verify-status-banner is-visible ' + (isOk ? 'is-valid' : 'is-invalid');
+        var icon = isOk
+          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>';
+        statusBanner.innerHTML = icon + '<span>' + escapeHtml(msg) + '</span>';
+      }
+
+      function buildTemplateData(cert) {
+        var cType = String(cert.type || 'completion').toLowerCase();
+        var meta = (cert.metadata && typeof cert.metadata === 'object') ? cert.metadata : {};
+        var verifyUrl = cert.verification_url || (window.location.origin + '/verify-certificate?id=' + encodeURIComponent(cert.certificate_id || ''));
+        var startDate = meta.startDate || cert.start_date || '';
+        var endDate = meta.endDate || cert.end_date || '';
+        var issueDate = cert.issue_date ? String(cert.issue_date).slice(0, 10) : '';
+
+        if (cType === 'project') {
+          return {
+            tplSrc: '/project/index.html',
+            isLandscape: true,
+            label: 'Project Completion Certificate',
+            msg: {
+              type: 'UPDATE_DATA',
+              data: {
+                'cert-id-input': cert.certificate_id || '',
+                'issue-date-input': formatPrettyDate(issueDate),
+                'name-input': cert.student_name || '',
+                'project-input': meta.projectTitle || ((cert.course_title || '') + ' Capstone Project'),
+                'start-date-input': formatPrettyDate(startDate),
+                'end-date-input': formatPrettyDate(endDate),
+                verifyUrl: verifyUrl
+              }
+            }
+          };
+        }
+
+        if (cType === 'attendance') {
+          return {
+            tplSrc: '/attendance/index.html',
+            isLandscape: false,
+            label: 'Attendance Certificate',
+            msg: {
+              type: 'UPDATE_DATA',
+              data: {
+                name: cert.student_name || '',
+                college: cert.student_college || '',
+                dept: cert.student_department || '',
+                year: cert.year_of_study || '',
+                intern: cert.course_title || '',
+                startDate: startDate ? String(startDate).slice(0, 10) : '',
+                month: meta.month || '',
+                days: meta.days || String(cert.duration_days || '30'),
+                trainer: meta.trainer || cert.trainer_name || '',
+                fill100: Boolean(meta.fill100)
+              }
+            }
+          };
+        }
+
+        if (cType === 'offer_letter') {
+          return {
+            tplSrc: '/offerletter/index.html',
+            isLandscape: false,
+            label: 'Offer Letter',
+            msg: {
+              type: 'UPDATE_DATA',
+              data: {
+                offerNo: cert.certificate_id || '',
+                letterDate: issueDate,
+                candidateName: cert.student_name || '',
+                candidateAddress: cert.student_college || '',
+                roleTitle: meta.roleTitle || ((cert.course_title || '') + ' Intern'),
+                position: meta.roleTitle || ((cert.course_title || '') + ' Intern'),
+                location: meta.location || 'Remote / Office',
+                startDate: startDate ? String(startDate).slice(0, 10) : '',
+                endDate: endDate ? String(endDate).slice(0, 10) : '',
+                stipendAmount: meta.stipendAmount || '',
+                signatoryName: meta.signatoryName || ''
+              }
+            }
+          };
+        }
+
+        return {
+          tplSrc: '/cert/index.html',
+          isLandscape: false,
+          label: String(cert.program_type || '').toLowerCase() === 'internship' ? 'Certificate of Internship' : 'Certificate of Completion',
+          msg: {
+            type: 'UPDATE_CERT',
+            data: {
+              name: cert.student_name || '',
+              domain: cert.course_title || '',
+              course: cert.course_title || '',
+              startDate: startDate ? String(startDate).slice(0, 10) : '',
+              endDate: endDate ? String(endDate).slice(0, 10) : '',
+              duration: meta.duration || computeDaysCount(startDate, endDate, cert.duration_days, cert.duration),
+              date: issueDate,
+              issueDate: issueDate,
+              certId: cert.certificate_id || '',
+              verifyUrl: verifyUrl,
+              desc: meta.desc || ''
+            }
+          }
+        };
+      }
+
+      function renderPreview(cert) {
+        if (!previewCard || !docFrame || !cert || !cert.valid) {
+          if (previewCard) previewCard.className = 'verify-preview-card';
+          if (docFrame) docFrame.src = 'about:blank';
+          activePayloadMsg = null;
+          return;
+        }
+        var spec = buildTemplateData(cert);
+        activeIsLandscape = spec.isLandscape;
+        activePayloadMsg = spec.msg;
+        previewCard.className = 'verify-preview-card is-visible' + (spec.isLandscape ? ' is-landscape' : '');
+        if (previewTypeBadge) previewTypeBadge.textContent = spec.label;
+
+        docFrame.onload = function () {
+          fitVerifyIframe();
+          setTimeout(function () {
+            fitVerifyIframe();
+            if (docFrame.contentWindow && activePayloadMsg) {
+              docFrame.contentWindow.postMessage(activePayloadMsg, '*');
+            }
+          }, 260);
+          setTimeout(function () {
+            fitVerifyIframe();
+            if (docFrame.contentWindow && activePayloadMsg) {
+              docFrame.contentWindow.postMessage(activePayloadMsg, '*');
+            }
+          }, 760);
+        };
+        if (docFrame.getAttribute('src') === spec.tplSrc && docFrame.contentWindow) {
+          fitVerifyIframe();
+          docFrame.contentWindow.postMessage(activePayloadMsg, '*');
+        } else {
+          docFrame.src = spec.tplSrc;
+        }
+        fitVerifyIframe();
+      }
+
+      async function verifyCertificateById(rawId, opts) {
+        var certId = String(rawId || '').trim();
+        if (!certId) {
+          setStatus('invalid', 'Please enter a Certificate ID to verify.');
+          renderPreview(null);
+          return;
+        }
+        if (inputEl && inputEl.value.trim() !== certId) inputEl.value = certId;
+        if (!opts || opts.updateHistory !== false) {
+          try {
+            var nextUrl = new URL(window.location.href);
+            nextUrl.pathname = '/verify-certificate';
+            nextUrl.searchParams.set('id', certId);
+            window.history.replaceState({}, '', nextUrl.toString());
+          } catch (_) {}
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          var res = await fetch('/api/certificates/verify?id=' + encodeURIComponent(certId));
+          var data = await res.json().catch(function () { return {}; });
+          if (res.status === 404 || !data.success) {
+            setStatus('invalid', 'Invalid Certificate ID or Certificate Not Found — No issued record found for "' + certId + '".');
+            renderPreview(null);
+            return;
+          }
+          if (!data.valid) {
+            setStatus('invalid', 'Invalid Certificate — "' + (data.certificate_id || certId) + '" is not an issued credential.');
+            renderPreview(null);
+            return;
+          }
+          setStatus('valid', 'Certificate Verified Successfully — Authentic record found for ID: ' + (data.certificate_id || certId));
+          renderPreview(data);
+        } catch (err) {
+          setStatus('invalid', 'Unable to verify Certificate ID right now. Please try again.');
+          renderPreview(null);
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      }
+
+      if (formEl) {
+        formEl.addEventListener('submit', function (e) {
+          e.preventDefault();
+          verifyCertificateById(inputEl ? inputEl.value : '');
+        });
+      }
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          if (inputEl) {
+            inputEl.value = '';
+            inputEl.focus();
+          }
+          setStatus(null, '');
+          renderPreview(null);
+          try {
+            window.history.replaceState({}, '', '/verify-certificate');
+          } catch (_) {}
+        });
+      }
+
+      window.addEventListener('resize', fitVerifyIframe);
+
+      document.addEventListener('DOMContentLoaded', function () {
+        var bootEl = document.getElementById('verifyBootstrapData');
+        var rawInitB64 = bootEl ? (bootEl.getAttribute('data-initial') || '') : '';
+        var bootQueryId = bootEl ? (bootEl.getAttribute('data-query-id') || '') : '';
+        var urlId = '';
+        try {
+          var sp = new URLSearchParams(window.location.search);
+          urlId = sp.get('id') || '';
+        } catch (_) {}
+        if (!urlId) {
+          var pathMatch = window.location.pathname.match(/^\/verify-certificate\/(.+)$/);
+          if (pathMatch && pathMatch[1]) {
+            try { urlId = decodeURIComponent(pathMatch[1]); } catch (_) { urlId = pathMatch[1]; }
+          }
+        }
+        var effectiveId = (urlId || bootQueryId || (inputEl && inputEl.value) || '').trim();
+
+        if (rawInitB64) {
+          try {
+            var initCert = JSON.parse(atob(rawInitB64));
+            if (initCert && initCert.valid) {
+              setStatus('valid', 'Certificate Verified Successfully — Authentic record found for ID: ' + initCert.certificate_id);
+              renderPreview(initCert);
+            }
+          } catch (_) {}
+        }
+
+        // Auto-fill and auto-verify immediately when arriving via QR scan or URL param
+        if (effectiveId) {
+          if (inputEl) inputEl.value = effectiveId;
+          verifyCertificateById(effectiveId, { updateHistory: false });
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

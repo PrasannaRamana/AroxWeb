@@ -54,13 +54,15 @@ const adminAttendanceController = {
         batches = db.prepare(`
           SELECT id, course_id, name, batch_code, schedule_days, mode
           FROM batches
+          WHERE deleted_at IS NULL
           ORDER BY name ASC
         `).all();
       } catch (_) {}
 
-      // Roster of students + their enrolled courses & batches (for cascading Course/Batch -> Student filtering)
+      // Roster of students + their enrolled courses & batches (for student/course/college/batch filtering)
       const studentEnrollments = db.prepare(`
         SELECT s.id AS student_id, s.student_id AS student_code, s.first_name, s.last_name, s.email, s.phone,
+               s.college AS student_college, s.department AS student_department,
                r.id AS registration_id, r.course_id, r.batch_id,
                COALESCE(NULLIF(TRIM(r.batch_name), ''), b.name, c.batch_name) AS batch_name,
                COALESCE(r.start_date, b.start_date, c.start_date) AS start_date,
@@ -461,7 +463,10 @@ const adminAttendanceController = {
         return res.status(400).json({ success: false, message: 'Select at least one student to mark.' });
       }
 
-      const defaultTime = (status === 'absent' || status === 'holiday') ? null : getCurrentTimeString();
+      const customCheckIn = req.body.check_in_time !== undefined && String(req.body.check_in_time || '').trim()
+        ? String(req.body.check_in_time).trim()
+        : null;
+      const defaultTime = (status === 'absent' || status === 'holiday') ? null : (customCheckIn || getCurrentTimeString());
       const reasonVal = req.body.reason ? String(req.body.reason).trim() : remarks;
       const overrideDates = req.body.override_dates === true || req.body.override_dates === 'true';
       const stmt = db.prepare(`
@@ -774,15 +779,19 @@ const adminAttendanceController = {
         return { dates: dates.filter(d => d <= todayStr).sort(), startBound, capDate };
       }
 
+      const custom100CheckIn = req.body.check_in_time !== undefined && String(req.body.check_in_time || '').trim()
+        ? String(req.body.check_in_time).trim()
+        : null;
+
       const upsertStmt = db.prepare(`
         INSERT INTO attendance (
           student_id, course_id, date, status, check_in_time, check_out_time, method, remarks, reason, marked_by, updated_by_admin, updated_at
         ) VALUES (
-          @student_id, @course_id, @date, 'present', '09:30 AM', '05:30 PM', 'manual', @remarks, @reason, @marked_by, 1, CURRENT_TIMESTAMP
+          @student_id, @course_id, @date, 'present', @check_in_time, '05:30 PM', 'manual', @remarks, @reason, @marked_by, 1, CURRENT_TIMESTAMP
         )
         ON CONFLICT(student_id, course_id, date) DO UPDATE SET
           status = 'present',
-          check_in_time = COALESCE(attendance.check_in_time, '09:30 AM'),
+          check_in_time = CASE WHEN @explicit_check_in = 1 THEN @check_in_time ELSE COALESCE(attendance.check_in_time, @check_in_time) END,
           method = 'manual',
           remarks = excluded.remarks,
           reason = excluded.reason,
@@ -815,6 +824,8 @@ const adminAttendanceController = {
               student_id: enr.student_id,
               course_id: enr.course_id,
               date: dt,
+              check_in_time: custom100CheckIn || '09:30 AM',
+              explicit_check_in: custom100CheckIn ? 1 : 0,
               remarks: `100% Verified (${reason})`,
               reason,
               marked_by: req.user.id

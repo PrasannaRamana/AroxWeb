@@ -18,6 +18,20 @@ class Registration {
 
   static findByRegistrationId(registrationId) {
     const db = getDb();
+    const numericId = (!isNaN(registrationId) && Number.isInteger(Number(registrationId))) ? parseInt(registrationId, 10) : null;
+    if (numericId) {
+      return db.prepare(`
+        SELECT r.*, s.first_name, s.last_name, s.email as student_email, s.student_id as student_code,
+               c.title as course_title, c.slug as course_slug, c.duration as course_duration,
+               c.trainer_name, c.batch_name as course_batch,
+               i.title as internship_title
+        FROM registrations r
+        LEFT JOIN students s ON r.student_id = s.id
+        LEFT JOIN courses c ON r.course_id = c.id
+        LEFT JOIN internships i ON r.internship_id = i.id
+        WHERE (r.id = ? OR r.registration_id = ?) AND r.deleted_at IS NULL
+      `).get(numericId, String(registrationId));
+    }
     return db.prepare(`
       SELECT r.*, s.first_name, s.last_name, s.email as student_email, s.student_id as student_code,
              c.title as course_title, c.slug as course_slug, c.duration as course_duration,

@@ -37,6 +37,9 @@ class Certificate {
       SELECT c.*,
              TRIM(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student_name,
              s.student_id AS student_code,
+             s.college AS student_college,
+             s.department AS student_department,
+             s.year_of_study AS year_of_study,
              cr.title AS course_title,
              cr.category AS course_category,
              COALESCE(NULLIF(LOWER(TRIM(r.program_type)), ''), cr.category, 'training') AS program_type,
@@ -44,8 +47,10 @@ class Certificate {
              COALESCE(r.mode, cr.mode, 'online') AS enrollment_mode,
              cr.duration AS course_duration,
              COALESCE(r.batch_name, cr.batch_name) AS batch_name,
+             COALESCE(r.trainer_name, cr.trainer_name) AS trainer_name,
              COALESCE(r.start_date, cr.start_date) AS start_date,
              COALESCE(r.end_date, cr.end_date) AS end_date,
+             r.duration_days AS duration_days,
              r.registration_id AS reg_code,
              r.status AS reg_status
       FROM certificates c
@@ -53,6 +58,8 @@ class Certificate {
       JOIN courses cr ON c.course_id = cr.id
       LEFT JOIN registrations r ON c.registration_id = r.id
       WHERE UPPER(TRIM(c.certificate_id)) = UPPER(TRIM(?))
+        AND s.deleted_at IS NULL
+        AND (r.id IS NULL OR r.deleted_at IS NULL)
     `).get(String(certCode));
   }
 

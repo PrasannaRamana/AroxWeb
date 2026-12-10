@@ -330,7 +330,13 @@ The company reserves the right to terminate this internship by providing seven (
           }
           if (typeof render === 'function') render();
         } else if (event.data.type === 'EXPORT_PDF') {
-          if (typeof downloadPDF === 'function') downloadPDF();
+          if (typeof downloadPDF === 'function') {
+            Promise.resolve(downloadPDF()).finally(() => {
+              if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'AROX_EXPORT_DONE' }, '*');
+              }
+            });
+          }
         }
       });
     }

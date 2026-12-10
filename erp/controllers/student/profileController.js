@@ -1,5 +1,6 @@
-const { getDb } = require('../../config/database');
+const { getDb, flushDbToDisk } = require('../../config/database');
 const logger = require('../../utils/logger');
+const { computeYearOfStudy } = require('../../utils/helpers');
 
 exports.index = (req, res) => {
   try {
@@ -7,6 +8,18 @@ exports.index = (req, res) => {
     
     // Get student details
     const student = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+    let computedYearOfStudy = '';
+    if (student && student.degree && student.graduation_year) {
+      computedYearOfStudy = computeYearOfStudy(student.degree, student.graduation_year);
+      const curYrNorm = String(student.year_of_study || '').trim().toLowerCase();
+      if (computedYearOfStudy && curYrNorm !== 'working professional' && String(student.year_of_study || '').trim() !== computedYearOfStudy) {
+        student.year_of_study = computedYearOfStudy;
+        try {
+          db.prepare('UPDATE students SET year_of_study = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(computedYearOfStudy, student.id);
+          flushDbToDisk();
+        } catch (_) {}
+      }
+    }
     
     res.render('student/profile', {
       layout: 'layouts/student',
@@ -14,7 +27,8 @@ exports.index = (req, res) => {
       pageTitle: 'Profile Settings',
       currentPath: '/student/settings',
       user: req.user,
-      student: student || null
+      student: student || null,
+      computedYearOfStudy
     });
   } catch (error) {
     logger.error('Student Profile Load Error:', error);

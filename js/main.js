@@ -199,7 +199,7 @@
       }
     });
 
-    mobileMenu.querySelectorAll('.mobile-nav-link, .mobile-cta-btn, .mobile-login-btn').forEach(link => {
+    mobileMenu.querySelectorAll('.mobile-nav-link, .mobile-nav-sublink, .mobile-cta-btn, .mobile-login-btn').forEach(link => {
       link.addEventListener('click', () => {
         updateMenuState(false);
       });
@@ -240,9 +240,9 @@
         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 20.5 7.7 12 12.2 3.5 7.7 12 3.2Z" fill="currentColor" fill-opacity="0.32"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16.3 12 20.8 20.5 16.3"/></svg>
         <span>Services</span>
       </a>
-      <a href="courses.html" class="mob-bnav-item${isTraining ? ' active' : ''}">
+      <a href="/training.html?tab=training" class="mob-bnav-item${isTraining ? ' active' : ''}">
         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.2 12 4.5l9.5 4.7L12 13.9 2.5 9.2Z" fill="currentColor" fill-opacity="0.34"/><path d="M6.5 11.5v4.3c0 1.8 2.5 3.2 5.5 3.2s5.5-1.4 5.5-3.2v-4.3" fill="currentColor" fill-opacity="0.16"/><path d="M20.5 9.8v5.6"/><circle cx="20.5" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>
-        <span>Training</span>
+        <span>Courses</span>
       </a>
       <a href="contact.html" class="mob-bnav-item${isContact ? ' active' : ''}">
         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 3.2h2.7a1.8 1.8 0 0 1 1.8 1.5l.4 2.4a1.8 1.8 0 0 1-.5 1.6l-1.3 1.3a13.2 13.2 0 0 0 4.1 4.1l1.3-1.3a1.8 1.8 0 0 1 1.6-.5l2.4.4a1.8 1.8 0 0 1 1.5 1.8v2.7a1.8 1.8 0 0 1-2 1.8A16.8 16.8 0 0 1 3 5.2a1.8 1.8 0 0 1 1.8-2Z" fill="currentColor" fill-opacity="0.28"/></svg>
@@ -646,12 +646,20 @@
       }
 
       links.forEach(link => {
-        link.addEventListener('mouseenter', () => {
+        const dropdownParent = link.closest('.nav-dropdown');
+        const hoverTarget = dropdownParent || link;
+        hoverTarget.addEventListener('mouseenter', () => {
           nav.classList.add('nav-hovering');
           links.forEach(l => l.classList.remove('nav-link-hovered'));
           link.classList.add('nav-link-hovered');
           updatePill(link, false);
+          if (dropdownParent) link.setAttribute('aria-expanded', 'true');
         });
+        if (dropdownParent) {
+          dropdownParent.addEventListener('mouseleave', () => {
+            link.setAttribute('aria-expanded', 'false');
+          });
+        }
       });
 
       nav.addEventListener('mouseleave', () => {
@@ -1970,3 +1978,119 @@
   } else {
     initMobileDeliverAutoScroll();
   }
+
+  // Global 10-digit numeric enforcement for all mobile / phone inputs on website pages
+  (function initWebsiteTenDigitPhoneInputs() {
+    const PHONE_SEL = 'input[type="tel"], input[name*="phone" i], input[name*="mobile" i], input[name*="whatsapp" i], input[id*="phone" i], input[id*="mobile" i], input[id*="whatsapp" i]';
+    function isPhoneField(el) {
+      if (!el || el.tagName !== 'INPUT') return false;
+      if (el.readOnly || el.id === 'phoneCode' || el.classList.contains('phone-code')) return false;
+      return el.matches ? el.matches(PHONE_SEL) : false;
+    }
+    function applyAttrs(el) {
+      el.setAttribute('maxlength', '10');
+      el.setAttribute('inputmode', 'numeric');
+      el.setAttribute('pattern', '[0-9]{10}');
+    }
+    function sanitizeDigits(el, fromInit) {
+      if (!el || typeof el.value !== 'string') return;
+      let digits = el.value.replace(/\D/g, '');
+      if (fromInit && digits.length === 12 && digits.startsWith('91')) {
+        digits = digits.slice(2);
+      } else {
+        digits = digits.slice(0, 10);
+      }
+      if (el.value !== digits) el.value = digits;
+    }
+    const scan = () => {
+      document.querySelectorAll(PHONE_SEL).forEach((el) => {
+        if (!isPhoneField(el)) return;
+        applyAttrs(el);
+        sanitizeDigits(el, true);
+      });
+    };
+    document.addEventListener('input', (e) => {
+      if (isPhoneField(e.target)) {
+        applyAttrs(e.target);
+        sanitizeDigits(e.target, false);
+      }
+    }, true);
+    document.addEventListener('paste', (e) => {
+      if (isPhoneField(e.target)) {
+        setTimeout(() => sanitizeDigits(e.target, true), 0);
+      }
+    }, true);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scan);
+    } else {
+      scan();
+    }
+  })();
+
+  // Authenticated Syllabus Download Gate (shows Login prompt + navigates to /login.html if logged out)
+  window.aroxHandleSyllabusDownload = async function (pdfHref, fileName) {
+    let loggedIn = false;
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.success && json.data) loggedIn = true;
+      }
+    } catch (e) {}
+
+    if (loggedIn) {
+      const a = document.createElement('a');
+      a.href = pdfHref;
+      if (fileName) a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+
+    const ret = encodeURIComponent(window.location.pathname + window.location.search);
+    const loginUrl = `/login.html?reason=syllabus&returnTo=${ret}`;
+
+    const isBlackTheme = (() => {
+      const root = document.documentElement;
+      const body = document.body;
+      return root.getAttribute('data-theme') === 'dark'
+        || root.classList.contains('dark')
+        || root.classList.contains('theme-dark')
+        || (body && (body.getAttribute('data-theme') === 'dark' || body.classList.contains('dark') || body.classList.contains('theme-dark')));
+    })();
+
+    if (!document.getElementById('arox-syllabus-login-style')) {
+      const st = document.createElement('style');
+      st.id = 'arox-syllabus-login-style';
+      st.textContent =
+        'html[data-theme="dark"] #arox-syllabus-login-prompt, html.dark #arox-syllabus-login-prompt, html.theme-dark #arox-syllabus-login-prompt, body[data-theme="dark"] #arox-syllabus-login-prompt { background: rgba(0, 0, 0, 0.72) !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-card, html.dark #arox-syllabus-login-prompt .arox-syl-card, html.theme-dark #arox-syllabus-login-prompt .arox-syl-card, body[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-card { background: #161822 !important; border: 1px solid #1E293B !important; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.75) !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-icon, html.dark #arox-syllabus-login-prompt .arox-syl-icon, html.theme-dark #arox-syllabus-login-prompt .arox-syl-icon, body[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-icon { background: rgba(0, 210, 255, 0.12) !important; border: 1px solid rgba(0, 210, 255, 0.28) !important; color: #00D2FF !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-title, html.dark #arox-syllabus-login-prompt .arox-syl-title, html.theme-dark #arox-syllabus-login-prompt .arox-syl-title, body[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-title { color: #FFFFFF !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-desc, html.dark #arox-syllabus-login-prompt .arox-syl-desc, html.theme-dark #arox-syllabus-login-prompt .arox-syl-desc, body[data-theme="dark"] #arox-syllabus-login-prompt .arox-syl-desc { color: #CBD5E1 !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt #aroxSylCancelBtn, html.dark #arox-syllabus-login-prompt #aroxSylCancelBtn, html.theme-dark #arox-syllabus-login-prompt #aroxSylCancelBtn, body[data-theme="dark"] #arox-syllabus-login-prompt #aroxSylCancelBtn { background: #202330 !important; border-color: #334155 !important; color: #E2E8F0 !important; }' +
+        'html[data-theme="dark"] #arox-syllabus-login-prompt #aroxSylLoginBtn, html.dark #arox-syllabus-login-prompt #aroxSylLoginBtn, html.theme-dark #arox-syllabus-login-prompt #aroxSylLoginBtn, body[data-theme="dark"] #arox-syllabus-login-prompt #aroxSylLoginBtn { background: linear-gradient(135deg, #0066FF 0%, #00D2FF 100%) !important; color: #FFFFFF !important; }';
+      document.head.appendChild(st);
+    }
+
+    let existing = document.getElementById('arox-syllabus-login-prompt');
+    if (existing) existing.remove();
+    const notice = document.createElement('div');
+    notice.id = 'arox-syllabus-login-prompt';
+    notice.setAttribute('role', 'alertdialog');
+    notice.style.cssText = 'position:fixed;inset:0;background:' + (isBlackTheme ? 'rgba(0,0,0,0.72)' : 'rgba(15,23,42,0.52)') + ';backdrop-filter:blur(3px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    notice.innerHTML =
+      '<div class="arox-syl-card" style="background:' + (isBlackTheme ? '#161822' : '#FFFFFF') + ';border:1px solid ' + (isBlackTheme ? '#1E293B' : '#E2E8F0') + ';border-radius:16px;padding:24px 22px;max-width:390px;width:100%;box-shadow:' + (isBlackTheme ? '0 24px 48px rgba(0,0,0,0.75)' : '0 24px 48px rgba(15,23,42,0.22)') + ';font-family:Montserrat,sans-serif;text-align:center;">' +
+        '<div class="arox-syl-icon" style="width:46px;height:46px;margin:0 auto 12px;border-radius:12px;background:' + (isBlackTheme ? 'rgba(0,210,255,0.12)' : '#EFF6FF') + ';border:1px solid ' + (isBlackTheme ? 'rgba(0,210,255,0.28)' : 'transparent') + ';color:' + (isBlackTheme ? '#00D2FF' : '#0066FF') + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;">&#128274;</div>' +
+        '<h3 class="arox-syl-title" style="margin:0 0 6px;font-size:17px;font-weight:800;color:' + (isBlackTheme ? '#FFFFFF' : '#0F172A') + ';">Login Required</h3>' +
+        '<p class="arox-syl-desc" style="margin:0 0 18px;font-size:13px;line-height:1.5;color:' + (isBlackTheme ? '#CBD5E1' : '#475569') + ';">Please log in to download the course syllabus PDF.</p>' +
+        '<div style="display:flex;gap:10px;justify-content:center;">' +
+          '<button type="button" id="aroxSylCancelBtn" style="padding:10px 16px;border-radius:10px;border:1px solid ' + (isBlackTheme ? '#334155' : '#CBD5E1') + ';background:' + (isBlackTheme ? '#202330' : '#FFFFFF') + ';color:' + (isBlackTheme ? '#E2E8F0' : '#334155') + ';font-size:13px;font-weight:600;cursor:pointer;">Cancel</button>' +
+          '<a href="' + loginUrl + '" id="aroxSylLoginBtn" style="padding:10px 20px;border-radius:10px;background:' + (isBlackTheme ? 'linear-gradient(135deg,#0066FF 0%,#00D2FF 100%)' : 'linear-gradient(135deg,#0066FF 0%,#0EA5E9 100%)') + ';color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">Login to Download</a>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(notice);
+    notice.querySelector('#aroxSylCancelBtn').onclick = () => notice.remove();
+    notice.addEventListener('click', (ev) => { if (ev.target === notice) notice.remove(); });
+  };

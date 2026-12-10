@@ -140,6 +140,7 @@ async function runTests() {
       first_name: 'Meera',
       last_name: 'Trainee',
       email: stu2Email,
+      password: 'UserPass@123',
       phone: '9811100002',
       gender: 'female',
       college: 'CIT Coimbatore',
@@ -176,6 +177,7 @@ async function runTests() {
       first_name: 'Divya',
       last_name: 'InternDirect',
       email: stu3Email,
+      password: 'UserPass@123',
       phone: '9811100003',
       gender: 'female',
       college: 'PSG Tech',
@@ -195,13 +197,14 @@ async function runTests() {
     }, mpInternDirect.body);
     assert.strictEqual(internDirectRes.status, 201, 'Scenario 3: Direct internship enrollment succeeds');
     assert.strictEqual(internDirectRes.json.data.programType, 'internship', 'Classified as internship even when base course title existed as training');
+    assert.strictEqual(internDirectRes.json.data.registrationId, null, 'Reg ID is not generated on enrollment');
     const stu3PermanentId = internDirectRes.json.data.studentId;
-    const stu3RegId = internDirectRes.json.data.registrationId;
+    const stu3RegDbId = internDirectRes.json.data.id;
 
     rahulStudentsPage = await request(server, { path: '/employee/students', headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } });
     rahulInternshipsPage = await request(server, { path: '/employee/internships', headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } });
     assert(rahulStudentsPage.text.includes(stu3PermanentId), 'Scenario 3: Direct internship student appears in Employee -> Students');
-    assert(rahulInternshipsPage.text.includes(stu3RegId) && rahulInternshipsPage.text.includes(stu3PermanentId), 'Scenario 3: Direct internship enrollment appears in Employee -> Internships with Reg ID & Student ID');
+    assert(rahulInternshipsPage.text.includes(`id="intern-row-${stu3RegDbId}"`) && rahulInternshipsPage.text.includes(stu3PermanentId), 'Scenario 3: Direct internship enrollment appears in Employee -> Internships with Student ID');
     console.log('✅ SCENARIO 3 PASS: Direct internship enrollment appears in both Students and Internships');
 
     // Check unauthenticated existing-account enforcement before Scenario 4
@@ -249,13 +252,13 @@ async function runTests() {
       headers: { Authorization: `Bearer ${existingPriyaStuToken}`, 'Content-Type': existingPriyaPyMp.contentType }
     }, existingPriyaPyMp.body);
     assert.strictEqual(existingPriyaPyRes.status, 201, 'Scenario B: Existing student enrolls in Python Internship via Rahul referral');
-    const existingPriyaPyRegId = existingPriyaPyRes.json.data.registrationId;
+    const existingPriyaPyRegId = existingPriyaPyRes.json.data.id;
     assert.strictEqual(existingPriyaPyRes.json.data.referralCode, rahulCode, 'Scenario B: Enrollment carries Rahul referral code');
 
     rahulStudentsPage = await request(server, { path: '/employee/students', headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } });
     rahulInternshipsPage = await request(server, { path: '/employee/internships', headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } });
     assert(!rahulStudentsPage.text.includes(existingPriyaStuCode), 'Scenario B: Existing student who enrolled with Rahul code must NOT be added to Rahul -> Students');
-    assert(rahulInternshipsPage.text.includes(existingPriyaPyRegId), 'Scenario B: Existing student enrollment DOES appear in Rahul -> Referred Enrollments');
+    assert(rahulInternshipsPage.text.includes(`id="intern-row-${existingPriyaPyRegId}"`), 'Scenario B: Existing student enrollment DOES appear in Rahul -> Referred Enrollments');
     const existingStuDetailBlock = await request(server, { path: `/api/employee/students/${existingPriyaStuDbId}`, headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } });
     assert.strictEqual(existingStuDetailBlock.status, 403, 'Scenario B: Rahul blocked (403) from viewing existing student on Students detail endpoint');
     const existingStuDbRow = db.prepare('SELECT referred_by, referral_code FROM students WHERE id = ?').get(existingPriyaStuDbId);
@@ -277,7 +280,7 @@ async function runTests() {
     }, unrefMp.body);
     assert.strictEqual(unrefRes.status, 201, 'Arun un-referred Training enrollment succeeds');
     assert.strictEqual(unrefRes.json.data.referralCode, null, 'Enrollment without code stays un-attributed (no auto-inherit from account referral)');
-    const unrefRegId = unrefRes.json.data.registrationId;
+    const unrefRegId = unrefRes.json.data.id;
 
     // 4b. Arun (registered via Rahul) enrolls in DevOps Engineering (Training) using PRIYA's code -> attributed to Priya Referred Enrollments ONLY; Arun stays in Rahul Students ONLY!
     const priyaCrossMp = buildMultipart({
@@ -294,7 +297,7 @@ async function runTests() {
     assert.strictEqual(priyaCrossRes.status, 201, 'Arun cross-employee Training enrollment using Priya code succeeds');
     assert.strictEqual(priyaCrossRes.json.data.studentId, arunStudentId, 'Retains permanent Student ID');
     assert.strictEqual(priyaCrossRes.json.data.referralCode, priyaCode, 'Enrollment stores Priya referral code without being overwritten by Rahul');
-    const priyaCrossRegId = priyaCrossRes.json.data.registrationId;
+    const priyaCrossRegId = priyaCrossRes.json.data.id;
 
     // 4c & 5. Arun enrolls in 3 courses using RAHUL's code (Python Internship, Java Internship, Cloud Computing Training) -> 1 Student row, 3 Referred Enrollment rows for Rahul
     const pyMp = buildMultipart({
@@ -309,7 +312,7 @@ async function runTests() {
     }, pyMp.body);
     assert.strictEqual(pyRes.status, 201, 'Arun Python Internship with Rahul code succeeds');
     assert.strictEqual(pyRes.json.data.referralCode, rahulCode);
-    const pyRegId = pyRes.json.data.registrationId;
+    const pyRegId = pyRes.json.data.id;
 
     const javaMp = buildMultipart({
       first_name: 'Arun', last_name: 'Kumar', email: arunEmail, phone: '9811100004',
@@ -323,7 +326,7 @@ async function runTests() {
     }, javaMp.body);
     assert.strictEqual(javaRes.status, 201, 'Arun Java Internship with Rahul code succeeds');
     assert.strictEqual(javaRes.json.data.referralCode, rahulCode);
-    const javaRegId = javaRes.json.data.registrationId;
+    const javaRegId = javaRes.json.data.id;
 
     const cloudMp = buildMultipart({
       first_name: 'Arun', last_name: 'Kumar', email: arunEmail, phone: '9811100004',
@@ -336,7 +339,7 @@ async function runTests() {
       headers: { Authorization: `Bearer ${arunToken}`, 'Content-Type': cloudMp.contentType }
     }, cloudMp.body);
     assert.strictEqual(cloudRes.status, 201, 'Arun 3rd enrollment (Training) with Rahul code succeeds');
-    const cloudRegId = cloudRes.json.data.registrationId;
+    const cloudRegId = cloudRes.json.data.id;
 
     // Verify Arun password & original account referral attribution unchanged
     const arunLoginCheck = await request(server, { method: 'POST', path: '/api/auth/login' }, {
@@ -381,8 +384,8 @@ async function runTests() {
     assert.strictEqual(countOccurrences(internListHtml, `id="intern-row-${cloudRes.json.data.id}"`), 1, 'Cloud Computing Training appears ONCE in Rahul list view');
     assert.strictEqual(countOccurrences(internListHtml, `id="intern-row-${internDirectRes.json.data.id}"`), 1, 'DevOps Internship appears ONCE in list view');
     assert.strictEqual(countOccurrences(internListHtml, `id="intern-row-${existingPriyaPyRes.json.data.id}"`), 1, 'Existing student Python Internship appears ONCE in Rahul Referred Enrollments');
-    assert(!internListHtml.includes(unrefRegId), 'Un-referred enrollment of Rahul student MUST NOT appear in Rahul Referred Enrollments');
-    assert(!internListHtml.includes(priyaCrossRegId), 'Priya-referred enrollment of Rahul student MUST NOT appear in Rahul Referred Enrollments');
+    assert(!internListHtml.includes(`id="intern-row-${unrefRegId}"`), 'Un-referred enrollment of Rahul student MUST NOT appear in Rahul Referred Enrollments');
+    assert(!internListHtml.includes(`id="intern-row-${priyaCrossRegId}"`), 'Priya-referred enrollment of Rahul student MUST NOT appear in Rahul Referred Enrollments');
     assert(!internOnlyListHtml.includes('Full Stack Web Development') && !internOnlyListHtml.includes('Cloud Computing Training'), 'Training courses excluded when Internship filter is selected');
     assert(!internListHtml.includes(stu1PermanentId), 'Signup-only student excluded from Internships/All Courses enrollments list');
 
@@ -392,14 +395,51 @@ async function runTests() {
     assert.strictEqual(postMigrateExistingStu.referred_by, null, 'Startup migration preserves existing student referred_by = NULL');
     assert.strictEqual(postMigrateExistingStu.referral_code, null, 'Startup migration preserves existing student referral_code = NULL');
 
-    // View Student API returns Arun once with all 5 programs & preserves Rahul account referral code
+    // View Student API returns Arun once with ONLY his 3 Rahul-referred programs (excluding un-referred Full Stack & Priya-referred DevOps)
     const viewArunRes = await request(server, {
       path: `/api/employee/students/${arunDbId}`,
       headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' }
     });
     assert.strictEqual(viewArunRes.status, 200, 'Rahul can view Arun student details');
-    assert.strictEqual(viewArunRes.json.data.student.programs.length, 5, 'Arun student details preserve full course list');
+    assert.strictEqual(viewArunRes.json.data.student.programs.length, 3, 'Arun student details ONLY show programs enrolled with Rahul referral code');
+    assert(!viewArunRes.json.data.student.programs.some(p => /Full Stack Web Development|DevOps Engineering/i.test(p.course_title)), 'Un-referred and Priya-referred courses excluded from Rahul student panel');
+    const arunTrIdx = rahulStudentsPage.text.indexOf(`>${arunStudentId}<`);
+    const arunTrHtml = rahulStudentsPage.text.slice(arunTrIdx, rahulStudentsPage.text.indexOf('</tr>', arunTrIdx));
+    assert(!arunTrHtml.includes('DevOps Engineering') && !arunTrHtml.includes('Full Stack Web Development'), 'Rahul -> Students row for Arun excludes courses enrolled without Rahul code or with Priya code');
     assert.strictEqual(viewArunRes.json.data.student.effective_referral_code, rahulCode, 'Arun Students effective_referral_code reflects account registration referral');
+
+    // Scenario 7b: Student registered with Rahul code (E77) enrolls FIRST course using Priya code (E88) -> course shown ONLY in Priya panel, NOT in Rahul Students or Rahul Dashboard/Internships
+    const crossFirstEmail = `cross.first.${ts}@example.com`;
+    const crossFirstSignup = await request(server, { method: 'POST', path: '/api/auth/register' }, {
+      name: 'Riya CrossFirst', email: crossFirstEmail, phone: '9811100091', password: 'Password@123', role: 'student', referral_code: rahulCode
+    });
+    assert.strictEqual(crossFirstSignup.status, 201);
+    const crossFirstToken = crossFirstSignup.json.data.token;
+    const crossFirstStuId = crossFirstSignup.json.data.user.student.id;
+    const crossFirstMp = buildMultipart({
+      first_name: 'Riya', last_name: 'CrossFirst', email: crossFirstEmail, phone: '9811100091',
+      gender: 'female', college: 'Anna Univ', department: 'IT', graduation_year: '2026',
+      course: 'Cyber Security Training', program_type: 'training', learning_mode: 'online',
+      course_duration: '30 Days', course_start_date: '2026-12-22', referral_code: priyaCode
+    });
+    const crossFirstEnroll = await request(server, {
+      method: 'POST', path: '/api/registrations/apply',
+      headers: { Authorization: `Bearer ${crossFirstToken}`, 'Content-Type': crossFirstMp.contentType }
+    }, crossFirstMp.body);
+    assert.strictEqual(crossFirstEnroll.status, 201);
+
+    const [rahulViewCrossStu, rahulDashCheck, priyaDashCheck, priyaInternCheck] = await Promise.all([
+      request(server, { path: `/api/employee/students/${crossFirstStuId}`, headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } }),
+      request(server, { path: '/employee/dashboard', headers: { Authorization: `Bearer ${rahulToken}`, 'X-Role': 'employee' } }),
+      request(server, { path: '/employee/dashboard', headers: { Authorization: `Bearer ${priyaToken}`, 'X-Role': 'employee' } }),
+      request(server, { path: '/employee/internships', headers: { Authorization: `Bearer ${priyaToken}`, 'X-Role': 'employee' } })
+    ]);
+    assert.strictEqual(rahulViewCrossStu.status, 200);
+    assert.strictEqual(rahulViewCrossStu.json.data.student.programs.length, 0, 'Rahul student detail hides first course enrolled with Priya code');
+    assert.strictEqual(rahulViewCrossStu.json.data.student.is_enrolled, false, 'Rahul sees Not Enrolled when first course used Priya code');
+    assert(!rahulDashCheck.text.includes('Cyber Security'), 'Rahul dashboard does NOT show Priya-referred course');
+    assert(priyaInternCheck.text.includes(`id="intern-row-${crossFirstEnroll.json.data.id}"`), 'Priya Referred Enrollments shows Riya first course enrolled with Priya code');
+    assert(priyaDashCheck.text.includes('Cyber Security'), 'Priya dashboard shows Priya-referred course');
 
     // Verify exact DB counts for Rahul:
     // Total Referred Students = 4 (Kiran signup-only, Meera training, Divya internship, Arun multi-internship)
@@ -415,7 +455,7 @@ async function runTests() {
     // Scenario 8: Two employees log in separately & backend RBAC / Data Privacy enforcement
     const priyaStudentEmail = `priya.stu.${ts}@example.com`;
     const priyaStuMp = buildMultipart({
-      first_name: 'Neha', last_name: 'PriyaRef', email: priyaStudentEmail, phone: '9811100009',
+      first_name: 'Neha', last_name: 'PriyaRef', email: priyaStudentEmail, password: 'UserPass@123', phone: '9811100009',
       course: 'AI Agent Internship', program_type: 'internship', referral_code: priyaCode
     });
     const priyaStuRes = await request(server, {
@@ -424,16 +464,16 @@ async function runTests() {
       headers: { 'Content-Type': priyaStuMp.contentType }
     }, priyaStuMp.body);
     assert.strictEqual(priyaStuRes.status, 201);
-    const priyaStuRegId = priyaStuRes.json.data.registrationId;
+    const priyaStuRegId = priyaStuRes.json.data.id;
     const priyaStuCode = priyaStuRes.json.data.studentId;
 
     const priyaStudentsPage = await request(server, { path: '/employee/students', headers: { Authorization: `Bearer ${priyaToken}`, 'X-Role': 'employee' } });
     const priyaInternshipsPage = await request(server, { path: '/employee/internships', headers: { Authorization: `Bearer ${priyaToken}`, 'X-Role': 'employee' } });
     assert(priyaStudentsPage.text.includes(priyaStuCode), 'Priya sees her own registered student');
     assert(!priyaStudentsPage.text.includes(arunStudentId) && !priyaStudentsPage.text.includes(stu1PermanentId), 'Priya cannot see Rahul students (even though Arun used Priya code for DevOps)');
-    assert(priyaInternshipsPage.text.includes(priyaStuRegId), 'Priya sees her own referred internship');
-    assert(priyaInternshipsPage.text.includes(priyaCrossRegId), 'Priya sees Arun DevOps Training enrollment submitted with Priya code under Referred Enrollments');
-    assert(!priyaInternshipsPage.text.includes(pyRegId) && !priyaInternshipsPage.text.includes(javaRegId) && !priyaInternshipsPage.text.includes(unrefRegId), 'Priya cannot see Rahul or un-referred enrollments');
+    assert(priyaInternshipsPage.text.includes(`id="intern-row-${priyaStuRegId}"`), 'Priya sees her own referred internship');
+    assert(priyaInternshipsPage.text.includes(`id="intern-row-${priyaCrossRegId}"`), 'Priya sees Arun DevOps Training enrollment submitted with Priya code under Referred Enrollments');
+    assert(!priyaInternshipsPage.text.includes(`id="intern-row-${pyRegId}"`) && !priyaInternshipsPage.text.includes(`id="intern-row-${javaRegId}"`) && !priyaInternshipsPage.text.includes(`id="intern-row-${unrefRegId}"`), 'Priya cannot see Rahul or un-referred enrollments');
 
     // Backend API isolation checks (403)
     const priyaReadArun = await request(server, { path: `/api/employee/students/${arunDbId}`, headers: { Authorization: `Bearer ${priyaToken}`, 'X-Role': 'employee' } });
@@ -464,7 +504,7 @@ async function runTests() {
     assert.strictEqual(adminReferralsPage.status, 200);
     const adminStuTableHtml = adminStudentsPage.text.slice(adminStudentsPage.text.indexOf('<table'), adminStudentsPage.text.indexOf('</table>'));
     assert.strictEqual(countOccurrences(adminStuTableHtml, `>${arunStudentId}<`), 1, 'Admin Students table shows Arun once');
-    assert(adminInternshipsPage.text.includes(pyRegId) && adminInternshipsPage.text.includes(javaRegId), 'Admin Internships lists both Python & Java enrollments');
+    assert(adminInternshipsPage.text.includes(`id="intern-row-${pyRegId}"`) && adminInternshipsPage.text.includes(`id="intern-row-${javaRegId}"`), 'Admin Internships lists both Python & Java enrollments');
     assert(adminReferralsPage.text.includes(rahulCode) && adminReferralsPage.text.includes(arunStudentId), 'Admin Referrals synced with Rahul referrals');
 
     const rahulNotifs = db.prepare('SELECT event_type, target_url FROM notifications WHERE recipient_user_id = ?').all(rahulId);
@@ -475,7 +515,7 @@ async function runTests() {
     const arunCountDb = db.prepare('SELECT COUNT(*) as c FROM students WHERE LOWER(email) = LOWER(?) AND deleted_at IS NULL').get(arunEmail).c;
     assert.strictEqual(arunCountDb, 1, 'Only 1 DB student record exists for Arun');
     const priyaNotifs = db.prepare('SELECT event_type, target_url FROM notifications WHERE recipient_user_id = ?').all(priyaId);
-    assert.strictEqual(priyaNotifs.length, 2, 'Priya received exactly 2 notifications (Neha AI Internship + Arun DevOps Training)');
+    assert.strictEqual(priyaNotifs.length, 3, 'Priya received exactly 3 notifications (Riya Cyber Security + Neha AI Internship + Arun DevOps Training)');
     assert(priyaNotifs.every(n => n.target_url === '/employee/internships'), 'All Priya enrollment referral notifications route to /employee/internships');
     console.log('✅ SCENARIO 9 PASS: Admin synchronization, notification targeting & DB uniqueness verified');
 

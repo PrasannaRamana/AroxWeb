@@ -54,7 +54,7 @@
 
         <div>
           <label style="font-size: 12px; font-weight: 700; color: #000; display: block; margin-bottom: 6px;">Phone / WhatsApp Number</label>
-          <input type="tel" id="adminPhone" name="phone" value="<%= user.phone || '' %>" placeholder="+91 98765 43210" class="erp-input" style="font-size: 13px;">
+          <input type="tel" id="adminPhone" name="phone" value="<%= user.phone || '' %>" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="erp-input" style="font-size: 13px;">
         </div>
 
         <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #E2E8F0; margin-top: 8px;">
@@ -198,11 +198,18 @@
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        credentials: 'same-origin',
         body: JSON.stringify({ current_password: cur, new_password: n })
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || 'Failed to change password');
-      showToast('Password changed successfully!');
+      if (data.data && data.data.token) {
+        localStorage.setItem('arox_token_admin', data.data.token);
+        if ((localStorage.getItem('arox_role') || '').toLowerCase() === 'admin') {
+          localStorage.setItem('arox_token', data.data.token);
+        }
+      }
+      showToast('Password changed successfully! Previous passwords are now disabled.');
       document.getElementById('adminPasswordForm').reset();
     } catch (err) {
       showToast(err.message, true);

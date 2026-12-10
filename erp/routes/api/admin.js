@@ -118,6 +118,8 @@ router.post('/courses/:id/batches', coursesController.createBatch);
 router.post('/courses/:id/archive', coursesController.archive);
 router.get('/batches/:batchId/students', coursesController.listBatchStudents);
 router.post('/batches/:batchId/students', coursesController.addStudentsToBatch);
+router.put('/batches/:batchId/students/:registrationId/fee', coursesController.updateBatchStudentFee);
+router.post('/batches/:batchId/students/:registrationId/fee', coursesController.updateBatchStudentFee);
 router.delete('/batches/:batchId/students/:registrationId', coursesController.removeStudentFromBatch);
 router.post('/batches/:batchId/remove-student/:registrationId', coursesController.removeStudentFromBatch);
 router.put('/batches/:batchId', coursesController.updateBatch);

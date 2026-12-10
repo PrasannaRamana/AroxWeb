@@ -211,18 +211,13 @@
     display:flex;
     align-items:center;
     justify-content:center;
-    gap:16px;
-    margin: -60px -60px 10px -60px;
-    padding: 70px 60px 10px 60px;
+    margin: -60px -60px 6px -60px;
+    padding: 52px 60px 6px 60px;
     background: #fdfdfe;
     position: relative;
     z-index: 5;
   }
-  .brand img { height: 60px; object-fit: contain; }
-  
-  .brand-text{display:flex; flex-direction:column; line-height:1;}
-  .brand-text .arox{font-size:42px; font-weight:800; color:var(--navy); letter-spacing:.5px; font-family:'Trebuchet MS',Arial,sans-serif;}
-  .brand-text .tech{font-size:24px; font-weight:700; color:var(--orange); letter-spacing:3px; margin-top:-4px; font-family:'Trebuchet MS',Arial,sans-serif;}
+  .brand img { height: 120px; width: auto; display: block; margin: 0 auto; object-fit: contain; }
 
   .title-row{display:flex; align-items:center; justify-content:center; gap:16px; margin:22px 0 26px;}
   .title-row .bar{height:2px; width:90px; background:linear-gradient(90deg,transparent,var(--navy));}
@@ -255,16 +250,16 @@
 
   /* footer */
   .foot{
-    display:flex; justify-content:space-between; align-items:flex-end; margin-top:50px; padding:0 10px;
+    display:flex; justify-content:space-between; align-items:flex-end; margin-top:42px; padding:0 10px;
   }
-  .sign-block{width:250px; position: relative;}
-  .sign-block img { height: 50px; position: absolute; bottom: 40px; left: 10px; opacity: 0.9; }
-  .sign-block .label{font-weight:700; color:var(--navy); font-size:14px; margin-bottom:40px;}
-  .sign-line{border-top:1.5px solid #8b93a3; margin-bottom:8px;}
+  .sign-block{width:250px; position: relative; display: flex; flex-direction: column; align-items: flex-start;}
+  .sign-block img { height: 54px; width: auto; object-fit: contain; display: block; margin: 0 0 4px 12px; opacity: 0.95; }
+  .sign-block .label{font-weight:700; color:var(--navy); font-size:14px; margin-bottom:6px;}
+  .sign-line{width: 100%; border-top:1.5px solid #8b93a3; margin-bottom:8px;}
   .sign-date{font-size:12.5px; color:var(--muted);}
-  .seal-block{display:flex; flex-direction:column; align-items:center; gap:10px;}
+  .seal-block{display:flex; flex-direction:column; align-items:center; gap:8px;}
   .seal-block .label{font-weight:700; color:var(--navy); font-size:14px;}
-  .seal-block img { height: 90px; }
+  .seal-block img { height: 92px; width: auto; object-fit: contain; display: block; }
 
   #printBox{display:none;}
   
@@ -427,7 +422,6 @@ function headerBlock(vals){
     <div class="tr-line"></div>
     <div class="brand">
       <img src="assets/logo-dark.png?v=2" alt="Arox Logo">
-      <div class="brand-text"><span class="arox">Arox</span><span class="tech">Tech</span></div>
     </div>
     <div class="title-row">
       <div class="bar"></div><h2>ATTENDANCE SHEET</h2><div class="bar right"></div>
@@ -463,14 +457,14 @@ function footerBlock(vals, isLastPage){
   return `
     <div class="foot">
       <div class="sign-block">
-        <img src="assets/cert/Sign.png" alt="Trainer Signature">
-        <div class="label">Trainer Signature</div>
+        <img src="assets/trainer.png" onerror="this.src='assets/Sign.png'" alt="Trainer Signature">
         <div class="sign-line"></div>
+        <div class="label">Trainer Signature</div>
         <div class="sign-date">Name: ${vals.trainer ? vals.trainer : ""}</div>
       </div>
       <div class="seal-block">
-        <img src="assets/cert/arox logo.webp" alt="Arox Seal">
-        <div class="label">Company Seal</div>
+        <img src="/cert/assets/Sign.png" onerror="this.onerror=null;this.src='assets/Sign.png'" alt="Arox Seal">
+        <div class="label">Arox Seal</div>
       </div>
     </div>
     <div class="footer-strip"></div>`;
@@ -687,13 +681,15 @@ async function downloadPDF(){
       window.addEventListener('message', (event) => {
       if (event.data.type === 'UPDATE_DATA') {
         const d = event.data.data;
-        if (d.name) document.getElementById('f_name').value = d.name;
-        if (d.college) document.getElementById('f_college').value = d.college;
-        if (d.dept) document.getElementById('f_dept').value = d.dept;
-        if (d.year) document.getElementById('f_year').value = d.year;
-        if (d.intern) document.getElementById('f_intern').value = d.intern;
-        if (d.month) document.getElementById('f_month').value = d.month;
-        if (d.days) document.getElementById('f_days').value = d.days;
+        if (d.name !== undefined) document.getElementById('f_name').value = d.name;
+        if (d.college !== undefined) document.getElementById('f_college').value = d.college;
+        if (d.dept !== undefined) document.getElementById('f_dept').value = d.dept;
+        if (d.year !== undefined) document.getElementById('f_year').value = d.year;
+        if (d.intern !== undefined) document.getElementById('f_intern').value = d.intern;
+        if (d.month !== undefined) document.getElementById('f_month').value = d.month;
+        if (d.days !== undefined) document.getElementById('f_days').value = d.days || '30';
+        if (d.startDate !== undefined && document.getElementById('f_start')) document.getElementById('f_start').value = d.startDate;
+        if (d.trainer !== undefined && document.getElementById('f_trainer')) document.getElementById('f_trainer').value = d.trainer;
         if (typeof d.fill100 === 'boolean' && document.getElementById('f_fill100')) {
           document.getElementById('f_fill100').checked = d.fill100;
         }
@@ -705,7 +701,11 @@ async function downloadPDF(){
         }
         generateSheet();
       } else if (event.data.type === 'EXPORT_PDF') {
-        downloadPDF();
+        Promise.resolve(downloadPDF()).finally(() => {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'AROX_EXPORT_DONE' }, '*');
+          }
+        });
       }
     });
   }

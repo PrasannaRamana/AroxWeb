@@ -65,7 +65,7 @@
           </div>
           <div>
             <label style="font-size: 12px; font-weight: 700; color: #000; display: block; margin-bottom: 6px;">Support Phone *</label>
-            <input type="text" name="phone" value="<%= settings.org.phone || '' %>" required class="erp-input" style="font-size: 13px;">
+            <input type="tel" name="phone" value="<%= settings.org.phone || '' %>" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile number" required class="erp-input" style="font-size: 13px;">
           </div>
         </div>
 
@@ -310,7 +310,8 @@
         <p style="font-size: 12px; color: #64748B; margin: 0;">Used across Student Portal, Course Fee pages, and Public Registration QR Checkout.</p>
       </div>
       <% const activeSettingsUpi = (settings.payment && settings.payment.upi_id) ? String(settings.payment.upi_id).trim() : ''; %>
-      <span style="padding:4px 10px; border-radius:999px; background:#DBEAFE; color:#1E40AF; font-size:11px; font-weight:700;"><%= activeSettingsUpi ? ('LIVE UPI: ' + activeSettingsUpi) : 'UPI NOT CONFIGURED' %></span>
+      <% const activeSettingsQrImg = (settings.payment && settings.payment.qr_image_url) ? String(settings.payment.qr_image_url).trim() : ''; %>
+      <span style="padding:4px 10px; border-radius:999px; background:#DBEAFE; color:#1E40AF; font-size:11px; font-weight:700;"><%= activeSettingsUpi ? ('LIVE UPI: ' + activeSettingsUpi) : (activeSettingsQrImg ? 'CUSTOM QR ACTIVE' : 'QR NOT CONFIGURED') %></span>
     </div>
 
     <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:24px; align-items:start;">
@@ -347,16 +348,24 @@
       </form>
 
       <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:18px; text-align:center;">
-        <div style="font-size:12px; font-weight:700; color:#0F172A; margin-bottom:10px;">Live Generated UPI QR</div>
-        <% if (activeSettingsUpi) { %>
-          <img src="/api/payments/qr" alt="AROX UPI QR Code" style="width:170px; height:170px; margin:0 auto 10px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; padding:6px;">
-          <div style="font-family:monospace; font-size:13px; font-weight:700; color:#155EEF;"><%= activeSettingsUpi %></div>
+        <div style="font-size:12px; font-weight:700; color:#0F172A; margin-bottom:10px;"><%= activeSettingsQrImg ? 'Uploaded Custom Payment QR' : 'Live Generated UPI QR' %></div>
+        <% if (activeSettingsQrImg || activeSettingsUpi) { %>
+          <img id="settingsQrPreviewImg" src="/api/payments/qr?t=<%= Date.now() %>" alt="AROX UPI QR Code" style="width:170px; height:170px; object-fit:contain; margin:0 auto 10px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; padding:6px;">
+          <% if (activeSettingsUpi) { %>
+            <div style="font-family:monospace; font-size:13px; font-weight:700; color:#155EEF;"><%= activeSettingsUpi %></div>
+          <% } %>
         <% } else { %>
           <div style="padding: 36px 14px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #FFFFFF; color: #64748B; font-size: 12px; margin-bottom: 10px;">
-            Save a Merchant UPI ID to preview the live QR code.
+            Save a Merchant UPI ID or upload a QR code image below.
           </div>
         <% } %>
-        <div style="font-size:11px; color:#64748B; margin-top:4px;">Supports GPay, PhonePe, Paytm &amp; BHIM UPI</div>
+        <div style="margin-top:10px;">
+          <input type="file" id="settingsQrUploadInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" onchange="uploadSettingsQrImage(this)">
+          <button type="button" onclick="document.getElementById('settingsQrUploadInput').click()" class="erp-btn erp-btn-secondary erp-btn-sm" style="display:inline-flex; align-items:center; gap:5px; padding:6px 12px; font-size:12px; font-weight:700; border:1px solid #155EEF; color:#155EEF; background:#EFF6FF;">
+            <i data-lucide="upload" style="width:13px; height:13px;"></i> Upload QR Image
+          </button>
+        </div>
+        <div style="font-size:11px; color:#64748B; margin-top:6px;">Supports GPay, PhonePe, Paytm &amp; BHIM UPI</div>
       </div>
     </div>
   </div>
@@ -436,6 +445,26 @@
       submitBtn.disabled = false;
       submitBtn.innerHTML = origHtml;
       if (window.lucide) lucide.createIcons();
+    }
+  }
+
+  async function uploadSettingsQrImage(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('qr_image', file);
+    try {
+      const res = await fetch('/api/payments/qr-image', {
+        method: 'POST',
+        headers: { 'X-Role': 'admin' },
+        body: fd
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'QR upload failed');
+      showToast(json.message || 'QR image uploaded and synced!');
+      setTimeout(() => { window.location.reload(); }, 700);
+    } catch (err) {
+      showToast(err.message || 'Failed to upload QR image', true);
     }
   }
 </script>

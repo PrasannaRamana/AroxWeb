@@ -31,6 +31,51 @@
     return item.course_duration || 'Standard';
   }
 
+  const REQ_DISPLAY_MAP = {
+    'course certificate': 'Course Certificate',
+    'completion': 'Course Certificate',
+    'internship certificate': 'Internship Certificate',
+    'internship report': 'Internship Report',
+    'internship_report': 'Internship Report',
+    'project certificate': 'Project Certificate',
+    'project': 'Project Certificate',
+    'attendance': 'Attendance',
+    'attendance certificate': 'Attendance',
+    'offer_letter': 'Offer Letter',
+    'offer letter': 'Offer Letter'
+  };
+
+  function parseEnrollmentRequirements(raw) {
+    if (!raw) return [];
+    let items = [];
+    if (Array.isArray(raw)) {
+      items = raw;
+    } else {
+      const str = String(raw).trim();
+      if (!str) return [];
+      if (str.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(str);
+          if (Array.isArray(parsed)) items = parsed;
+        } catch (_) {}
+      }
+      if (!items.length) items = str.split(/[\n,;]+/);
+    }
+    const seen = new Set();
+    const out = [];
+    for (const part of items) {
+      const clean = String(part || '').trim();
+      if (!clean) continue;
+      const mapped = REQ_DISPLAY_MAP[clean.toLowerCase().replace(/\s+/g, ' ')] || clean;
+      const key = mapped.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(mapped);
+      }
+    }
+    return out;
+  }
+
   const distinctCourses = Array.from(new Set(
     [...safeInternships.map(i => i.course_title), ...safeCourses.map(c => c.title)].filter(Boolean).map(v => String(v).trim())
   )).sort((a, b) => a.localeCompare(b));
@@ -144,19 +189,14 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .batch-student-pick-item.is-locked {
-    opacity: 0.62;
-    cursor: not-allowed;
-    background: #F1F5F9;
+  .batch-student-pick-item.is-batched {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
   }
 </style>
 
 <div class="erp-h1" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
   <div>Student Enrollments &amp; Batch Operations</div>
-  <div style="font-size: 13px; color: #64748B; font-weight: 500;">
-    <i data-lucide="refresh-cw" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i>
-    Live Synced across Admin, Employee &amp; Student Portals
-  </div>
 </div>
 
 <!-- Summary Metric Cards -->
@@ -313,7 +353,6 @@
 
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
       <button type="button" onclick="openCreateBatchModal()" class="erp-btn erp-btn-primary erp-btn-sm" id="toolbarCreateBatchCoursesBtn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 700; border-radius: 9px;">
-        <i data-lucide="layers-plus" style="width: 14px; height: 14px;"></i>
         <span id="toolbarCreateBatchCoursesLabel">+ Create Batch</span>
       </button>
 
@@ -331,27 +370,13 @@
     </div>
   </div>
 
-  <!-- Interactive Multi-Student Selection Bar -->
-  <div id="batchSelectionBar" class="batch-selection-bar">
-    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-      <span style="font-weight: 800; color: #1E3A8A; font-size: 13px;" id="batchSelectionCountLabel">0 students selected</span>
-      <span style="font-size: 12px; color: #1D4ED8;" id="batchSelectionHint">Select at least 2 unassigned students to create a batch.</span>
-    </div>
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <button type="button" onclick="clearEnrollmentSelections()" class="erp-btn erp-btn-secondary erp-btn-sm" style="padding: 6px 12px; font-size: 12px;">Clear Selection</button>
-      <button type="button" onclick="openCreateBatchModal()" class="erp-btn erp-btn-primary erp-btn-sm" id="selectionBarCreateBatchBtn" style="padding: 7px 14px; font-size: 12px; font-weight: 700;">
-        + Create Batch from Selected
-      </button>
-    </div>
-  </div>
-
   <!-- 1. COURSES LIST VIEW (Data Table) -->
   <div class="catalogue-list-view" data-catalogue="internships">
     <div class="erp-card" style="padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0; overflow: hidden; margin-bottom: 24px;">
       <div style="padding: 18px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
           <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #000;">Student Enrollments (<%= total %>)</h3>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Select 2 or more unassigned students to group into a shared batch. Students assigned to one batch stay locked until removed.</p>
+          <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Click + Create Batch to group 2 or more enrolled students into a shared batch.</p>
         </div>
       </div>
 
@@ -359,10 +384,7 @@
         <table class="erp-table">
           <thead>
             <tr>
-              <th style="width: 38px; text-align: center;">
-                <input type="checkbox" id="selectAllEligibleEnrollments" title="Select all unassigned enrollments" onchange="toggleSelectAllUnassigned(this.checked)" style="width: 15px; height: 15px; cursor: pointer;">
-              </th>
-              <th style="color: #000;">Student &amp; Reg ID</th>
+              <th style="color: #000;">Student</th>
               <th style="color: #000;">Program &amp; Course</th>
               <th style="color: #000;">Duration &amp; Class Schedule</th>
               <th style="color: #000;">Mode &amp; Batch</th>
@@ -390,9 +412,10 @@
                 const itemStatus = String(item.status || 'pending').toLowerCase();
                 const modeVal = String(item.mode || 'online').toLowerCase();
                 const refToken = item.referral_code ? 'referred' : 'direct';
+                const itemReqs = parseEnrollmentRequirements(item.requirements);
               %>
                 <tr id="intern-row-<%= item.id %>"
-                    data-search="<%= (fullItemName + ' ' + (item.student_code || '') + ' ' + item.registration_id + ' ' + (item.email || '') + ' ' + (item.phone || '') + ' ' + (item.course_title || '') + ' ' + progType + ' ' + durationLabel + ' ' + effSchedule + ' ' + batchNameDisplay + ' ' + effTrainer + ' ' + (item.college || '') + ' ' + (item.referral_code || '')).toLowerCase() %>"
+                    data-search="<%= (fullItemName + ' ' + (item.student_code || '') + ' ' + (item.email || '') + ' ' + (item.phone || '') + ' ' + (item.course_title || '') + ' ' + progType + ' ' + durationLabel + ' ' + effSchedule + ' ' + batchNameDisplay + ' ' + effTrainer + ' ' + (item.college || '') + ' ' + (item.referral_code || '') + ' ' + itemReqs.join(' ')).toLowerCase() %>"
                     data-program_type="<%= progType %>"
                     data-category="<%= modeVal %>"
                     data-course="<%= String(item.course_title || '').toLowerCase().trim() %>"
@@ -405,25 +428,9 @@
                     data-name="<%= fullItemName.toLowerCase() %>"
                     data-fee="<%= feeNum %>"
                     data-newest="<%= item.id %>">
-                  <td style="text-align: center;">
-                    <input type="checkbox"
-                           class="enroll-select-chk"
-                           value="<%= item.id %>"
-                           data-reg-id="<%= item.id %>"
-                           data-student-id="<%= item.student_id %>"
-                           data-student-name="<%= fullItemName %>"
-                           data-course-id="<%= item.course_id %>"
-                           data-course-title="<%= item.course_title %>"
-                           data-program-type="<%= progType %>"
-                           data-has-batch="<%= hasBatch ? '1' : '0' %>"
-                           <%= hasBatch ? `disabled title="Assigned to batch ${batchNameDisplay}. Remove from batch first to reassign."` : '' %>
-                           onchange="handleEnrollmentCheckboxChange(this)"
-                           style="width: 15px; height: 15px; cursor: <%= hasBatch ? 'not-allowed' : 'pointer' %>;">
-                  </td>
                   <td>
                     <div style="font-weight: 700; color: #000; font-size: 13px;"><%= fullItemName %></div>
-                    <div style="font-size: 11px; font-family: monospace; color: #475569;"><%= item.student_code ? (item.student_code + ' · ') : '' %><%= item.registration_id %></div>
-                    <div style="font-size: 11px; color: #64748B;"><%= item.email %><%= item.phone ? (' • ' + item.phone) : '' %></div>
+                    <% if (item.student_code) { %><div style="font-size: 11px; font-family: monospace; color: #475569;"><%= item.student_code %></div><% } %>
                     <div style="font-size: 10.5px; color: #94A3B8;"><%= item.college || '-' %></div>
                   </td>
                   <td>
@@ -432,16 +439,13 @@
                       <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; background: <%= progType === 'internship' ? '#EFF6FF' : '#F1F5F9' %>; color: <%= progType === 'internship' ? '#1D4ED8' : '#334155' %>;">
                         <%= progType === 'internship' ? 'Internship' : 'Training' %>
                       </span>
-                      <span style="font-size: 11px; color: #64748B;"><%= durationLabel %></span>
                     </div>
                   </td>
                   <td>
-                    <div style="font-size: 12px; color: #0F172A; font-weight: 700;"><%= effSchedule %></div>
-                    <div style="font-size: 11px; color: #475569;"><%= numericDays %> Days<%= effTiming ? (' · ' + effTiming) : '' %></div>
-                    <div style="font-size: 10.5px; color: #64748B;">
+                    <div style="font-size: 12px; color: #0F172A; font-weight: 700; white-space: nowrap;"><%= effSchedule %></div>
+                    <div style="font-size: 11px; color: #475569; white-space: nowrap;"><%= numericDays %> Days<%= effTiming ? (' · ' + effTiming) : '' %></div>
+                    <div style="font-size: 10.5px; color: #64748B; white-space: nowrap;">
                       <%= item.start_date ? new Date(item.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD' %>
-                      &rarr;
-                      <%= item.end_date ? new Date(item.end_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Ongoing' %>
                     </div>
                   </td>
                   <td>
@@ -463,25 +467,20 @@
                   </td>
                   <td>
                     <% if (feeNum <= 0) { %>
-                      <div style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; color: #92400E; font-size: 11px; font-weight: 700;">
+                      <div style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; color: #92400E; font-size: 11px; font-weight: 700; white-space: nowrap;">
                         <i data-lucide="help-circle" style="width: 13px; height: 13px; color: #D97706; flex-shrink: 0;"></i>
                         <span>Payment Not Set</span>
                       </div>
-                      <div style="margin-top: 3px;">
-                        <button type="button" onclick="openEditInternshipById('<%= item.id %>')" style="background: none; border: none; padding: 0; color: #2563EB; font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: underline;">
-                          + Assign Fee
-                        </button>
-                      </div>
                     <% } else { %>
                       <div style="font-weight: 700; color: #000; font-size: 13px;">₹<%= feeNum.toLocaleString('en-IN') %></div>
-                      <div style="font-size: 11px; color: <%= Number(item.balance_amount || 0) > 0 ? '#DC2626' : '#16A34A' %>; font-weight: 600;">
+                      <div style="font-size: 11px; color: <%= Number(item.balance_amount || 0) > 0 ? '#DC2626' : '#16A34A' %>; font-weight: 600; white-space: nowrap;">
                         <%= Number(item.balance_amount || 0) > 0 ? `₹${Number(item.balance_amount).toLocaleString('en-IN')} Due` : 'Paid in Full' %>
                       </div>
                     <% } %>
                   </td>
-                  <td>
+                  <td style="white-space: nowrap;">
                     <% if (item.referral_code) { %>
-                      <span style="font-family: monospace; font-size: 11px; font-weight: 800; background: #F1F5F9; color: #000; padding: 2px 6px; border-radius: 4px; border: 1px solid #CBD5E1;">
+                      <span style="display: inline-block; white-space: nowrap; font-family: monospace; font-size: 11px; font-weight: 800; background: #F1F5F9; color: #000; padding: 2px 6px; border-radius: 4px; border: 1px solid #CBD5E1;">
                         <%= item.referral_code %>
                       </span>
                     <% } else { %>
@@ -500,22 +499,27 @@
                     <% } %>
                   </td>
                   <td style="text-align: right; white-space: nowrap;">
-                    <div style="display: inline-flex; gap: 6px; align-items: center;">
-                      <button type="button" onclick="openEditInternshipById('<%= item.id %>')" class="erp-btn erp-btn-secondary" style="padding: 4px 10px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; color: #000; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                        <i data-lucide="pencil" style="width: 12px; height: 12px;"></i> Edit
-                      </button>
-                      <% if (hasBatch && (item.resolved_batch_id || item.batch_id)) { %>
-                        <button type="button" onclick="removeStudentFromBatch(<%= item.resolved_batch_id || item.batch_id %>, <%= item.id %>, '<%= fullItemName.replace(/'/g, "\\'") %>')" class="erp-btn" style="padding: 4px 9px; font-size: 11px; font-weight: 600; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer;" title="Remove from batch so this student can be reassigned">
-                          Remove Batch
+                    <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
+                      <% if (!hasBatch) { %>
+                        <button type="button" onclick="openEditInternshipById('<%= item.id %>')" class="erp-btn erp-btn-secondary" title="Edit Enrollment" aria-label="Edit Enrollment" style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #000; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                          <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
                         </button>
                       <% } %>
+                      <% if (hasBatch && (item.resolved_batch_id || item.batch_id)) { %>
+                        <button type="button" onclick="removeStudentFromBatch(<%= item.resolved_batch_id || item.batch_id %>, <%= item.id %>, '<%= fullItemName.replace(/'/g, "\\'") %>')" class="erp-btn" title="Remove from batch so this student can be reassigned" aria-label="Remove from Batch" style="padding: 5px 8px; border: 1px solid #FDBA74; background: #FFF7ED; color: #C2410C; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                          <i data-lucide="user-minus" style="width: 14px; height: 14px;"></i>
+                        </button>
+                      <% } %>
+                      <button type="button" data-delete-name="<%= fullItemName %>" data-delete-course="<%= item.course_title || '' %>" onclick="deleteEnrollment('<%= item.id %>', this.dataset.deleteName, this.dataset.deleteCourse)" class="erp-btn" title="Delete Enrollment" aria-label="Delete Enrollment" style="padding: 5px 8px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                      </button>
                     </div>
                   </td>
                 </tr>
               <% }); %>
             <% } %>
             <tr class="empty-state-row" style="display: <%= safeInternships.length === 0 ? '' : 'none' %>;">
-              <td colspan="10" style="text-align: center; padding: 36px; color: #64748B;">No matching student enrollments found.</td>
+              <td colspan="9" style="text-align: center; padding: 36px; color: #64748B;">No matching student enrollments found.</td>
             </tr>
           </tbody>
         </table>
@@ -540,9 +544,10 @@
         const itemStatus = String(item.status || 'pending').toLowerCase();
         const modeVal = String(item.mode || 'online').toLowerCase();
         const refToken = item.referral_code ? 'referred' : 'direct';
+        const cardReqs = parseEnrollmentRequirements(item.requirements);
       %>
         <div class="erp-card kanban-item-card"
-             data-search="<%= (fullItemName + ' ' + (item.student_code || '') + ' ' + item.registration_id + ' ' + (item.email || '') + ' ' + (item.phone || '') + ' ' + (item.course_title || '') + ' ' + progType + ' ' + durationLabel + ' ' + effSchedule + ' ' + batchNameDisplay + ' ' + effTrainer + ' ' + (item.college || '') + ' ' + (item.referral_code || '')).toLowerCase() %>"
+             data-search="<%= (fullItemName + ' ' + (item.student_code || '') + ' ' + item.registration_id + ' ' + (item.email || '') + ' ' + (item.phone || '') + ' ' + (item.course_title || '') + ' ' + progType + ' ' + durationLabel + ' ' + effSchedule + ' ' + batchNameDisplay + ' ' + effTrainer + ' ' + (item.college || '') + ' ' + (item.referral_code || '') + ' ' + cardReqs.join(' ')).toLowerCase() %>"
              data-program_type="<%= progType %>"
              data-category="<%= modeVal %>"
              data-course="<%= String(item.course_title || '').toLowerCase().trim() %>"
@@ -557,16 +562,9 @@
              data-newest="<%= item.id %>">
           <div class="kanban-card-top">
             <div style="display: flex; align-items: flex-start; gap: 8px; min-width: 0;">
-              <input type="checkbox"
-                     class="enroll-select-chk-kanban"
-                     value="<%= item.id %>"
-                     data-reg-id="<%= item.id %>"
-                     <%= hasBatch ? 'disabled' : '' %>
-                     onchange="syncEnrollmentCheckboxFromKanban(this)"
-                     style="margin-top: 3px; width: 15px; height: 15px; cursor: <%= hasBatch ? 'not-allowed' : 'pointer' %>;">
               <div>
                 <div class="kanban-card-title"><%= fullItemName %></div>
-                <div class="kanban-card-subtitle"><%= item.student_code ? (item.student_code + ' · ') : '' %><%= item.registration_id %> &bull; <%= progType === 'internship' ? 'Internship' : 'Training' %></div>
+                <div class="kanban-card-subtitle"><%= item.student_code ? (item.student_code + ' · ') : '' %><%= progType === 'internship' ? 'Internship' : 'Training' %></div>
               </div>
             </div>
             <% if (itemStatus === 'confirmed' || itemStatus === 'active') { %>
@@ -597,6 +595,19 @@
               <% } %>
             </div>
 
+            <div style="margin-top: 8px; padding: 8px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+              <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #475569; margin-bottom: 4px;">Requirements Needed</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                <% if (cardReqs.length > 0) { %>
+                  <% cardReqs.forEach(reqLabel => { %>
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;"><%= reqLabel %></span>
+                  <% }) %>
+                <% } else { %>
+                  <span style="font-size: 11px; color: #94A3B8;">No specific requirements recorded</span>
+                <% } %>
+              </div>
+            </div>
+
             <% if (feeNum <= 0) { %>
               <div style="margin-top: 10px; background: #FEF3C7; border: 1px solid #FCD34D; padding: 10px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 6px;">
@@ -606,9 +617,6 @@
                     <div style="font-size: 10px; color: #B45309;">Awaiting fee assignment</div>
                   </div>
                 </div>
-                <button type="button" onclick="openEditInternshipById('<%= item.id %>')" class="erp-btn erp-btn-primary" style="padding: 4px 10px; font-size: 11px; font-weight: 700;">
-                  + Assign Fee
-                </button>
               </div>
             <% } else { %>
               <div style="margin-top: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; padding: 10px 12px; border-radius: 10px;">
@@ -630,14 +638,21 @@
             <div style="font-size: 11px; color: #64748B;">
               <%= item.college ? item.college : '-' %>
             </div>
-            <div style="display: flex; gap: 6px;">
+            <div style="display: flex; gap: 6px; align-items: center;">
               <% if (hasBatch && (item.resolved_batch_id || item.batch_id)) { %>
-                <button type="button" onclick="openBatchDetailsModal(<%= item.resolved_batch_id || item.batch_id %>)" class="erp-btn erp-btn-primary" style="padding: 5px 10px; font-size: 11.5px; font-weight: 600;">
-                  Batch
+                <button type="button" onclick="openBatchDetailsModal(<%= item.resolved_batch_id || item.batch_id %>)" class="erp-btn erp-btn-primary" title="View Batch Details" aria-label="View Batch Details" style="padding: 5px 8px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                  <i data-lucide="layers" style="width: 14px; height: 14px;"></i>
+                </button>
+                <button type="button" onclick="removeStudentFromBatch(<%= item.resolved_batch_id || item.batch_id %>, <%= item.id %>, '<%= fullItemName.replace(/'/g, "\\'") %>')" class="erp-btn" title="Remove from batch so this student can be reassigned" aria-label="Remove from Batch" style="padding: 5px 8px; border: 1px solid #FDBA74; background: #FFF7ED; color: #C2410C; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                  <i data-lucide="user-minus" style="width: 14px; height: 14px;"></i>
+                </button>
+              <% } else { %>
+                <button type="button" onclick="openEditInternshipById('<%= item.id %>')" class="erp-btn erp-btn-secondary" title="Edit Enrollment" aria-label="Edit Enrollment" style="padding: 5px 8px; border: 1px solid #CBD5E1; color: #000; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                  <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
                 </button>
               <% } %>
-              <button type="button" onclick="openEditInternshipById('<%= item.id %>')" class="erp-btn erp-btn-secondary" style="padding: 5px 12px; font-size: 11.5px; font-weight: 600; border: 1px solid #CBD5E1; color: #000;">
-                Edit
+              <button type="button" data-delete-name="<%= fullItemName %>" data-delete-course="<%= item.course_title || '' %>" onclick="deleteEnrollment('<%= item.id %>', this.dataset.deleteName, this.dataset.deleteCourse)" class="erp-btn" title="Delete Enrollment" aria-label="Delete Enrollment" style="padding: 5px 8px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
               </button>
             </div>
           </div>
@@ -657,7 +672,7 @@
     <div class="catalogue-filters-group">
       <div class="catalogue-search-wrap">
         <i data-lucide="search"></i>
-        <input type="text" class="catalogue-search-input" placeholder="Search batch name, code, course, trainer, timing...">
+        <input type="text" class="catalogue-search-input" placeholder="Search batch name, course, trainer, timing...">
       </div>
 
       <select class="catalogue-select" data-filter="program_type" data-match="exact" title="Program Type">
@@ -698,7 +713,6 @@
 
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
       <button type="button" onclick="openCreateBatchModal()" class="erp-btn erp-btn-primary erp-btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 700; border-radius: 9px;">
-        <i data-lucide="plus" style="width: 14px; height: 14px;"></i>
         <span>+ Create Batch</span>
       </button>
 
@@ -726,7 +740,6 @@
         Group 2 or more unassigned student enrollments into a shared batch to manage uniform course, program type, class schedule, timing, fee, trainer, and cohort status in one place.
       </p>
       <button type="button" onclick="openCreateBatchModal()" class="erp-btn erp-btn-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-size: 13.5px; font-weight: 700; border-radius: 10px;">
-        <i data-lucide="plus" style="width: 16px; height: 16px;"></i>
         <span>Create New Batch</span>
       </button>
     </div>
@@ -744,7 +757,7 @@
           <table class="erp-table">
             <thead>
               <tr>
-                <th style="color: #000;">Batch Name &amp; Code</th>
+                <th style="color: #000;">Batch Name</th>
                 <th style="color: #000;">Course &amp; Program</th>
                 <th style="color: #000;">Total Students</th>
                 <th style="color: #000;">Trainer Name</th>
@@ -765,7 +778,7 @@
               %>
                 <tr class="batch-clickable-row"
                     onclick="openBatchDetailsModal(<%= b.id %>)"
-                    data-search="<%= (b.name + ' ' + (b.batch_code || '') + ' ' + (b.course_title || '') + ' ' + bProg + ' ' + (b.trainer_name || '') + ' ' + bSchedule + ' ' + (b.class_timing || '') + ' ' + bMode).toLowerCase() %>"
+                    data-search="<%= (b.name + ' ' + (b.course_title || '') + ' ' + bProg + ' ' + (b.trainer_name || '') + ' ' + bSchedule + ' ' + (b.class_timing || '') + ' ' + bMode + ' ' + (b.requirements || '')).toLowerCase() %>"
                     data-program_type="<%= bProg %>"
                     data-mode="<%= bMode %>"
                     data-status="<%= bStatus %>"
@@ -776,13 +789,15 @@
                     data-newest="<%= b.id %>">
                   <td>
                     <div style="font-weight: 700; color: #0F172A; font-size: 13.5px;"><%= b.name %></div>
-                    <div style="font-size: 11px; font-family: monospace; color: #64748B;"><%= b.batch_code %></div>
                   </td>
                   <td>
                     <div style="font-weight: 600; color: #0F172A; font-size: 13px;"><%= b.course_title %></div>
                     <span style="display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; background: <%= bProg === 'internship' ? '#EFF6FF' : '#F1F5F9' %>; color: <%= bProg === 'internship' ? '#1D4ED8' : '#334155' %>;">
                       <%= bProg === 'internship' ? 'Internship' : 'Training' %>
                     </span>
+                    <% if (b.requirements && String(b.requirements).trim()) { %>
+                      <div style="font-size: 10.5px; color: #1D4ED8; font-weight: 600; margin-top: 4px;">Req: <%= b.requirements %></div>
+                    <% } %>
                   </td>
                   <td>
                     <span style="font-weight: 800; color: #0066FF; font-size: 13.5px;"><%= bStuCount %></span>
@@ -809,11 +824,9 @@
                       <button type="button" onclick='openEditBatchModal(<%- JSON.stringify(b).replace(/'/g, "&#39;") %>)' class="erp-btn erp-btn-secondary erp-btn-sm" style="padding: 5px 10px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; color: #000;">
                         Edit
                       </button>
-                      <% if (bStuCount === 0) { %>
-                        <button type="button" onclick="deleteEmptyBatch(<%= b.id %>, '<%= b.name.replace(/'/g, "\\'") %>')" class="erp-btn" style="padding: 5px 9px; font-size: 11px; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer;">
-                          Delete
-                        </button>
-                      <% } %>
+                      <button type="button" onclick="deleteBatch(<%= b.id %>, '<%= b.name.replace(/'/g, "\\'") %>', <%= bStuCount %>)" class="erp-btn" style="padding: 5px 9px; font-size: 11px; font-weight: 600; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer;">
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -840,7 +853,7 @@
         <div class="erp-card kanban-item-card"
              onclick="openBatchDetailsModal(<%= b.id %>)"
              style="cursor: pointer;"
-             data-search="<%= (b.name + ' ' + (b.batch_code || '') + ' ' + (b.course_title || '') + ' ' + bProg + ' ' + (b.trainer_name || '') + ' ' + bSchedule + ' ' + (b.class_timing || '') + ' ' + bMode).toLowerCase() %>"
+             data-search="<%= (b.name + ' ' + (b.course_title || '') + ' ' + bProg + ' ' + (b.trainer_name || '') + ' ' + bSchedule + ' ' + (b.class_timing || '') + ' ' + bMode + ' ' + (b.requirements || '')).toLowerCase() %>"
              data-program_type="<%= bProg %>"
              data-mode="<%= bMode %>"
              data-status="<%= bStatus %>"
@@ -852,7 +865,7 @@
           <div class="kanban-card-top">
             <div>
               <div class="kanban-card-title"><%= b.name %></div>
-              <div class="kanban-card-subtitle"><%= b.batch_code %> &bull; <%= b.course_title %></div>
+              <div class="kanban-card-subtitle"><%= b.course_title %></div>
             </div>
             <span style="padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; text-transform: capitalize; background: <%= bStatus === 'active' ? '#DCFCE7' : (bStatus === 'completed' ? '#DBEAFE' : '#FEF3C7') %>; color: <%= bStatus === 'active' ? '#166534' : (bStatus === 'completed' ? '#1E40AF' : '#92400E') %>;"><%= bStatus %></span>
           </div>
@@ -865,6 +878,9 @@
               <span class="kanban-chip"><i data-lucide="calendar-days"></i> <%= bSchedule %></span>
               <span class="kanban-chip"><i data-lucide="clock"></i> <%= b.class_timing || 'TBA' %></span>
               <span class="kanban-chip" style="text-transform: uppercase;"><i data-lucide="laptop"></i> <%= bMode %></span>
+              <% if (b.requirements && String(b.requirements).trim()) { %>
+                <span class="kanban-chip" style="color: #1D4ED8; border-color: #BFDBFE; background: #EFF6FF;"><i data-lucide="file-check-2"></i> Req: <%= b.requirements %></span>
+              <% } %>
             </div>
           </div>
           <div class="kanban-card-footer" onclick="event.stopPropagation()">
@@ -872,6 +888,7 @@
             <div style="display: flex; gap: 6px;">
               <button type="button" onclick="openBatchDetailsModal(<%= b.id %>)" class="erp-btn erp-btn-primary" style="padding: 5px 10px; font-size: 11px; font-weight: 700;">Students (<%= bStuCount %>)</button>
               <button type="button" onclick='openEditBatchModal(<%- JSON.stringify(b).replace(/'/g, "&#39;") %>)' class="erp-btn erp-btn-secondary" style="padding: 5px 10px; font-size: 11px; font-weight: 600; border: 1px solid #CBD5E1; color: #000;">Edit</button>
+              <button type="button" onclick="deleteBatch(<%= b.id %>, '<%= b.name.replace(/'/g, "\\'") %>', <%= bStuCount %>)" class="erp-btn" style="padding: 5px 9px; font-size: 11px; font-weight: 600; border: 1px solid #FECACA; background: #FEF2F2; color: #DC2626; border-radius: 6px; cursor: pointer;">Delete</button>
             </div>
           </div>
         </div>
@@ -887,7 +904,7 @@
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 14px;">
       <div>
         <h3 id="batchFormModalTitle" style="margin: 0; font-size: 18px; font-weight: 800; color: #0F172A;">Create Shared Batch</h3>
-        <p id="batchFormModalSubtitle" style="margin: 2px 0 0; font-size: 12px; color: #64748B;">All assigned students receive identical Course, Program Type, Schedule, Mode, Trainer, Fee, and Status.</p>
+        <p id="batchFormModalSubtitle" style="margin: 2px 0 0; font-size: 12px; color: #64748B;">All assigned students receive identical Course, Program Type, Schedule, Mode, Trainer, Fee, Requirements, and Status.</p>
       </div>
       <button type="button" onclick="closeBatchFormModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
     </div>
@@ -895,60 +912,46 @@
     <form id="batchFormModalForm" onsubmit="submitBatchFormModal(event)" style="overflow-y: auto; flex: 1; padding-right: 4px; display: flex; flex-direction: column; gap: 12px;">
       <input type="hidden" id="bfBatchId" value="">
 
+      <!-- Student Multi-Select Picker (Create mode only - Step 1: pick students) -->
+      <div id="bfStudentsPickerWrap">
+        <div style="display: flex; justify-content: flex-start; align-items: center; margin-bottom: 6px; gap: 6px; flex-wrap: wrap;">
+            <select id="bfPickerCourseFilter" onchange="filterBatchModalStudents()" style="padding: 4px 8px; font-size: 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff; max-width: 170px;">
+              <option value="">All Courses</option>
+              <% distinctCourses.forEach(dc => { %>
+                <option value="<%= dc.toLowerCase() %>"><%= dc %></option>
+              <% }) %>
+            </select>
+            <select id="bfPickerBatchFilter" onchange="filterBatchModalStudents()" style="padding: 4px 8px; font-size: 12px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
+              <option value="">All Status</option>
+              <option value="available">Available</option>
+              <option value="batched">Already in Batch</option>
+            </select>
+            <input type="text" id="bfStudentSearch" oninput="filterBatchModalStudents()" placeholder="Filter students..." style="padding: 4px 10px; font-size: 12px; border: 1px solid #CBD5E1; border-radius: 6px; width: 160px;">
+        </div>
+        <div class="batch-student-picker-list" id="bfStudentPickerList"></div>
+        <div id="bfSelectedCohortSummary" style="margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; font-size: 12px; color: #475569; display: none;"></div>
+      </div>
+
+      <div>
+        <label class="erp-label">Today's Class</label>
+        <select id="bfClassAvailable" class="erp-input">
+          <option value="1">Available (Class ON)</option>
+          <option value="0">Not Available (Class OFF)</option>
+        </select>
+      </div>
+
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
           <label class="erp-label">Batch Name *</label>
           <input type="text" id="bfBatchName" class="erp-input" required placeholder="e.g. Digital Marketing Dec Batch A">
         </div>
         <div>
-          <label class="erp-label">Program Type *</label>
-          <select id="bfProgramType" class="erp-input" required>
-            <option value="training">Training</option>
-            <option value="internship">Internship</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-        <div>
-          <label class="erp-label">Course *</label>
-          <select id="bfCourseId" class="erp-input" required>
-            <% safeCourses.forEach(c => { %>
-              <option value="<%= c.id %>" data-cat="<%= String(c.category || 'training').toLowerCase() %>" data-fee="<%= Number(c.price || 0) %>"><%= c.title %> (<%= String(c.category || 'training').toUpperCase() %>)</option>
-            <% }) %>
-          </select>
-        </div>
-        <div>
-          <label class="erp-label">Batch Fee (₹) *</label>
-          <input type="number" id="bfFee" class="erp-input" min="0" step="1" value="0" required placeholder="e.g. 5000">
-        </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
-        <div>
-          <label class="erp-label">Class Mode *</label>
-          <select id="bfMode" class="erp-input" required>
-            <option value="online">Online</option>
-            <option value="offline">Offline</option>
-            <option value="hybrid">Hybrid</option>
-          </select>
-        </div>
-        <div>
-          <label class="erp-label">Trainer *</label>
+          <label class="erp-label">Trainer (TBA)</label>
           <select id="bfTrainerId" class="erp-input">
-            <option value="">-- Select Trainer --</option>
+            <option value="">-- Select Trainer (TBA) --</option>
             <% safeStaff.forEach(st => { %>
               <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
             <% }) %>
-          </select>
-        </div>
-        <div>
-          <label class="erp-label">Status *</label>
-          <select id="bfStatus" class="erp-input" required>
-            <option value="active">Active</option>
-            <option value="upcoming">Upcoming (Confirmed)</option>
-            <option value="completed">Completed</option>
-            <option value="draft">Draft (Pending)</option>
           </select>
         </div>
       </div>
@@ -966,33 +969,88 @@
           <input type="text" id="bfScheduleCustom" class="erp-input" placeholder="e.g. Mon, Wed, Fri" style="display: none; margin-top: 6px;">
         </div>
         <div>
-          <label class="erp-label">Class Timing</label>
-          <input type="text" id="bfTiming" class="erp-input" placeholder="e.g. 10:00 AM - 12:00 PM">
+          <label class="erp-label">Class Timing (Student Today Time) *</label>
+          <input type="text" id="bfTiming" class="erp-input" required placeholder="e.g. 10:00 AM - 12:00 PM">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px;">
-        <div style="grid-column: span 2;">
-          <label class="erp-label">Classroom / Join Link</label>
-          <input type="text" id="bfLocation" class="erp-input" placeholder="Room 201 or Zoom Link">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label class="erp-label">Total Fee (₹) * <span style="font-size: 11px; font-weight: 500; color: #64748B;">(Shared across students)</span></label>
+          <input type="number" id="bfFee" class="erp-input" min="0" step="1" value="0" required placeholder="e.g. 5000" oninput="window.__bfFeeTouched = true">
         </div>
         <div>
-          <label class="erp-label">Start Date</label>
-          <input type="date" id="bfStartDate" class="erp-input">
-        </div>
-        <div>
-          <label class="erp-label">End Date</label>
-          <input type="date" id="bfEndDate" class="erp-input">
+          <label class="erp-label">Max Students *</label>
+          <input type="number" id="bfMaxStudents" class="erp-input" min="2" step="1" value="50" required placeholder="e.g. 50">
         </div>
       </div>
 
-      <!-- Student Multi-Select Picker (Create mode only) -->
-      <div id="bfStudentsPickerWrap">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap;">
-          <label class="erp-label" style="margin: 0;">Select Students for Batch (Minimum 2 required) * <span id="bfSelectedCountBadge" style="color: #0066FF; font-weight: 800;">0 selected</span></label>
-          <input type="text" id="bfStudentSearch" oninput="filterBatchModalStudents(this.value)" placeholder="Filter students..." style="padding: 4px 10px; font-size: 12px; border: 1px solid #CBD5E1; border-radius: 6px; width: 200px;">
+      <!-- Additional Batch Settings -->
+      <div id="bfAdvancedFieldsWrap" style="display: block; border-top: 1px dashed #CBD5E1; padding-top: 12px;">
+        <div style="font-size: 11px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;">Additional Batch Settings</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="erp-label">Program Type</label>
+            <select id="bfProgramType" class="erp-input" onchange="window.__bfProgTouched = true">
+              <option value="training">Training</option>
+              <option value="internship">Internship</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Course</label>
+            <select id="bfCourseId" class="erp-input" onchange="window.__bfCourseTouched = true">
+              <option value="__KEEP__" id="bfKeepCoursesOption">Keep Students' Enrolled Courses (Mixed Courses)</option>
+              <% safeCourses.forEach(c => { %>
+                <option value="<%= c.id %>" data-cat="<%= String(c.category || 'training').toLowerCase() %>" data-fee="<%= Number(c.price || 0) %>"><%= c.title %> (<%= String(c.category || 'training').toUpperCase() %>)</option>
+              <% }) %>
+            </select>
+          </div>
         </div>
-        <div class="batch-student-picker-list" id="bfStudentPickerList"></div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="erp-label">Class Mode</label>
+            <select id="bfMode" class="erp-input" onchange="window.__bfModeTouched = true">
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Status</label>
+            <select id="bfStatus" class="erp-input">
+              <option value="active">Active</option>
+              <option value="upcoming">Upcoming (Confirmed)</option>
+              <option value="completed">Completed</option>
+              <option value="draft">Draft (Pending)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+          <div>
+            <label class="erp-label">Duration (Days)</label>
+            <input type="number" id="bfDurationDays" class="erp-input" min="1" step="1" placeholder="e.g. 15" oninput="window.__bfDurationTouched = true; syncBatchEndDateFromDuration();">
+          </div>
+          <div>
+            <label class="erp-label">Start Date</label>
+            <input type="date" id="bfStartDate" class="erp-input" onchange="syncBatchEndDateFromDuration()">
+          </div>
+          <div>
+            <label class="erp-label">End Date</label>
+            <input type="date" id="bfEndDate" class="erp-input">
+          </div>
+        </div>
+
+        <div>
+          <label class="erp-label">Requirements Needed (Requested Certificates)</label>
+          <div id="bfRequirementsGroup" style="display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 12.5px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="bfReqItem" value="Course Certificate" onchange="window.__bfReqsTouched = true;"> Course Certificate</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="bfReqItem" value="Internship Report" onchange="window.__bfReqsTouched = true;"> Internship Report</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="bfReqItem" value="Project Certificate" onchange="window.__bfReqsTouched = true;"> Project Certificate</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="bfReqItem" value="Attendance" onchange="window.__bfReqsTouched = true;"> Attendance</label>
+          </div>
+        </div>
       </div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 14px; margin-top: 4px;">
@@ -1006,13 +1064,11 @@
 <!-- ==================== MODAL 2: BATCH DETAILS & STUDENTS INSIDE BATCH ==================== -->
 <div id="batchDetailsModal" onclick="if(event.target===this) closeBatchDetailsModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 99999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
   <div style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 920px; max-height: 92vh; display: flex; flex-direction: column; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 14px; gap: 12px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 14px; gap: 12px;">
       <div>
         <h3 id="bdModalTitle" style="margin: 0; font-size: 19px; font-weight: 800; color: #0F172A;">Batch Details</h3>
-        <div id="bdModalSubtitle" style="font-size: 12px; color: #64748B; margin-top: 2px;">Loading batch details...</div>
       </div>
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <button type="button" id="bdEditBatchBtn" class="erp-btn erp-btn-primary erp-btn-sm" style="font-weight: 700;">Edit Batch Details</button>
         <button type="button" onclick="closeBatchDetailsModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
       </div>
     </div>
@@ -1021,189 +1077,207 @@
   </div>
 </div>
 
-<!-- ==================== MODAL 3: EDIT INDIVIDUAL ENROLLMENT ==================== -->
-<div id="internshipEditModal" onclick="if(event.target===this) closeEditInternshipModal()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
-  <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+<!-- ==================== MODAL 2B: UPDATE INDIVIDUAL STUDENT FEE IN BATCH (ADMIN ONLY) ==================== -->
+<div id="batchStudentFeeModal" onclick="if(event.target===this) closeBatchStudentFeeModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.72); z-index: 100001; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 480px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.34);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 16px;">
       <div>
-        <h3 id="editModalHeading" style="margin: 0; font-size: 18px; font-weight: 700; color: #000;">Edit Enrollment Record</h3>
-        <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Updates sync immediately to Admin, Employee, and Student panels.</p>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0F172A;">Update Student Fee &amp; Payment</h3>
+        <div id="bsfStudentSubtitle" style="font-size: 12px; color: #64748B; margin-top: 3px;">Individual student fee override inside batch</div>
+      </div>
+      <button type="button" onclick="closeBatchStudentFeeModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
+    </div>
+
+    <form id="batchStudentFeeForm" onsubmit="submitBatchStudentFeeModal(event)" style="display: flex; flex-direction: column; gap: 12px;">
+      <input type="hidden" id="bsfBatchId" value="">
+      <input type="hidden" id="bsfRegId" value="">
+      <input type="hidden" id="bsfCurrentPaid" value="0">
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 12px; border-radius: 10px; background: #F8FAFC; border: 1px solid #E2E8F0;">
+        <div>
+          <div style="font-size: 10.5px; color: #64748B; font-weight: 700; text-transform: uppercase;">Current Fee</div>
+          <div id="bsfPreviewOldTotal" style="font-size: 14px; font-weight: 800; color: #0F172A; margin-top: 2px;">₹0</div>
+        </div>
+        <div>
+          <div style="font-size: 10.5px; color: #64748B; font-weight: 700; text-transform: uppercase;">Already Paid</div>
+          <div id="bsfPreviewPaid" style="font-size: 14px; font-weight: 800; color: #16A34A; margin-top: 2px;">₹0</div>
+        </div>
+        <div>
+          <div style="font-size: 10.5px; color: #64748B; font-weight: 700; text-transform: uppercase;">New Balance</div>
+          <div id="bsfPreviewBalance" style="font-size: 14px; font-weight: 800; color: #DC2626; margin-top: 2px;">₹0</div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label class="erp-label">Individual Total Fee (₹) *</label>
+          <input type="number" id="bsfTotalAmount" class="erp-input" min="0" step="1" required oninput="updateBatchStudentFeePreview()">
+        </div>
+        <div>
+          <label class="erp-label">Add Payment Now (₹)</label>
+          <input type="number" id="bsfAddPayment" class="erp-input" min="0" step="1" value="0" placeholder="0" oninput="updateBatchStudentFeePreview()">
+        </div>
+      </div>
+      <div id="bsfCapWarning" style="display: none; padding: 8px 10px; border-radius: 8px; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 12px; font-weight: 600;"></div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label class="erp-label">Payment Method</label>
+          <select id="bsfPaymentMethod" class="erp-input">
+            <option value="upi">UPI</option>
+            <option value="cash">Cash</option>
+            <option value="netbanking">Net Banking / IMPS</option>
+            <option value="card">Card</option>
+          </select>
+        </div>
+        <div>
+          <label class="erp-label">Transaction ID / Ref</label>
+          <input type="text" id="bsfTransactionId" class="erp-input" placeholder="Optional UTR / receipt ref">
+        </div>
+      </div>
+
+      <div>
+        <label class="erp-label">Notes / Discount Reason</label>
+        <input type="text" id="bsfNotes" class="erp-input" placeholder="e.g. Scholarship discount or installment collected">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 14px; margin-top: 4px;">
+        <button type="button" onclick="closeBatchStudentFeeModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" id="bsfSubmitBtn" class="erp-btn erp-btn-primary" style="font-weight: 700;">Update Student Fee</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MODAL 3: EDIT INDIVIDUAL ENROLLMENT ==================== -->
+<div id="internshipEditModal" onclick="if(event.target===this) closeEditInternshipModal()" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 99999; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px);">
+  <div style="background: #FFFFFF; border-radius: 14px; width: 100%; max-width: 720px; max-height: 92vh; display: flex; flex-direction: column; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 14px;">
+      <div>
+        <h3 id="editModalHeading" style="margin: 0; font-size: 18px; font-weight: 800; color: #0F172A;">Edit Enrollment</h3>
+        <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Changes to Schedule, Timing, Trainer, Fee, Course, Mode, or Status sync immediately across panels.</p>
       </div>
       <button type="button" onclick="closeEditInternshipModal()" style="border: none; background: transparent; font-size: 22px; cursor: pointer; color: #64748B;">&times;</button>
     </div>
 
-    <form id="editInternshipForm" onsubmit="handleInternshipSubmit(event)" style="overflow-y: auto; padding-right: 4px; flex: 1;">
+    <form id="editInternshipForm" onsubmit="handleInternshipSubmit(event)" style="overflow-y: auto; flex: 1; padding-right: 4px; display: flex; flex-direction: column; gap: 12px;">
       <input type="hidden" id="editRegId" value="">
+      <input type="hidden" id="editCurrentPaid" value="0">
 
-      <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #000; margin-bottom: 8px; letter-spacing: 0.05em;">Student Details</div>
-      <div style="font-size: 11px; color: #B45309; background: #FEF3C7; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; display: flex; gap: 6px; align-items: flex-start;">
-        <i data-lucide="lock" style="width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px;"></i>
-        <span>Student profile details can’t be edited here. Update them from the <strong>Students</strong> panel.</span>
+      <div id="editFeeLockedNotice" style="display: none; padding: 9px 12px; border-radius: 8px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 12px; font-weight: 700;">
+        All fees paid — Update Fee is locked.
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">First Name *</label>
-          <input type="text" id="editFirstName" required readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Last Name (Optional)</label>
-          <input type="text" id="editLastName" placeholder="Optional for single-word names" readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
+      <div id="editFeeCapWarning" style="display: none; padding: 9px 12px; border-radius: 8px; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 12px; font-weight: 600;"></div>
+
+      <div>
+        <label class="erp-label">Today's Class</label>
+        <select id="editClassAvailable" class="erp-input">
+          <option value="1">Available (Class ON)</option>
+          <option value="0">Not Available (Class OFF)</option>
+        </select>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Email Address *</label>
-          <input type="email" id="editEmail" required readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Phone Number</label>
-          <input type="tel" id="editPhone" readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
+      <div>
+        <label class="erp-label">Trainer (TBA)</label>
+        <select id="editTrainerId" class="erp-input">
+          <option value="">-- Select Trainer (TBA) --</option>
+          <% safeStaff.forEach(st => { %>
+            <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
+          <% }) %>
+        </select>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">College Name</label>
-          <input type="text" id="editCollege" readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Department / Specialization</label>
-          <input type="text" id="editDepartment" readonly style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; color: #475569; cursor: not-allowed;">
-        </div>
-      </div>
-
-      <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #000; margin-bottom: 8px; letter-spacing: 0.05em; border-top: 1px solid #E2E8F0; padding-top: 12px;">Program &amp; Schedule</div>
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Program / Course</label>
-          <select id="editCourseId" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <% safeCourses.forEach(c => { %>
-              <option value="<%= c.id %>"><%= c.title %> (<%= c.duration %>)</option>
-            <% }); %>
+          <label class="erp-label">Class Schedule *</label>
+          <select id="editScheduleSelect" class="erp-input" onchange="toggleCustomEditScheduleInput()" required>
+            <option value="Mon-Fri">Monday to Friday (Mon-Fri)</option>
+            <option value="Mon-Sat" selected>Monday to Saturday (Mon-Sat)</option>
+            <option value="Sat-Sun">Saturday and Sunday (Sat-Sun)</option>
+            <option value="Daily">Daily (Mon-Sun)</option>
+            <option value="CUSTOM">Custom Days...</option>
           </select>
+          <input type="text" id="editScheduleCustom" class="erp-input" placeholder="e.g. Mon, Wed, Fri" style="display: none; margin-top: 6px;">
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Program Type</label>
-          <select id="editProgramType" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <option value="training">Training</option>
-            <option value="internship">Internship</option>
-          </select>
+          <label class="erp-label">Class Timing (Student Today Time) *</label>
+          <input type="text" id="editClassTiming" class="erp-input" required placeholder="e.g. 10:00 AM - 12:00 PM">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Batch Name</label>
-          <input type="text" id="editBatchName" placeholder="Unassigned (-)" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Assigned Trainer</label>
-          <select id="editTrainerId" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <option value="">-- Select Trainer --</option>
-            <% safeStaff.forEach(st => { %>
-              <option value="<%= st.id %>"><%= [st.first_name, st.last_name].filter(Boolean).join(' ') %></option>
-            <% }) %>
-          </select>
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Duration (Days)</label>
-          <input type="number" id="editDurationDays" min="1" placeholder="e.g. 30" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <label class="erp-label">Total Fee (₹) *</label>
+          <input type="number" id="editTotalAmount" class="erp-input" min="0" step="1" value="0" required placeholder="e.g. 5000" oninput="syncEditBalanceDue()">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Schedule Days</label>
-          <input type="text" id="editScheduleDays" list="editSchedulePresetList" placeholder="e.g. Mon-Sat" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-          <datalist id="editSchedulePresetList">
-            <option value="Mon-Fri">
-            <option value="Mon-Sat">
-            <option value="Sat-Sun">
-            <option value="Mon/Wed/Fri">
-            <option value="Tue/Thu/Sat">
-          </datalist>
+      <div style="border-top: 1px dashed #CBD5E1; padding-top: 12px;">
+        <div style="font-size: 11px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;">Additional Batch Settings</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="erp-label">Program Type</label>
+            <select id="editProgramType" class="erp-input">
+              <option value="training">Training</option>
+              <option value="internship">Internship</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Course</label>
+            <select id="editCourseId" class="erp-input">
+              <% safeCourses.forEach(c => { %>
+                <option value="<%= c.id %>" data-cat="<%= String(c.category || 'training').toLowerCase() %>" data-fee="<%= Number(c.price || 0) %>"><%= c.title %> (<%= String(c.category || 'training').toUpperCase() %>)</option>
+              <% }) %>
+            </select>
+          </div>
         </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Class Timing</label>
-          <input type="text" id="editClassTiming" placeholder="e.g. 10:00 AM - 12:00 PM" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="erp-label">Class Mode</label>
+            <select id="editMode" class="erp-input">
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </div>
+          <div>
+            <label class="erp-label">Status</label>
+            <select id="editStatus" class="erp-input">
+              <option value="active">Active</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
         </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="erp-label">Start Date</label>
+            <input type="date" id="editStartDate" class="erp-input">
+          </div>
+          <div>
+            <label class="erp-label">End Date</label>
+            <input type="date" id="editEndDate" class="erp-input">
+          </div>
+        </div>
+
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Classroom / Venue</label>
-          <input type="text" id="editClassroomLocation" placeholder="Online / Room name" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
+          <label class="erp-label">Requirements Needed (Requested Certificates)</label>
+          <div id="editRequirementsGroup" style="display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 12.5px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="editReqItem" value="Course Certificate"> Course Certificate</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="editReqItem" value="Internship Report"> Internship Report</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="editReqItem" value="Project Certificate"> Project Certificate</label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><input type="checkbox" name="editReqItem" value="Attendance"> Attendance</label>
+          </div>
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Start Date</label>
-          <input type="date" id="editStartDate" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">End Date</label>
-          <input type="date" id="editEndDate" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Delivery Mode</label>
-          <select id="editMode" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <option value="online">Online</option>
-            <option value="offline">Offline / In-Office</option>
-            <option value="hybrid">Hybrid</option>
-          </select>
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Enrollment Status</label>
-          <select id="editStatus" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="active">Active</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #000; margin-bottom: 8px; letter-spacing: 0.05em; border-top: 1px solid #E2E8F0; padding-top: 12px;">Financial &amp; Referral Attribution</div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Total Fee (₹)</label>
-          <input type="number" id="editTotalAmount" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;" oninput="syncEditBalanceDue()">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Paid Fee (₹)</label>
-          <input type="number" id="editPaidAmount" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;" oninput="syncEditBalanceDue()">
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Balance Due (₹)</label>
-          <input type="number" id="editBalanceAmount" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Payment Type</label>
-          <select id="editPaymentMethod" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; background: #fff;">
-            <option value="upi">UPI</option>
-            <option value="cash">Cash</option>
-          </select>
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Referral Code</label>
-          <input type="text" id="editReferralCode" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px; font-family: monospace; text-transform: uppercase;">
-          <div id="editReferralFeedback" style="font-size: 11px; font-weight: 600; margin-top: 4px; display: none;"></div>
-        </div>
-        <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #000; margin-bottom: 4px;">Internal Notes</label>
-          <input type="text" id="editNotes" style="width: 100%; padding: 8px; border: 1px solid #CBD5E1; border-radius: 6px;">
-        </div>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 16px;">
-        <button type="button" onclick="closeEditInternshipModal()" class="erp-btn erp-btn-secondary" style="padding: 8px 16px; border: 1px solid #CBD5E1; color: #000; cursor: pointer;">Cancel</button>
-        <button type="submit" id="saveInternshipBtn" class="erp-btn erp-btn-primary" style="padding: 8px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">Save &amp; Sync Panels</button>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #E2E8F0; padding-top: 14px; margin-top: 4px;">
+        <button type="button" onclick="closeEditInternshipModal()" class="erp-btn erp-btn-secondary">Cancel</button>
+        <button type="submit" id="saveInternshipBtn" class="erp-btn erp-btn-primary" style="font-weight: 700;">Save &amp; Sync All Panels</button>
       </div>
     </form>
   </div>
@@ -1241,56 +1315,6 @@
     if (window.lucide) try { window.lucide.createIcons(); } catch (_) {}
   }
 
-  function updateBatchSelectionUi() {
-    const count = selectedRegIds.size;
-    const bar = document.getElementById('batchSelectionBar');
-    const lbl = document.getElementById('batchSelectionCountLabel');
-    const hint = document.getElementById('batchSelectionHint');
-    const toolbarLbl = document.getElementById('toolbarCreateBatchCoursesLabel');
-    if (bar) bar.classList.toggle('visible', count > 0);
-    if (lbl) lbl.textContent = count + ' student(s) selected';
-    if (hint) {
-      hint.textContent = count < 2
-        ? 'Select at least 2 unassigned students to create a batch.'
-        : 'Ready! Click Create Batch to assign shared Course, Schedule, Mode, Trainer, Fee & Status.';
-    }
-    if (toolbarLbl) {
-      toolbarLbl.textContent = count > 0 ? `+ Create Batch (${count})` : '+ Create Batch';
-    }
-    document.querySelectorAll('.enroll-select-chk, .enroll-select-chk-kanban').forEach(chk => {
-      const id = Number(chk.value);
-      if (!chk.disabled) chk.checked = selectedRegIds.has(id);
-    });
-  }
-
-  function handleEnrollmentCheckboxChange(chk) {
-    const id = Number(chk.value);
-    if (chk.checked) selectedRegIds.add(id);
-    else selectedRegIds.delete(id);
-    updateBatchSelectionUi();
-  }
-
-  function syncEnrollmentCheckboxFromKanban(chk) {
-    handleEnrollmentCheckboxChange(chk);
-  }
-
-  function toggleSelectAllUnassigned(checked) {
-    document.querySelectorAll('.enroll-select-chk:not(:disabled)').forEach(chk => {
-      const row = chk.closest('tr');
-      if (row && row.style.display === 'none') return;
-      const id = Number(chk.value);
-      if (checked) selectedRegIds.add(id);
-      else selectedRegIds.delete(id);
-    });
-    updateBatchSelectionUi();
-  }
-
-  function clearEnrollmentSelections() {
-    selectedRegIds.clear();
-    const selAll = document.getElementById('selectAllEligibleEnrollments');
-    if (selAll) selAll.checked = false;
-    updateBatchSelectionUi();
-  }
 
   function toggleCustomScheduleInput() {
     const sel = document.getElementById('bfScheduleSelect');
@@ -1315,61 +1339,152 @@
       const bName = hasBatch ? (item.assigned_batch_name || item.batch_name) : '';
       const name = `${item.first_name || ''} ${item.last_name || ''}`.trim();
       const row = document.createElement('label');
-      row.className = 'batch-student-pick-item' + (hasBatch ? ' is-locked' : '');
-      row.setAttribute('data-pick-search', `${name} ${item.student_code || ''} ${item.registration_id} ${item.course_title || ''}`.toLowerCase());
-      const checked = !hasBatch && selectedRegIds.has(Number(item.id));
+      row.className = 'batch-student-pick-item' + (hasBatch ? ' is-batched' : '');
+      row.setAttribute('data-pick-search', `${name} ${item.student_code || ''} ${item.course_title || ''} ${bName}`.toLowerCase());
+      row.setAttribute('data-pick-course', String(item.course_title || '').toLowerCase().trim());
+      row.setAttribute('data-pick-batch-state', hasBatch ? 'batched' : 'available');
+      const checked = selectedRegIds.has(Number(item.id));
       row.innerHTML = `
         <span style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <input type="checkbox" class="bf-pick-stu-chk" value="${item.id}" data-student-id="${item.student_id}" ${checked ? 'checked' : ''} ${hasBatch ? 'disabled' : ''} onchange="updateModalSelectedCount()">
+          <input type="checkbox" class="bf-pick-stu-chk" value="${item.id}" data-student-id="${item.student_id}" ${checked ? 'checked' : ''} onchange="updateModalSelectedCount()">
           <span>
             <strong style="color:#0F172A;">${escHtml(name)}</strong>
-            <span style="color:#64748B;"> (${escHtml(item.student_code || item.registration_id)})</span>
+            ${item.student_code ? `<span style="color:#64748B;"> (${escHtml(item.student_code)})</span>` : ''}
             <div style="font-size:11px;color:#475569;">${escHtml(item.course_title || '')} &bull; ${escHtml(String(item.program_type || 'training').toUpperCase())} &bull; ${escHtml(item.mode || 'online')}</div>
           </span>
         </span>
-        <span style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:${hasBatch ? '#FEE2E2' : '#DCFCE7'};color:${hasBatch ? '#B91C1C' : '#166534'};white-space:nowrap;">
+        <span style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:${hasBatch ? '#EEF2FF' : '#DCFCE7'};color:${hasBatch ? '#4338CA' : '#166534'};white-space:nowrap;">
           ${hasBatch ? ('In Batch: ' + escHtml(bName)) : 'Available'}
         </span>
       `;
       list.appendChild(row);
     });
+    filterBatchModalStudents();
     updateModalSelectedCount();
   }
 
-  function filterBatchModalStudents(q) {
-    const clean = String(q || '').toLowerCase().trim();
+  function filterBatchModalStudents() {
+    const searchEl = document.getElementById('bfStudentSearch');
+    const courseEl = document.getElementById('bfPickerCourseFilter');
+    const batchEl = document.getElementById('bfPickerBatchFilter');
+    const clean = String((searchEl && searchEl.value) || '').toLowerCase().trim();
+    const courseFilter = String((courseEl && courseEl.value) || '').toLowerCase().trim();
+    const batchFilter = String((batchEl && batchEl.value) || '').toLowerCase().trim();
     document.querySelectorAll('#bfStudentPickerList .batch-student-pick-item').forEach(el => {
       const hay = el.getAttribute('data-pick-search') || '';
-      el.style.display = (!clean || hay.includes(clean)) ? 'flex' : 'none';
+      const rowCourse = el.getAttribute('data-pick-course') || '';
+      const rowState = el.getAttribute('data-pick-batch-state') || '';
+      const matchText = !clean || hay.includes(clean);
+      const matchCourse = !courseFilter || rowCourse === courseFilter;
+      const matchState = !batchFilter || rowState === batchFilter;
+      el.style.display = (matchText && matchCourse && matchState) ? 'flex' : 'none';
     });
   }
 
   function updateModalSelectedCount() {
     const checked = Array.from(document.querySelectorAll('.bf-pick-stu-chk:checked'));
     const distinctStu = new Set(checked.map(c => c.getAttribute('data-student-id')));
-    const badge = document.getElementById('bfSelectedCountBadge');
-    if (badge) {
-      badge.textContent = `${checked.length} enrollment(s) / ${distinctStu.size} student(s) selected`;
-      badge.style.color = distinctStu.size >= 2 ? '#16A34A' : '#DC2626';
+    const batchIdVal = document.getElementById('bfBatchId') ? document.getElementById('bfBatchId').value.trim() : '';
+    const submitBtn = document.getElementById('bfSubmitBtn');
+    if (submitBtn && !batchIdVal) {
+      submitBtn.disabled = distinctStu.size < 2;
+      submitBtn.style.opacity = distinctStu.size < 2 ? '0.6' : '1';
+      submitBtn.title = distinctStu.size < 2 ? 'Select at least 2 distinct students to create a batch' : '';
+    }
+
+    const summaryEl = document.getElementById('bfSelectedCohortSummary');
+    if (!batchIdVal && summaryEl) {
+      const pickedItems = checked.map(c => allInternshipsMap[Number(c.value)]).filter(Boolean);
+      if (pickedItems.length > 0) {
+        const first = pickedItems[0];
+        const distinctCourseIds = Array.from(new Set(pickedItems.map(i => String(i.course_id || '')).filter(Boolean)));
+        if (!window.__bfCourseTouched) {
+          document.getElementById('bfCourseId').value = distinctCourseIds.length > 1 ? '__KEEP__' : (distinctCourseIds[0] || first.course_id || '__KEEP__');
+        }
+        if (!window.__bfProgTouched) {
+          document.getElementById('bfProgramType').value = String(first.program_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training';
+        }
+        if (!window.__bfReqsTouched && first.requirements) {
+          setRequirementsCheckboxes('#bfRequirementsGroup', 'bfReqItem', first.requirements);
+        }
+        if (!window.__bfModeTouched) {
+          document.getElementById('bfMode').value = String(first.mode || 'online').toLowerCase();
+        }
+        if (!window.__bfFeeTouched && Number(first.total_amount || 0) > 0) {
+          document.getElementById('bfFee').value = Number(first.total_amount);
+        }
+        if (!window.__bfDurationTouched && Number(first.duration_days || 0) > 0) {
+          document.getElementById('bfDurationDays').value = Number(first.duration_days);
+          syncBatchEndDateFromDuration();
+        }
+        const uniqueCourses = Array.from(new Set(pickedItems.map(i => i.course_title).filter(Boolean)));
+        const uniqueProgs = Array.from(new Set(pickedItems.map(i => String(i.program_type || 'training').toUpperCase())));
+        summaryEl.style.display = 'block';
+        summaryEl.innerHTML = `<strong style="color:#0F172A;">Selected enrollments:</strong> ${escHtml(uniqueCourses.join(', ') || 'Selected Program')} &bull; <span style="text-transform:uppercase;font-weight:700;">${escHtml(uniqueProgs.join(' / '))}</span>`;
+      } else {
+        summaryEl.style.display = 'none';
+        summaryEl.innerHTML = '';
+      }
     }
   }
 
+  function syncBatchEndDateFromDuration() {
+    const startVal = (document.getElementById('bfStartDate') || {}).value;
+    const durVal = parseInt((document.getElementById('bfDurationDays') || {}).value, 10);
+    const endEl = document.getElementById('bfEndDate');
+    if (!startVal || !Number.isFinite(durVal) || durVal <= 0 || !endEl) return;
+    const parts = startVal.split('-').map(Number);
+    if (parts.length !== 3) return;
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (durVal - 1)));
+    endEl.value = dt.toISOString().slice(0, 10);
+  }
+
+  function setRequirementsCheckboxes(groupSelector, inputName, rawReqStr) {
+    const normReqStr = String(rawReqStr || '').toLowerCase();
+    document.querySelectorAll(`${groupSelector} input[name="${inputName}"]`).forEach(cb => {
+      const valLow = cb.value.toLowerCase();
+      cb.checked = normReqStr.includes(valLow)
+        || (valLow === 'course certificate' && normReqStr.includes('completion'))
+        || (valLow === 'project certificate' && normReqStr.includes('project'))
+        || (valLow === 'internship report' && normReqStr.includes('internship_report'));
+    });
+  }
+
   function openCreateBatchModal() {
+    window.__bfFeeTouched = false;
+    window.__bfCourseTouched = false;
+    window.__bfProgTouched = false;
+    window.__bfModeTouched = false;
+    window.__bfDurationTouched = false;
+    window.__bfReqsTouched = false;
     document.getElementById('bfBatchId').value = '';
     document.getElementById('batchFormModalTitle').textContent = 'Create Shared Batch';
-    document.getElementById('batchFormModalSubtitle').textContent = 'Select 2+ unassigned students and assign shared Course, Program Type, Schedule, Mode, Trainer, Fee & Status.';
+    document.getElementById('batchFormModalSubtitle').textContent = 'Select 2+ students (across different courses or existing batches) and configure shared batch settings.';
     document.getElementById('bfSubmitBtn').textContent = 'Create Batch & Assign Students';
+
+    const advWrap = document.getElementById('bfAdvancedFieldsWrap');
+    if (advWrap) advWrap.style.display = 'block';
+    const keepOpt = document.getElementById('bfKeepCoursesOption');
+    if (keepOpt) keepOpt.style.display = '';
+
+    const searchInput = document.getElementById('bfStudentSearch');
+    const cFilter = document.getElementById('bfPickerCourseFilter');
+    const bFilter = document.getElementById('bfPickerBatchFilter');
+    if (searchInput) searchInput.value = '';
+    if (cFilter) cFilter.value = '';
+    if (bFilter) bFilter.value = '';
 
     const firstSelected = Array.from(selectedRegIds).map(id => allInternshipsMap[id]).find(Boolean);
     document.getElementById('bfBatchName').value = '';
     if (firstSelected) {
-      document.getElementById('bfCourseId').value = firstSelected.course_id || '';
+      document.getElementById('bfCourseId').value = firstSelected.course_id || '__KEEP__';
       document.getElementById('bfProgramType').value = String(firstSelected.program_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training';
       document.getElementById('bfMode').value = String(firstSelected.mode || 'online').toLowerCase();
       document.getElementById('bfFee').value = Number(firstSelected.total_amount || 0);
     } else {
       const courseSel = document.getElementById('bfCourseId');
-      if (courseSel && courseSel.options.length > 0) {
+      if (courseSel && courseSel.options.length > 1) {
+        courseSel.selectedIndex = 1;
         const opt = courseSel.options[courseSel.selectedIndex];
         document.getElementById('bfProgramType').value = opt.getAttribute('data-cat') === 'internship' ? 'internship' : 'training';
         document.getElementById('bfFee').value = Number(opt.getAttribute('data-fee') || 0);
@@ -1382,9 +1497,12 @@
     document.getElementById('bfScheduleCustom').style.display = 'none';
     document.getElementById('bfScheduleCustom').value = '';
     document.getElementById('bfTiming').value = '';
-    document.getElementById('bfLocation').value = '';
+    document.getElementById('bfMaxStudents').value = 50;
+    document.getElementById('bfDurationDays').value = firstSelected && Number(firstSelected.duration_days || 0) > 0 ? Number(firstSelected.duration_days) : '';
     document.getElementById('bfStartDate').value = '';
     document.getElementById('bfEndDate').value = '';
+    document.getElementById('bfClassAvailable').value = '1';
+    setRequirementsCheckboxes('#bfRequirementsGroup', 'bfReqItem', firstSelected ? firstSelected.requirements : '');
 
     document.getElementById('bfStudentsPickerWrap').style.display = 'block';
     populateBatchStudentPicker();
@@ -1394,15 +1512,35 @@
   function openEditBatchModal(batch) {
     if (!batch || !batch.id) return;
     closeBatchDetailsModal();
+    window.__bfFeeTouched = true;
+    window.__bfCourseTouched = true;
+    window.__bfProgTouched = true;
+    window.__bfModeTouched = true;
+    window.__bfDurationTouched = true;
+    window.__bfReqsTouched = true;
     document.getElementById('bfBatchId').value = batch.id;
     document.getElementById('batchFormModalTitle').textContent = `Edit Batch: ${batch.name}`;
-    document.getElementById('batchFormModalSubtitle').textContent = 'Changes to Course, Program Type, Schedule, Mode, Trainer, Fee, Timing, or Status sync to ALL students in this batch.';
+    document.getElementById('batchFormModalSubtitle').textContent = 'Changes to Schedule, Timing, Trainer, Fee, Course, Mode, Requirements, or Status sync to students in this batch.';
     document.getElementById('bfSubmitBtn').textContent = 'Save & Sync All Students';
+
+    const advWrap = document.getElementById('bfAdvancedFieldsWrap');
+    if (advWrap) advWrap.style.display = 'block';
+    const keepOpt = document.getElementById('bfKeepCoursesOption');
+    if (keepOpt) keepOpt.style.display = 'none';
+    const summaryEl = document.getElementById('bfSelectedCohortSummary');
+    if (summaryEl) summaryEl.style.display = 'none';
 
     document.getElementById('bfBatchName').value = batch.name || '';
     document.getElementById('bfCourseId').value = batch.course_id || '';
     document.getElementById('bfProgramType').value = String(batch.program_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training';
     document.getElementById('bfFee').value = Number(batch.fee || 0);
+    document.getElementById('bfMaxStudents').value = Number(batch.max_students || 50);
+    const submitBtn = document.getElementById('bfSubmitBtn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.style.opacity = '1';
+      submitBtn.title = '';
+    }
     document.getElementById('bfMode').value = String(batch.mode || 'online').toLowerCase();
     document.getElementById('bfTrainerId').value = batch.trainer_id || '';
     document.getElementById('bfStatus').value = String(batch.status || 'active').toLowerCase();
@@ -1421,9 +1559,11 @@
     }
 
     document.getElementById('bfTiming').value = batch.class_timing || '';
-    document.getElementById('bfLocation').value = batch.classroom_location || '';
+    document.getElementById('bfDurationDays').value = batch.duration_days && Number(batch.duration_days) > 0 ? Number(batch.duration_days) : '';
     document.getElementById('bfStartDate').value = batch.start_date ? String(batch.start_date).slice(0, 10) : '';
     document.getElementById('bfEndDate').value = batch.end_date ? String(batch.end_date).slice(0, 10) : '';
+    document.getElementById('bfClassAvailable').value = (batch.class_available !== 0 && batch.class_available !== '0') ? '1' : '0';
+    setRequirementsCheckboxes('#bfRequirementsGroup', 'bfReqItem', batch.requirements || '');
 
     document.getElementById('bfStudentsPickerWrap').style.display = 'none';
     document.getElementById('batchFormModal').style.display = 'flex';
@@ -1442,20 +1582,60 @@
       ? (document.getElementById('bfScheduleCustom').value.trim() || 'Mon-Sat')
       : schSel;
 
-    const batchPayload = {
-      name: document.getElementById('bfBatchName').value.trim(),
-      course_id: parseInt(document.getElementById('bfCourseId').value, 10),
-      program_type: document.getElementById('bfProgramType').value,
-      fee: Number(document.getElementById('bfFee').value || 0),
-      mode: document.getElementById('bfMode').value,
-      trainer_id: document.getElementById('bfTrainerId').value ? parseInt(document.getElementById('bfTrainerId').value, 10) : null,
-      status: document.getElementById('bfStatus').value,
-      schedule_days: schDays,
-      class_timing: document.getElementById('bfTiming').value.trim() || null,
-      classroom_location: document.getElementById('bfLocation').value.trim() || null,
-      start_date: document.getElementById('bfStartDate').value || null,
-      end_date: document.getElementById('bfEndDate').value || null
-    };
+    const picked = !batchId ? Array.from(document.querySelectorAll('.bf-pick-stu-chk:checked')) : [];
+    const firstPickedItem = (!batchId && picked.length > 0) ? (allInternshipsMap[Number(picked[0].value)] || null) : null;
+    const rawCourseVal = document.getElementById('bfCourseId').value;
+    const isPreserveCourses = !batchId && rawCourseVal === '__KEEP__';
+    const resolvedCourseId = isPreserveCourses
+      ? (firstPickedItem ? parseInt(firstPickedItem.course_id, 10) : null)
+      : parseInt(rawCourseVal, 10);
+
+    const maxStuVal = parseInt(document.getElementById('bfMaxStudents').value, 10);
+    if (!Number.isFinite(maxStuVal) || maxStuVal < 2) {
+      alert('Max Students must be at least 2.');
+      return;
+    }
+
+    const durDaysRaw = parseInt((document.getElementById('bfDurationDays') || {}).value, 10);
+    const durDaysVal = Number.isFinite(durDaysRaw) && durDaysRaw > 0 ? durDaysRaw : null;
+    const selectedBatchReqs = Array.from(document.querySelectorAll('#bfRequirementsGroup input[name="bfReqItem"]:checked')).map(cb => cb.value);
+
+    const batchPayload = batchId
+      ? {
+          name: document.getElementById('bfBatchName').value.trim(),
+          course_id: resolvedCourseId,
+          program_type: document.getElementById('bfProgramType').value,
+          fee: Number(document.getElementById('bfFee').value || 0),
+          max_students: maxStuVal,
+          duration_days: durDaysVal,
+          mode: document.getElementById('bfMode').value,
+          trainer_id: document.getElementById('bfTrainerId').value ? parseInt(document.getElementById('bfTrainerId').value, 10) : null,
+          status: document.getElementById('bfStatus').value,
+          schedule_days: schDays,
+          class_timing: document.getElementById('bfTiming').value.trim() || null,
+          start_date: document.getElementById('bfStartDate').value || null,
+          end_date: document.getElementById('bfEndDate').value || null,
+          class_available: Number(document.getElementById('bfClassAvailable').value || 1),
+          requirements: selectedBatchReqs.join(', ')
+        }
+      : {
+          name: document.getElementById('bfBatchName').value.trim(),
+          course_id: resolvedCourseId || (firstPickedItem ? parseInt(firstPickedItem.course_id, 10) : null),
+          preserve_student_courses: isPreserveCourses,
+          program_type: document.getElementById('bfProgramType').value || (firstPickedItem ? (String(firstPickedItem.program_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training') : 'training'),
+          fee: Number(document.getElementById('bfFee').value || 0),
+          max_students: maxStuVal,
+          duration_days: durDaysVal,
+          mode: document.getElementById('bfMode').value || (firstPickedItem ? String(firstPickedItem.mode || 'online').toLowerCase() : 'online'),
+          trainer_id: document.getElementById('bfTrainerId').value ? parseInt(document.getElementById('bfTrainerId').value, 10) : null,
+          status: document.getElementById('bfStatus').value || 'active',
+          schedule_days: schDays,
+          class_timing: document.getElementById('bfTiming').value.trim() || null,
+          start_date: document.getElementById('bfStartDate').value || null,
+          end_date: document.getElementById('bfEndDate').value || null,
+          class_available: Number(document.getElementById('bfClassAvailable').value || 1),
+          requirements: selectedBatchReqs.join(', ')
+        };
 
     if (!batchPayload.name) {
       alert('Batch name is required.');
@@ -1473,11 +1653,15 @@
         method = 'PUT';
         body = { ...batchPayload, force: true };
       } else {
-        const picked = Array.from(document.querySelectorAll('.bf-pick-stu-chk:checked'));
         const regIds = picked.map(c => parseInt(c.value, 10));
         const distinctStu = new Set(picked.map(c => c.getAttribute('data-student-id')));
         if (regIds.length < 2 || distinctStu.size < 2) {
-          alert('Please select at least 2 distinct unassigned students to create a batch.');
+          alert('Please select at least 2 distinct students to create a batch.');
+          btn.disabled = false;
+          return;
+        }
+        if (regIds.length > maxStuVal) {
+          alert(`Selected students (${regIds.length}) cannot exceed Max Students (${maxStuVal}).`);
           btn.disabled = false;
           return;
         }
@@ -1486,6 +1670,8 @@
           registration_ids: regIds,
           create_batch: batchPayload,
           default_fee: batchPayload.fee,
+          preserve_student_courses: isPreserveCourses,
+          reassign_existing: true,
           force: true
         };
       }
@@ -1513,12 +1699,9 @@
     if (!batchId) return;
     const modal = document.getElementById('batchDetailsModal');
     const title = document.getElementById('bdModalTitle');
-    const subtitle = document.getElementById('bdModalSubtitle');
     const body = document.getElementById('bdModalBody');
-    const editBtn = document.getElementById('bdEditBatchBtn');
 
     title.textContent = 'Loading Batch...';
-    subtitle.textContent = '';
     body.innerHTML = '<div style="padding:36px;text-align:center;color:#64748B;">Loading batch details and enrolled students...</div>';
     modal.style.display = 'flex';
 
@@ -1529,51 +1712,63 @@
 
       const { batch, students, eligibleEnrollments } = json.data;
       title.textContent = batch.name;
-      subtitle.textContent = `${batch.batch_code} • ${batch.course_title} (${String(batch.program_type || 'training').toUpperCase()})`;
-      editBtn.onclick = () => openEditBatchModal(batch);
+
+      const uniqueCourseTitles = Array.from(new Set((students || []).map(s => s.course_title).filter(Boolean)));
+      const uniqueProgramTypes = Array.from(new Set((students || []).map(s => String(s.program_type || '').toUpperCase()).filter(Boolean)));
+      window.__currentBatchMultiCourse = uniqueCourseTitles.length > 1;
+      const coursesSummary = uniqueCourseTitles.length > 0 ? uniqueCourseTitles.join(', ') : (batch.course_title || '-');
+      const programsSummary = uniqueProgramTypes.length > 0 ? uniqueProgramTypes.join(', ') : String(batch.program_type || 'training').toUpperCase();
 
       const eligibleOptions = (eligibleEnrollments || []).map(e => {
         const sName = `${e.first_name || ''} ${e.last_name || ''}`.trim();
-        return `<option value="${e.id}">${escHtml(sName)} (${escHtml(e.student_code || e.registration_id)}) - ${escHtml(e.course_title)}</option>`;
+        return `<option value="${e.id}">${escHtml(sName)}${e.student_code ? (' (' + escHtml(e.student_code) + ')') : ''} - ${escHtml(e.course_title)}</option>`;
       }).join('');
 
       const rowsHtml = (students || []).length > 0
         ? students.map(s => {
             const fullName = `${s.first_name || ''} ${s.last_name || ''}`.trim();
             const fee = Number(s.total_amount || 0);
-            const bal = Number(s.balance_amount || 0);
+            const paid = Number(s.paid_amount || 0);
+            const bal = Number(s.balance_amount !== undefined && s.balance_amount !== null ? s.balance_amount : Math.max(0, fee - paid));
+            const feeModalArg = JSON.stringify({
+              batchId: batch.id,
+              batchName: batch.name,
+              regId: s.id,
+              studentName: fullName,
+              regCode: s.student_code || '',
+              courseTitle: s.course_title,
+              total: fee,
+              paid
+            }).replace(/'/g, '&#39;');
             return `
               <tr>
                 <td>
                   <div style="font-weight:700;color:#0F172A;">${escHtml(fullName)}</div>
-                  <div style="font-size:11px;font-family:monospace;color:#64748B;">${escHtml(s.student_code || '')} · ${escHtml(s.registration_id)}</div>
+                  ${s.student_code ? `<div style="font-size:11px;font-family:monospace;color:#64748B;">${escHtml(s.student_code)}</div>` : ''}
+                  ${s.requirements ? `<div style="font-size:10.5px;color:#1D4ED8;font-weight:600;margin-top:3px;">Req: ${escHtml(s.requirements)}</div>` : '<div style="font-size:10.5px;color:#94A3B8;margin-top:3px;">Req: Not specified</div>'}
                 </td>
                 <td>
                   <div style="font-size:12px;">${escHtml(s.email || '-')}</div>
                   <div style="font-size:11px;color:#64748B;">${escHtml(s.phone || '-')} · ${escHtml(s.college || '-')}</div>
                 </td>
                 <td>
-                  <div style="font-weight:600;font-size:12px;">${escHtml(s.course_title)}</div>
-                  <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:#1D4ED8;">${escHtml(s.program_type)}</span>
-                </td>
-                <td>
-                  <div style="font-size:12px;font-weight:600;">${escHtml(s.confirmed_schedule_days || batch.schedule_days || '-')}</div>
-                  <div style="font-size:11px;color:#64748B;">${escHtml(s.class_timing || batch.class_timing || 'TBA')} · ${escHtml(String(s.mode || batch.mode || 'online').toUpperCase())}</div>
-                </td>
-                <td>
-                  <div style="font-weight:700;">₹${fee.toLocaleString('en-IN')}</div>
-                  <div style="font-size:11px;color:${bal > 0 ? '#DC2626' : '#16A34A'};">${bal > 0 ? ('₹' + bal.toLocaleString('en-IN') + ' Due') : 'Paid / Settled'}</div>
+                  <div style="font-weight:700;">Total: ₹${fee.toLocaleString('en-IN')}</div>
+                  <div style="font-size:11px;color:${bal > 0 ? '#DC2626' : '#16A34A'};">Paid ₹${paid.toLocaleString('en-IN')} · ${bal > 0 ? ('₹' + bal.toLocaleString('en-IN') + ' Due') : 'Settled'}</div>
                 </td>
                 <td>
                   <span style="font-size:11px;font-weight:700;text-transform:capitalize;">${escHtml(s.status || 'confirmed')}</span>
                 </td>
-                <td style="text-align:right;">
+                <td style="text-align:right;white-space:nowrap;">
+                  ${(fee > 0 && (paid >= fee || bal <= 0))
+                    ? '<span title="All fees paid — Update Fee is locked" style="display:inline-block;padding:4px 9px;font-size:11px;font-weight:700;border:1px solid #A7F3D0;background:#ECFDF5;color:#065F46;border-radius:6px;margin-right:4px;cursor:not-allowed;">Fee Settled</span>'
+                    : `<button type="button" onclick='openBatchStudentFeeModal(${feeModalArg})' class="erp-btn" style="padding:4px 9px;font-size:11px;font-weight:700;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;border-radius:6px;cursor:pointer;margin-right:4px;">Update Fee</button>`
+                  }
                   <button type="button" onclick="removeStudentFromBatch(${batch.id}, ${s.id}, '${escHtml(fullName).replace(/'/g, "\\'")}', true)" class="erp-btn" style="padding:4px 9px;font-size:11px;font-weight:600;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;border-radius:6px;cursor:pointer;">Remove</button>
                 </td>
               </tr>
             `;
           }).join('')
-        : '<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748B;">No students currently assigned to this batch.</td></tr>';
+        : '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">No students currently assigned to this batch.</td></tr>';
 
       body.innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:18px;">
@@ -1582,27 +1777,31 @@
             <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">${escHtml(batch.trainer_name || '-')}</div>
           </div>
           <div style="padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;">
-            <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Shared Fee</div>
-            <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">₹${Number(batch.fee || 0).toLocaleString('en-IN')}</div>
+            <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Courses &amp; Program</div>
+            <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">${escHtml(coursesSummary)} &bull; <span style="text-transform:uppercase;">${escHtml(programsSummary)}</span></div>
           </div>
           <div style="padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;">
             <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Schedule &amp; Mode</div>
             <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">${escHtml(batch.schedule_days || 'Mon-Sat')} · ${escHtml(String(batch.mode || 'online').toUpperCase())}</div>
           </div>
           <div style="padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;">
-            <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Timing &amp; Status</div>
-            <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">${escHtml(batch.class_timing || 'TBA')} · <span style="text-transform:capitalize;">${escHtml(batch.status)}</span></div>
+            <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Timing</div>
+            <div style="font-size:13px;font-weight:700;color:#0F172A;margin-top:2px;">${escHtml(batch.class_timing || 'TBA')}</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;">
+            <div style="font-size:10.5px;color:#64748B;font-weight:700;text-transform:uppercase;">Requirements Needed</div>
+            <div style="font-size:12.5px;font-weight:700;color:${batch.requirements ? '#1D4ED8' : '#64748B'};margin-top:2px;">${escHtml(batch.requirements || 'Not specified')}</div>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-          <h4 style="margin:0;font-size:14px;font-weight:800;color:#0F172A;">Students Inside Batch (${(students || []).length})</h4>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <select id="bdAddEligibleSelect" class="erp-input" style="min-width:240px;padding:6px 10px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:nowrap;margin-bottom:12px;">
+          <h4 style="margin:0;font-size:14px;font-weight:800;color:#0F172A;white-space:nowrap;flex-shrink:0;">Students Inside Batch (${(students || []).length})</h4>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;min-width:0;">
+            <select id="bdAddEligibleSelect" class="erp-input" style="min-width:210px;max-width:300px;padding:6px 10px;font-size:12px;height:34px;">
               <option value="">-- Add unassigned student --</option>
               ${eligibleOptions}
             </select>
-            <button type="button" onclick="addSelectedStudentToBatch(${batch.id})" class="erp-btn erp-btn-primary erp-btn-sm" style="padding:6px 12px;font-size:12px;font-weight:700;">+ Add Student</button>
+            <button type="button" onclick="addSelectedStudentToBatch(${batch.id})" class="erp-btn erp-btn-primary erp-btn-sm" style="padding:6px 12px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0;height:34px;">+ Add Student</button>
           </div>
         </div>
 
@@ -1612,8 +1811,6 @@
               <tr>
                 <th>Student &amp; ID</th>
                 <th>Contact</th>
-                <th>Course &amp; Program</th>
-                <th>Schedule &amp; Mode</th>
                 <th>Fee &amp; Due</th>
                 <th>Status</th>
                 <th style="text-align:right;">Action</th>
@@ -1630,6 +1827,102 @@
 
   function closeBatchDetailsModal() {
     document.getElementById('batchDetailsModal').style.display = 'none';
+    if (window.__batchFeeModified) {
+      window.__batchFeeModified = false;
+      window.location.reload();
+    }
+  }
+
+  function openBatchStudentFeeModal(info) {
+    if (!info || !info.batchId || !info.regId) return;
+    document.getElementById('bsfBatchId').value = info.batchId;
+    document.getElementById('bsfRegId').value = info.regId;
+    document.getElementById('bsfCurrentPaid').value = Number(info.paid || 0);
+    document.getElementById('bsfStudentSubtitle').textContent = `${info.studentName} (${info.regCode || ''}) • ${info.courseTitle || ''} • Batch: ${info.batchName || ''}`;
+    document.getElementById('bsfTotalAmount').value = Number(info.total || 0);
+    document.getElementById('bsfAddPayment').value = 0;
+    document.getElementById('bsfTransactionId').value = '';
+    document.getElementById('bsfNotes').value = '';
+    document.getElementById('bsfPreviewOldTotal').textContent = '₹' + Number(info.total || 0).toLocaleString('en-IN');
+    document.getElementById('bsfPreviewPaid').textContent = '₹' + Number(info.paid || 0).toLocaleString('en-IN');
+    updateBatchStudentFeePreview();
+    document.getElementById('batchStudentFeeModal').style.display = 'flex';
+  }
+
+  function closeBatchStudentFeeModal() {
+    document.getElementById('batchStudentFeeModal').style.display = 'none';
+  }
+
+  function updateBatchStudentFeePreview() {
+    const curPaid = Number(document.getElementById('bsfCurrentPaid').value || 0);
+    const nextTotal = Math.max(0, Number(document.getElementById('bsfTotalAmount').value || 0));
+    const addPayInput = document.getElementById('bsfAddPayment');
+    const addPay = Math.max(0, Number((addPayInput && addPayInput.value) || 0));
+    const maxAdditional = Math.max(0, nextTotal - curPaid);
+    if (addPayInput) addPayInput.max = maxAdditional;
+
+    const exceeds = (curPaid + addPay) > nextTotal;
+    const warnEl = document.getElementById('bsfCapWarning');
+    const submitBtn = document.getElementById('bsfSubmitBtn');
+    if (warnEl) {
+      if (exceeds) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = `Paid amount (₹${(curPaid + addPay).toLocaleString('en-IN')}) cannot exceed fixed course fee (₹${nextTotal.toLocaleString('en-IN')}). Maximum allowed now: ₹${maxAdditional.toLocaleString('en-IN')}.`;
+      } else {
+        warnEl.style.display = 'none';
+        warnEl.textContent = '';
+      }
+    }
+    if (submitBtn) submitBtn.disabled = exceeds;
+
+    const nextBal = Math.max(0, nextTotal - (curPaid + addPay));
+    const balEl = document.getElementById('bsfPreviewBalance');
+    if (balEl) {
+      balEl.textContent = '₹' + nextBal.toLocaleString('en-IN');
+      balEl.style.color = nextBal > 0 ? '#DC2626' : '#16A34A';
+    }
+  }
+
+  async function submitBatchStudentFeeModal(e) {
+    e.preventDefault();
+    const curPaid = Number(document.getElementById('bsfCurrentPaid').value || 0);
+    const nextTotal = Math.max(0, Number(document.getElementById('bsfTotalAmount').value || 0));
+    const addPay = Math.max(0, Number(document.getElementById('bsfAddPayment').value || 0));
+    if ((curPaid + addPay) > nextTotal) {
+      alert(`Paid amount (₹${(curPaid + addPay).toLocaleString('en-IN')}) cannot exceed the student's fixed course fee (₹${nextTotal.toLocaleString('en-IN')}).`);
+      return;
+    }
+    const btn = document.getElementById('bsfSubmitBtn');
+    const batchId = document.getElementById('bsfBatchId').value.trim();
+    const regId = document.getElementById('bsfRegId').value.trim();
+    const payload = {
+      total_amount: Number(document.getElementById('bsfTotalAmount').value || 0),
+      add_payment_amount: Number(document.getElementById('bsfAddPayment').value || 0),
+      payment_method: document.getElementById('bsfPaymentMethod').value || 'upi',
+      transaction_id: document.getElementById('bsfTransactionId').value.trim() || undefined,
+      payment_notes: document.getElementById('bsfNotes').value.trim() || undefined
+    };
+
+    btn.disabled = true;
+    const origText = btn.textContent;
+    btn.textContent = 'Saving...';
+    try {
+      const res = await fetch(`/admin/batches/${batchId}/students/${regId}/fee`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to update student fee.');
+      window.__batchFeeModified = true;
+      closeBatchStudentFeeModal();
+      await openBatchDetailsModal(batchId);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
   }
 
   async function addSelectedStudentToBatch(batchId) {
@@ -1643,11 +1936,31 @@
       const res = await fetch(`/admin/batches/${batchId}/students`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-        body: JSON.stringify({ registration_ids: [regId], force: true })
+        body: JSON.stringify({
+        registration_ids: [regId],
+        preserve_student_courses: Boolean(window.__currentBatchMultiCourse),
+        force: true
+      })
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Failed to add student');
       openBatchDetailsModal(batchId);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteEnrollment(id, studentName, courseTitle) {
+    const label = [studentName || 'this student', courseTitle ? `(${courseTitle})` : ''].filter(Boolean).join(' ');
+    if (!confirm(`Delete enrollment for ${label}? This will remove the enrollment, linked payment ledger, and certificates for this course.`)) return;
+    try {
+      const res = await fetch(`/api/registrations/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Role': 'admin' }
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Failed to delete enrollment');
+      window.location.reload();
     } catch (err) {
       alert(err.message);
     }
@@ -1672,8 +1985,11 @@
     }
   }
 
-  async function deleteEmptyBatch(batchId, batchName) {
-    if (!confirm(`Delete empty batch "${batchName}"?`)) return;
+  async function deleteBatch(batchId, batchName, studentCount = 0) {
+    const promptMsg = Number(studentCount || 0) > 0
+      ? `Delete batch "${batchName}"? This will unassign ${studentCount} student(s) from this batch.`
+      : `Delete batch "${batchName}"?`;
+    if (!confirm(promptMsg)) return;
     try {
       const res = await fetch(`/admin/batches/${batchId}`, {
         method: 'DELETE',
@@ -1688,6 +2004,7 @@
       alert(err.message);
     }
   }
+  const deleteEmptyBatch = deleteBatch;
 
   // Individual Enrollment Edit Modal Helpers
   function openEditInternshipById(id) {
@@ -1695,92 +2012,91 @@
     if (item) openEditInternshipModal(id, item);
   }
 
+  function toggleCustomEditScheduleInput() {
+    const sel = document.getElementById('editScheduleSelect');
+    const customInput = document.getElementById('editScheduleCustom');
+    if (!sel || !customInput) return;
+    customInput.style.display = sel.value === 'CUSTOM' ? 'block' : 'none';
+    if (sel.value === 'CUSTOM') customInput.focus();
+  }
+
   function openEditInternshipModal(id, item) {
     document.getElementById('editRegId').value = id;
-    document.getElementById('editModalHeading').textContent = `Edit Enrollment: ${item.registration_id}`;
-    document.getElementById('editFirstName').value = item.first_name || '';
-    document.getElementById('editLastName').value = item.last_name || '';
-    document.getElementById('editEmail').value = item.email || '';
-    document.getElementById('editPhone').value = item.phone || '';
-    document.getElementById('editCollege').value = item.college || '';
-    document.getElementById('editDepartment').value = item.department || '';
+    const fullName = [item.first_name || '', item.last_name || ''].filter(Boolean).join(' ').trim();
+    document.getElementById('editModalHeading').textContent = fullName ? `Edit Enrollment: ${fullName}` : 'Edit Enrollment';
 
+    document.getElementById('editTrainerId').value = item.trainer_id || '';
+    const sch = item.confirmed_schedule_days || item.requested_schedule_days || item.batch_schedule_days || 'Mon-Sat';
+    const schSel = document.getElementById('editScheduleSelect');
+    const presets = ['Mon-Fri', 'Mon-Sat', 'Sat-Sun', 'Daily'];
+    if (presets.includes(sch)) {
+      schSel.value = sch;
+      document.getElementById('editScheduleCustom').style.display = 'none';
+      document.getElementById('editScheduleCustom').value = '';
+    } else {
+      schSel.value = 'CUSTOM';
+      document.getElementById('editScheduleCustom').style.display = 'block';
+      document.getElementById('editScheduleCustom').value = sch;
+    }
+
+    document.getElementById('editClassTiming').value = item.class_timing || item.batch_class_timing || '';
     document.getElementById('editCourseId').value = item.course_id || '';
     document.getElementById('editProgramType').value = String(item.program_type || 'training').toLowerCase() === 'internship' ? 'internship' : 'training';
-    const hasBatch = Boolean(item.resolved_batch_id || (item.batch_id && item.batch_name));
-    document.getElementById('editBatchName').value = hasBatch ? (item.assigned_batch_name || item.batch_name || '') : (item.batch_name || '');
-    document.getElementById('editTrainerId').value = item.trainer_id || '';
-    document.getElementById('editDurationDays').value = item.duration_days || '';
-    document.getElementById('editScheduleDays').value = item.confirmed_schedule_days || item.batch_schedule_days || item.requested_schedule_days || '';
-    document.getElementById('editClassTiming').value = item.class_timing || item.batch_class_timing || '';
-    document.getElementById('editClassroomLocation').value = item.classroom_location || '';
-    document.getElementById('editStartDate').value = item.start_date || '';
-    document.getElementById('editEndDate').value = item.end_date || '';
-    document.getElementById('editMode').value = item.mode || 'online';
+    document.getElementById('editMode').value = String(item.mode || 'online').toLowerCase();
     document.getElementById('editStatus').value = item.status || 'pending';
+    document.getElementById('editStartDate').value = item.start_date ? String(item.start_date).slice(0, 10) : '';
+    document.getElementById('editEndDate').value = item.end_date ? String(item.end_date).slice(0, 10) : '';
+    setRequirementsCheckboxes('#editRequirementsGroup', 'editReqItem', item.requirements || '');
+    const effClassAvail = item.class_available !== undefined && item.class_available !== null
+      ? item.class_available
+      : (item.course_class_available !== undefined && item.course_class_available !== null ? item.course_class_available : 1);
+    document.getElementById('editClassAvailable').value = (effClassAvail !== 0 && effClassAvail !== '0') ? '1' : '0';
 
-    document.getElementById('editTotalAmount').value = item.total_amount || 0;
-    document.getElementById('editPaidAmount').value = item.paid_amount || 0;
-    document.getElementById('editBalanceAmount').value = item.balance_amount || 0;
-    const payMethodSel = document.getElementById('editPaymentMethod');
-    if (payMethodSel) {
-      payMethodSel.value = String(item.latest_payment_method || '').toLowerCase() === 'cash' ? 'cash' : 'upi';
+    const feeTot = Number(item.total_amount || 0);
+    const feePaid = Number(item.paid_amount || 0);
+    const feeBal = item.balance_amount !== undefined && item.balance_amount !== null ? Number(item.balance_amount) : Math.max(0, feeTot - feePaid);
+    const isFeeSettled = feeTot > 0 && (feePaid >= feeTot || feeBal <= 0);
+    window.__editFeeLocked = isFeeSettled;
+
+    const totalEl = document.getElementById('editTotalAmount');
+    const paidHiddenEl = document.getElementById('editCurrentPaid');
+    const lockedNotice = document.getElementById('editFeeLockedNotice');
+    const capWarn = document.getElementById('editFeeCapWarning');
+    totalEl.value = feeTot;
+    if (paidHiddenEl) paidHiddenEl.value = feePaid;
+    totalEl.readOnly = isFeeSettled;
+    totalEl.style.background = isFeeSettled ? '#F1F5F9' : '#FFFFFF';
+    if (lockedNotice) {
+      lockedNotice.style.display = isFeeSettled ? 'block' : 'none';
+      if (isFeeSettled) {
+        lockedNotice.textContent = `All fees paid (₹${feePaid.toLocaleString('en-IN')} / ₹${feeTot.toLocaleString('en-IN')}) — Update Fee is locked.`;
+      }
     }
-    const refInput = document.getElementById('editReferralCode');
-    const refFeedback = document.getElementById('editReferralFeedback');
-    refInput.value = item.referral_code || '';
-    if (item.referral_code) {
-      refFeedback.style.display = 'block';
-      refFeedback.style.color = '#16a34a';
-      refFeedback.textContent = `Current assigned code: ${item.referral_code}`;
-    } else {
-      refFeedback.style.display = 'none';
-      refFeedback.textContent = '';
-    }
-    document.getElementById('editNotes').value = item.notes || '';
+    if (capWarn) capWarn.style.display = 'none';
+    const saveBtn = document.getElementById('saveInternshipBtn');
+    if (saveBtn) saveBtn.disabled = false;
     document.getElementById('internshipEditModal').style.display = 'flex';
   }
 
-  let adminRefTimer = null;
-  document.getElementById('editReferralCode').addEventListener('input', function () {
-    clearTimeout(adminRefTimer);
-    const feedback = document.getElementById('editReferralFeedback');
-    const code = this.value.trim().toUpperCase();
-    this.value = code;
-    if (!code) {
-      feedback.style.display = 'none';
-      feedback.textContent = '';
-      return;
-    }
-    feedback.style.display = 'block';
-    feedback.style.color = '#64748b';
-    feedback.textContent = 'Validating code...';
-    adminRefTimer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/referrals/validate/${encodeURIComponent(code)}`);
-        const json = await res.json();
-        if (res.ok && json.valid) {
-          feedback.style.color = '#16a34a';
-          feedback.textContent = `✓ Valid: ${json.referrerName} (${json.discountPercent}% discount)`;
-        } else {
-          feedback.style.color = '#dc2626';
-          feedback.textContent = `✕ ${json.message || 'Invalid or inactive code'}`;
-        }
-      } catch (e) {
-        feedback.style.color = '#d97706';
-        feedback.textContent = '⚠ Network check error';
-      }
-    }, 300);
-  });
-
   function syncEditBalanceDue() {
     const totalEl = document.getElementById('editTotalAmount');
-    const paidEl = document.getElementById('editPaidAmount');
-    const balEl = document.getElementById('editBalanceAmount');
-    if (!totalEl || !paidEl || !balEl) return;
+    const paidHiddenEl = document.getElementById('editCurrentPaid');
+    const warnEl = document.getElementById('editFeeCapWarning');
+    const saveBtn = document.getElementById('saveInternshipBtn');
+    if (!totalEl) return;
     const total = Math.max(0, parseFloat(totalEl.value) || 0);
-    const paid = Math.max(0, parseFloat(paidEl.value) || 0);
-    balEl.value = Math.max(0, total - paid);
+    const paid = Math.max(0, parseFloat((paidHiddenEl && paidHiddenEl.value) || 0));
+    const belowPaid = paid > total;
+    if (warnEl) {
+      if (belowPaid) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = `Total fee (₹${total.toLocaleString('en-IN')}) cannot be less than already paid fee (₹${paid.toLocaleString('en-IN')}).`;
+      } else {
+        warnEl.style.display = 'none';
+        warnEl.textContent = '';
+      }
+    }
+    if (saveBtn) saveBtn.disabled = belowPaid;
   }
 
   function closeEditInternshipModal() {
@@ -1790,33 +2106,35 @@
   async function handleInternshipSubmit(e) {
     e.preventDefault();
     const id = document.getElementById('editRegId').value;
+    const totalVal = Math.max(0, parseFloat(document.getElementById('editTotalAmount').value) || 0);
+    const paidVal = Math.max(0, parseFloat((document.getElementById('editCurrentPaid') && document.getElementById('editCurrentPaid').value) || 0));
+    if (paidVal > totalVal) {
+      alert(`Total fee (₹${totalVal.toLocaleString('en-IN')}) cannot be less than already paid fee (₹${paidVal.toLocaleString('en-IN')}).`);
+      return;
+    }
+    const schSel = document.getElementById('editScheduleSelect').value;
+    const schDays = schSel === 'CUSTOM'
+      ? (document.getElementById('editScheduleCustom').value.trim() || 'Mon-Sat')
+      : schSel;
     const btn = document.getElementById('saveInternshipBtn');
     btn.disabled = true;
+    const selectedReqs = Array.from(document.querySelectorAll('#editRequirementsGroup input[name="editReqItem"]:checked')).map(cb => cb.value);
     const payload = {
-      first_name: document.getElementById('editFirstName').value.trim(),
-      last_name: document.getElementById('editLastName').value.trim(),
-      email: document.getElementById('editEmail').value.trim(),
-      phone: document.getElementById('editPhone').value.trim(),
-      college: document.getElementById('editCollege').value.trim(),
-      department: document.getElementById('editDepartment').value.trim(),
       course_id: document.getElementById('editCourseId').value,
       program_type: document.getElementById('editProgramType').value,
-      batch_name: document.getElementById('editBatchName').value.trim(),
       trainer_id: document.getElementById('editTrainerId').value || null,
-      duration_days: document.getElementById('editDurationDays').value || undefined,
-      confirmed_schedule_days: document.getElementById('editScheduleDays').value.trim(),
-      class_timing: document.getElementById('editClassTiming').value.trim(),
-      classroom_location: document.getElementById('editClassroomLocation').value.trim(),
-      start_date: document.getElementById('editStartDate').value,
-      end_date: document.getElementById('editEndDate').value,
+      confirmed_schedule_days: schDays,
+      class_timing: document.getElementById('editClassTiming').value.trim() || null,
       mode: document.getElementById('editMode').value,
+      start_date: document.getElementById('editStartDate').value || '',
+      end_date: document.getElementById('editEndDate').value || '',
       status: document.getElementById('editStatus').value,
-      total_amount: document.getElementById('editTotalAmount').value,
-      paid_amount: document.getElementById('editPaidAmount').value,
-      balance_amount: document.getElementById('editBalanceAmount').value,
-      payment_method: document.getElementById('editPaymentMethod') ? document.getElementById('editPaymentMethod').value : 'upi',
-      referral_code: document.getElementById('editReferralCode').value.trim(),
-      notes: document.getElementById('editNotes').value.trim()
+      class_available: Number(document.getElementById('editClassAvailable').value || 1),
+      requirements: selectedReqs.join(', '),
+      ...(window.__editFeeLocked ? {} : {
+        total_amount: totalVal,
+        balance_amount: Math.max(0, totalVal - paidVal)
+      })
     };
     try {
       const res = await fetch(`/api/registrations/${id}`, {

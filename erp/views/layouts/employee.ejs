@@ -16,7 +16,7 @@
 
   <!-- SEO -->
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0066FF">
 
   <!-- Google Fonts: Montserrat -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +31,7 @@
         extend: {
           fontFamily: { sans: ['Montserrat', 'sans-serif'] },
           colors: {
-            primary: { DEFAULT: '#000000', light: '#334155', dark: '#000000' }
+            primary: { DEFAULT: '#0066FF', light: '#00D2FF', dark: '#0052CC' }
           }
         }
       }
@@ -91,7 +91,7 @@
       ]
     }
   </script>
-  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=6.2">
+  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=7.4">
 
   <style>
     @media (max-width: 768px) {
@@ -110,7 +110,7 @@
 <body class="erp-body">
 
   <!-- Skip to main content -->
-  <a href="#employee-main-content" style="position:absolute;top:-100%;left:16px;z-index:99999;padding:12px 24px;background:#000;color:#fff;font-weight:600;font-size:14px;border-radius:0 0 8px 8px;text-decoration:none;transition:top 0.2s ease;" onfocus="this.style.top='0'" onblur="this.style.top='-100%'">
+  <a href="#employee-main-content" style="position:absolute;top:-100%;left:16px;z-index:99999;padding:12px 24px;background:#0066FF;color:#fff;font-weight:600;font-size:14px;border-radius:0 0 8px 8px;text-decoration:none;transition:top 0.2s ease;" onfocus="this.style.top='0'" onblur="this.style.top='-100%'">
     Skip to main content
   </a>
 
@@ -134,7 +134,7 @@
       <div class="erp-sidebar-header">
         <% const icon = typeof erpIcon === 'function' ? erpIcon : ((n) => `<i data-lucide="${n}"></i>`); %>
         <div class="sidebar-logo-container">
-          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
+          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0;">
         </div>
         <button id="employee-sidebar-toggle-btn" class="sidebar-toggle-btn" title="Pin Sidebar Open">
           <%- icon('sidebar-layers') %>
@@ -197,13 +197,7 @@
       </nav>
 
       <div class="erp-sidebar-footer">
-        <form action="/api/auth/logout" method="POST">
-          <input type="hidden" name="role" value="employee">
-          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626; margin-bottom: 0;" title="Logout">
-            <%- icon('log-out') %>
-            <span>Logout</span>
-          </button>
-        </form>
+        <%- include('../partials/animated-logout-btn', { logoutRole: 'employee', logoutPlacement: 'sidebar' }) %>
       </div>
     </aside>
 
@@ -273,19 +267,9 @@
               </div>
               <a href="/employee/profile" class="erp-profile-dropdown-item">
                 <%- icon('user-circle') %>
-                <span>My Profile</span>
+                <span>My Profile &amp; Security</span>
               </a>
-              <a href="/employee/settings" class="erp-profile-dropdown-item">
-                <%- icon('lock') %>
-                <span>Account Settings</span>
-              </a>
-              <form action="/api/auth/logout" method="POST" class="erp-dropdown-mobile-only" style="margin-top: 4px;">
-                <input type="hidden" name="role" value="employee">
-                <button type="submit" class="erp-profile-dropdown-item danger">
-                  <%- icon('log-out') %>
-                  <span>Logout</span>
-                </button>
-              </form>
+              <%- include('../partials/animated-logout-btn', { logoutRole: 'employee' }) %>
             </div>
           </div>
         </div>
@@ -358,15 +342,15 @@
     </main>
   </div>
 
-  <script src="/erp-assets/js/erp-shell.js?v=7"></script>
+  <script src="/erp-assets/js/erp-shell.js?v=11"></script>
 
   <!-- Triangular Sync Client -->
   <script src="/erp-assets/js/sync-client.js?v=3"></script>
   <!-- Catalogue Filters & View Switcher -->
-  <script src="/erp-assets/js/catalogue-controller.js?v=3"></script>
+  <script src="/erp-assets/js/catalogue-controller.js?v=4"></script>
   <!-- SheetJS & Selected Details Excel Exporter -->
   <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="/erp-assets/js/excel-export.js?v=4"></script>
+  <script src="/erp-assets/js/excel-export.js?v=5"></script>
 
   <%- typeof script !== 'undefined' ? script : '' %>
 </body>

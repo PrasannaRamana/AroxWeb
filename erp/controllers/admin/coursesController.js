@@ -42,15 +42,24 @@ function ensureNoDuplicateCourseForBatchStudents(db, regs, targetCourseId, targe
     if (conflict) {
       const stu = db.prepare('SELECT first_name, last_name, student_id FROM students WHERE id = ?').get(r.student_id);
       const stuName = stu ? helpers.formatDisplayName(stu.first_name, stu.last_name, stu.student_id) : ('Student #' + r.student_id);
-      const err = new Error(`${stuName} already has another active enrollment (#${conflict.registration_id}) in the selected course & program type.`);
+      const err = new Error(`${stuName} already has another active enrollment (#${conflict.registration_id || conflict.id}) in the selected course & program type.`);
       err.statusCode = 409;
       throw err;
     }
   }
 }
 
+function normalizeBatchRequirements(raw) {
+  if (raw === undefined) return undefined;
+  if (Array.isArray(raw)) {
+    return raw.map(v => String(v || '').trim()).filter(Boolean).join(', ') || null;
+  }
+  const clean = String(raw || '').trim();
+  return clean || null;
+}
+
 function syncBatchAttributesToStudents(db, updatedBatch, opts = {}) {
-  const { syncFee = true, timingChanged = false, syncDates = false } = opts;
+  const { syncFee = true, timingChanged = false, syncDates = false, syncRequirements = false } = opts;
   const targetProg = resolveBatchProgramType(updatedBatch.program_type);
   const mappedStatus = batchService.mapBatchStatusToRegStatus(updatedBatch.status, 'active');
   const batchFee = updatedBatch.fee !== undefined && updatedBatch.fee !== null ? Math.max(0, Number(updatedBatch.fee) || 0) : null;
@@ -65,16 +74,29 @@ function syncBatchAttributesToStudents(db, updatedBatch, opts = {}) {
   }
 
   for (const reg of enrolled) {
-    const nextTotal = (syncFee && batchFee !== null) ? batchFee : Number(reg.total_amount || 0);
+    const existingRegTotal = Number(reg.total_amount || 0);
+    const nextTotal = (batchFee !== null && (syncFee || existingRegTotal <= 0)) ? batchFee : existingRegTotal;
     const nextPaid = Number(reg.paid_amount || 0);
     const nextBalance = Math.max(0, Number((nextTotal - nextPaid).toFixed(2)));
-    const nextStart = syncDates && updatedBatch.start_date ? updatedBatch.start_date : reg.start_date;
-    const nextEnd = syncDates && updatedBatch.end_date ? updatedBatch.end_date : reg.end_date;
+    const nextStart = updatedBatch.start_date && (syncDates || opts.durationChanged || !reg.start_date)
+      ? updatedBatch.start_date
+      : reg.start_date;
+    const nextEnd = updatedBatch.end_date && (syncDates || opts.durationChanged || !reg.end_date)
+      ? updatedBatch.end_date
+      : reg.end_date;
+    const nextDurationDays = (updatedBatch.duration_days !== undefined && updatedBatch.duration_days !== null && Number(updatedBatch.duration_days) > 0)
+      ? Number(updatedBatch.duration_days)
+      : reg.duration_days;
+    const nextRequirements = syncRequirements
+      ? (normalizeBatchRequirements(updatedBatch.requirements) || null)
+      : reg.requirements;
 
     db.prepare(`
       UPDATE registrations
-      SET course_id = ?,
-          program_type = ?,
+      SET course_id = CASE WHEN ? THEN ? ELSE course_id END,
+          program_type = CASE WHEN ? THEN ? ELSE program_type END,
+          duration_track_id = COALESCE(?, duration_track_id),
+          duration_days = COALESCE(?, duration_days),
           batch_name = ?,
           trainer_id = ?,
           trainer_name = ?,
@@ -84,18 +106,26 @@ function syncBatchAttributesToStudents(db, updatedBatch, opts = {}) {
           prev_class_timing = CASE WHEN ? THEN COALESCE(class_timing, prev_class_timing) ELSE prev_class_timing END,
           class_timing_changed_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE class_timing_changed_at END,
           classroom_location = ?,
+          class_available = ?,
+          trainer_available_today = ?,
+          trainer_status_note = ?,
           status = CASE WHEN LOWER(COALESCE(status, '')) = 'cancelled' THEN status ELSE ? END,
           completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, CURRENT_TIMESTAMP) ELSE completed_at END,
           total_amount = ?,
           balance_amount = ?,
           start_date = ?,
           end_date = ?,
+          requirements = ?,
           assignment_confirmed = 1,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
+      opts.courseChanged ? 1 : 0,
       updatedBatch.course_id,
+      opts.programChanged ? 1 : 0,
       targetProg,
+      updatedBatch.duration_track_id || null,
+      nextDurationDays || null,
       updatedBatch.name,
       updatedBatch.trainer_id || null,
       updatedBatch.trainer_name || null,
@@ -105,12 +135,16 @@ function syncBatchAttributesToStudents(db, updatedBatch, opts = {}) {
       timingChanged ? 1 : 0,
       timingChanged ? 1 : 0,
       updatedBatch.classroom_location || null,
+      updatedBatch.class_available !== undefined && updatedBatch.class_available !== null ? updatedBatch.class_available : 1,
+      updatedBatch.trainer_available_today !== undefined && updatedBatch.trainer_available_today !== null ? updatedBatch.trainer_available_today : 1,
+      updatedBatch.trainer_status_note || null,
       mappedStatus,
       mappedStatus,
       nextTotal,
       nextBalance,
       nextStart,
       nextEnd,
+      nextRequirements,
       reg.id
     );
   }
@@ -919,9 +953,10 @@ exports.createBatch = (req, res) => {
     if (!course) return res.status(404).json({ success: false, message: 'Course not found.' });
 
     const {
-      name, batch_code, duration_track_id, trainer_id, trainer_name,
+      name, batch_code, duration_track_id, duration_days, trainer_id, trainer_name,
       mode, class_timing, classroom_location, schedule_days,
-      start_date, end_date, max_students, status, force, program_type, fee
+      start_date, end_date, max_students, status, force, program_type, fee,
+      class_available, trainer_available_today, trainer_status_note, requirements
     } = req.body;
 
     if (!name || !String(name).trim()) {
@@ -950,16 +985,27 @@ exports.createBatch = (req, res) => {
     }
 
     const startStr = (start_date || course.start_date || batchService.getTodayIST()).slice(0, 10);
-    const dDays = track ? track.duration_days : batchService.parseDurationDays(course.duration).duration_days;
+    const dDays = (duration_days !== undefined && duration_days !== '' && Number(duration_days) > 0)
+      ? Math.max(1, parseInt(duration_days, 10) || 1)
+      : (track ? track.duration_days : batchService.parseDurationDays(course.duration).duration_days);
     const endStr = end_date ? String(end_date).slice(0, 10) : batchService.calculateExpectedEndDate(startStr, dDays).expected_end_date;
-    const finalCode = String(batch_code || `BCH-${courseId}-${Date.now().toString().slice(-5)}`).trim().toUpperCase();
+    const finalCode = batch_code ? String(batch_code).trim().toUpperCase() : null;
+
+    const bClassAvail = class_available === undefined || class_available === ''
+      ? 1
+      : ((class_available === 1 || class_available === '1' || class_available === true || class_available === 'true') ? 1 : 0);
+    const bTrainerAvail = trainer_available_today === undefined || trainer_available_today === ''
+      ? 1
+      : ((trainer_available_today === 1 || trainer_available_today === '1' || trainer_available_today === true || trainer_available_today === 'true') ? 1 : 0);
+    const bStatusNote = trainer_status_note !== undefined ? (String(trainer_status_note || '').trim() || null) : null;
+    const bRequirements = normalizeBatchRequirements(requirements) || null;
 
     const ins = db.prepare(`
       INSERT INTO batches (
-        batch_code, name, course_id, program_type, fee, duration_track_id, trainer_id, trainer_name,
+        batch_code, name, course_id, program_type, fee, duration_track_id, duration_days, trainer_id, trainer_name,
         mode, class_timing, classroom_location, schedule_days, start_date, end_date,
-        max_students, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        max_students, status, class_available, trainer_available_today, trainer_status_note, requirements, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       finalCode,
       String(name).trim(),
@@ -967,6 +1013,7 @@ exports.createBatch = (req, res) => {
       validProg,
       parsedFee,
       track ? track.id : null,
+      dDays,
       tId,
       tName,
       validMode,
@@ -977,6 +1024,10 @@ exports.createBatch = (req, res) => {
       endStr,
       parseInt(max_students, 10) || 50,
       ['draft', 'upcoming', 'active', 'completed', 'archived'].includes(String(status || '').toLowerCase()) ? String(status).toLowerCase() : 'active',
+      bClassAvail,
+      bTrainerAvail,
+      bStatusNote,
+      bRequirements,
       req.user ? req.user.id : null
     );
 
@@ -1012,9 +1063,9 @@ exports.updateBatch = (req, res) => {
     if (!existing) return res.status(404).json({ success: false, message: 'Batch not found.' });
 
     const {
-      name, course_id, program_type, fee, duration_track_id, trainer_id, trainer_name, mode, class_timing,
+      name, course_id, program_type, fee, duration_track_id, duration_days, trainer_id, trainer_name, mode, class_timing,
       classroom_location, schedule_days, start_date, end_date, max_students, status,
-      propagate_to_students, force
+      requirements, propagate_to_students, force
     } = req.body;
 
     const nextCourseId = course_id ? parseInt(course_id, 10) : existing.course_id;
@@ -1061,8 +1112,18 @@ exports.updateBatch = (req, res) => {
       : (existing.trainer_available_today !== undefined ? existing.trainer_available_today : 1);
     const nextStatusNote = req.body.trainer_status_note !== undefined ? (String(req.body.trainer_status_note || '').trim() || null) : existing.trainer_status_note;
     const nextStartStr = start_date ? String(start_date).slice(0, 10) : existing.start_date;
-    const nextEndStr = end_date ? String(end_date).slice(0, 10) : existing.end_date;
-    const datesChanged = Boolean((start_date && nextStartStr !== existing.start_date) || (end_date && nextEndStr !== existing.end_date));
+    const nextDurationDays = (duration_days !== undefined && duration_days !== '' && Number(duration_days) > 0)
+      ? Math.max(1, parseInt(duration_days, 10) || 1)
+      : (existing.duration_days || null);
+    const durationChanged = Boolean(duration_days !== undefined && duration_days !== '' && Number(nextDurationDays) !== Number(existing.duration_days || 0));
+    let nextEndStr = end_date ? String(end_date).slice(0, 10) : existing.end_date;
+    if ((!end_date || String(end_date).trim() === '') && nextStartStr && nextDurationDays && (durationChanged || (start_date && nextStartStr !== existing.start_date))) {
+      nextEndStr = batchService.calculateExpectedEndDate(nextStartStr, nextDurationDays).expected_end_date;
+    }
+    const datesChanged = Boolean((start_date && nextStartStr !== existing.start_date) || (nextEndStr && nextEndStr !== existing.end_date));
+    const hasReqField = Object.prototype.hasOwnProperty.call(req.body || {}, 'requirements');
+    const nextRequirements = hasReqField ? (normalizeBatchRequirements(requirements) || null) : (existing.requirements || null);
+    const reqChanged = hasReqField && String(nextRequirements || '') !== String(existing.requirements || '');
 
     const batchStudents = db.prepare(`
       SELECT * FROM registrations
@@ -1085,6 +1146,7 @@ exports.updateBatch = (req, res) => {
             program_type = ?,
             fee = ?,
             duration_track_id = ?,
+            duration_days = ?,
             trainer_id = ?,
             trainer_name = ?,
             mode = ?,
@@ -1100,6 +1162,7 @@ exports.updateBatch = (req, res) => {
             class_available = ?,
             trainer_available_today = ?,
             trainer_status_note = ?,
+            requirements = ?,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).run(
@@ -1108,6 +1171,7 @@ exports.updateBatch = (req, res) => {
         nextProgramType,
         nextFee,
         nextTrackId,
+        nextDurationDays,
         nextTrainerId,
         nextTrainerName,
         nextMode,
@@ -1116,13 +1180,14 @@ exports.updateBatch = (req, res) => {
         timingChanged ? new Date().toISOString() : (existing.class_timing_changed_at || null),
         nextLocation,
         normalizedSchDays,
-        start_date ? nextStartStr : null,
-        end_date ? nextEndStr : null,
-        max_students ? parseInt(max_students, 10) : null,
+        nextStartStr || null,
+        nextEndStr || null,
+        max_students !== undefined && max_students !== '' ? Math.max(2, parseInt(max_students, 10) || 2) : null,
         nextStatus,
         nextClassAvailable,
         nextTrainerAvailable,
         nextStatusNote,
+        nextRequirements,
         batchId
       );
 
@@ -1130,11 +1195,13 @@ exports.updateBatch = (req, res) => {
 
       if (propagate_to_students !== false) {
         impactedStudents = syncBatchAttributesToStudents(db, updatedBatch, {
-          syncFee: fee !== undefined || existing.fee !== nextFee,
+          syncFee: req.body.sync_fee === true || req.body.sync_fee === 'true' || (fee !== undefined && Number(nextFee) !== Number(existing.fee || 0)),
           timingChanged,
-          syncDates: datesChanged,
+          syncDates: datesChanged || durationChanged,
+          durationChanged,
           courseChanged,
-          programChanged
+          programChanged,
+          syncRequirements: hasReqField && (reqChanged || Boolean(nextRequirements))
         });
       }
     });
@@ -1211,16 +1278,77 @@ exports.deleteBatch = (req, res) => {
   try {
     const db = getDb();
     const batchId = parseInt(req.params.batchId, 10);
-    const activeCount = db.prepare(`
-      SELECT COUNT(*) AS c FROM registrations
-      WHERE batch_id = ? AND deleted_at IS NULL AND COALESCE(LOWER(status), '') != 'cancelled'
-    `).get(batchId);
-    if (activeCount && activeCount.c > 0) {
-      return res.status(400).json({ success: false, message: 'Cannot delete batch while active students are assigned to it.' });
+    const batch = db.prepare('SELECT id, name, course_id FROM batches WHERE id = ? AND deleted_at IS NULL').get(batchId);
+    if (!batch) {
+      return res.status(404).json({ success: false, message: 'Batch not found.' });
     }
-    db.prepare('UPDATE batches SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?').run(batchId);
+
+    const assignedRegs = db.prepare(`
+      SELECT id, student_id
+      FROM registrations
+      WHERE batch_id = ? AND deleted_at IS NULL
+    `).all(batchId);
+
+    const tx = db.transaction(() => {
+      if (assignedRegs.length > 0) {
+        db.prepare(`
+          UPDATE registrations
+          SET batch_id = NULL,
+              batch_name = NULL,
+              trainer_id = NULL,
+              trainer_name = NULL,
+              class_timing = NULL,
+              classroom_location = NULL,
+              confirmed_schedule_days = NULL,
+              assignment_confirmed = 0,
+              assignment_confirmed_at = NULL,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE batch_id = ? AND deleted_at IS NULL
+        `).run(batchId);
+      }
+      db.prepare('UPDATE batches SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(batchId);
+    });
+    tx();
+
+    const seenStu = new Set();
+    for (const r of assignedRegs) {
+      if (seenStu.has(r.student_id)) continue;
+      seenStu.add(r.student_id);
+      try {
+        Notification.notifyStudentByDbId(r.student_id, {
+          actorUserId: req.user ? req.user.id : null,
+          actorName: 'Admin',
+          eventType: 'batch:updated',
+          title: 'Batch Removed',
+          message: `Batch "${batch.name}" was deleted by Admin. Your enrollment is now awaiting batch reassignment.`,
+          targetUrl: `/student/courses/${r.id}`
+        });
+      } catch (_) {}
+    }
+
+    syncService.broadcast('batch:updated', {
+      batchId,
+      courseId: batch.course_id,
+      name: batch.name,
+      deleted: true,
+      unassignedCount: assignedRegs.length,
+      message: `Batch "${batch.name}" deleted${assignedRegs.length ? ` (${assignedRegs.length} student(s) unassigned)` : ''}.`
+    });
+    logAudit(req, {
+      action: 'DELETE_BATCH',
+      module: 'batches',
+      entityType: 'batch',
+      entityId: batchId,
+      oldValues: { name: batch.name, unassigned_students: assignedRegs.length }
+    });
     flushDbToDisk();
-    res.json({ success: true, message: 'Batch removed.' });
+    res.json({
+      success: true,
+      unassignedCount: assignedRegs.length,
+      message: assignedRegs.length > 0
+        ? `Batch "${batch.name}" deleted and ${assignedRegs.length} student(s) unassigned.`
+        : `Batch "${batch.name}" removed.`
+    });
   } catch (err) {
     logger.error('deleteBatch error:', err);
     res.status(500).json({ success: false, message: 'Failed to delete batch.' });
@@ -1388,8 +1516,13 @@ exports.assignBulkBatch = (req, res) => {
       overrides = {},
       default_fee,
       align_to_batch_end = false,
-      force = false
+      force = false,
+      reassign_existing = false
     } = req.body || {};
+    const allowReassignExisting = Boolean(reassign_existing || (create_batch && create_batch.reassign_existing));
+    const preserveStudentCourses = Boolean(
+      req.body && (req.body.preserve_student_courses || (create_batch && create_batch.preserve_student_courses))
+    );
 
     const regIds = Array.isArray(registration_ids)
       ? [...new Set(registration_ids.map(x => parseInt(x, 10)).filter(n => Number.isFinite(n) && n > 0))]
@@ -1417,15 +1550,19 @@ exports.assignBulkBatch = (req, res) => {
       if (!targetBatch) {
         return res.status(404).json({ success: false, message: 'Target batch not found.' });
       }
-      for (const r of regs) {
-        batchService.assertEnrollmentNotInOtherBatch(db, r, targetBatch.id, targetBatch.course_id);
+      if (!allowReassignExisting) {
+        for (const r of regs) {
+          batchService.assertEnrollmentNotInOtherBatch(db, r, targetBatch.id, preserveStudentCourses ? r.course_id : targetBatch.course_id);
+        }
       }
-      ensureNoDuplicateCourseForBatchStudents(
-        db,
-        regs,
-        targetBatch.course_id,
-        resolveBatchProgramType(targetBatch.program_type)
-      );
+      if (!preserveStudentCourses) {
+        ensureNoDuplicateCourseForBatchStudents(
+          db,
+          regs,
+          targetBatch.course_id,
+          resolveBatchProgramType(targetBatch.program_type)
+        );
+      }
     } else if (create_batch && create_batch.name && String(create_batch.name).trim()) {
       const distinctStudents = new Set(regs.map(r => r.student_id));
       if (regs.length < 2 || distinctStudents.size < 2) {
@@ -1436,17 +1573,21 @@ exports.assignBulkBatch = (req, res) => {
       }
 
       const courseIdForBatch = parseInt(create_batch.course_id || regs[0].course_id, 10);
-      const batchCourse = db.prepare('SELECT id, title, category FROM courses WHERE id = ? AND deleted_at IS NULL').get(courseIdForBatch);
+      const batchCourse = db.prepare('SELECT id, title, category, duration FROM courses WHERE id = ? AND deleted_at IS NULL').get(courseIdForBatch);
       if (!batchCourse) {
         return res.status(404).json({ success: false, message: 'Selected course for batch not found.' });
       }
       const batchProgramType = resolveBatchProgramType(create_batch.program_type, batchCourse.category);
 
-      // Single-batch lock: no selected course enrollment can already be assigned to another batch
-      for (const r of regs) {
-        batchService.assertEnrollmentNotInOtherBatch(db, r, null, courseIdForBatch);
+      // Single-batch lock unless explicitly reassigning existing batched students
+      if (!allowReassignExisting) {
+        for (const r of regs) {
+          batchService.assertEnrollmentNotInOtherBatch(db, r, null, preserveStudentCourses ? r.course_id : courseIdForBatch);
+        }
       }
-      ensureNoDuplicateCourseForBatchStudents(db, regs, courseIdForBatch, batchProgramType);
+      if (!preserveStudentCourses) {
+        ensureNoDuplicateCourseForBatchStudents(db, regs, courseIdForBatch, batchProgramType);
+      }
 
       const { trainerId: tId, trainerName: tName } = resolveBatchTrainer(db, create_batch.trainer_id, create_batch.trainer_name);
       const validMode = ['online', 'offline', 'hybrid'].includes(String(create_batch.mode || '').toLowerCase())
@@ -1462,8 +1603,11 @@ exports.assignBulkBatch = (req, res) => {
         return res.status(409).json({ success: false, code: 'BATCH_SCHEDULE_CONFLICT', conflicts, message: conflicts.join(' ') });
       }
       const bStart = (create_batch.start_date || batchService.getTodayIST()).slice(0, 10);
-      const bEnd = create_batch.end_date ? String(create_batch.end_date).slice(0, 10) : batchService.calculateExpectedEndDate(bStart, regs[0].duration_days || 30).expected_end_date;
-      const bCode = `BCH-${courseIdForBatch}-${Date.now().toString().slice(-5)}`;
+      const bDurationDays = (create_batch.duration_days !== undefined && create_batch.duration_days !== '' && Number(create_batch.duration_days) > 0)
+        ? Math.max(1, parseInt(create_batch.duration_days, 10) || 1)
+        : (regs[0].duration_days || batchService.parseDurationDays(batchCourse.duration || '30 Days').duration_days || 30);
+      const bEnd = create_batch.end_date ? String(create_batch.end_date).slice(0, 10) : batchService.calculateExpectedEndDate(bStart, bDurationDays).expected_end_date;
+      const bCode = create_batch.batch_code ? String(create_batch.batch_code).trim().toUpperCase() : null;
       const bSchedule = batchService.normalizeScheduleDays(create_batch.schedule_days) || 'Mon-Sat';
       const bFee = create_batch.fee !== undefined && create_batch.fee !== '' && !isNaN(create_batch.fee)
         ? Math.max(0, Number(create_batch.fee))
@@ -1471,19 +1615,42 @@ exports.assignBulkBatch = (req, res) => {
       const bStatus = ['draft', 'upcoming', 'active', 'completed', 'archived'].includes(String(create_batch.status || '').toLowerCase())
         ? String(create_batch.status).toLowerCase()
         : 'active';
+      const bClassAvail = create_batch.class_available === undefined || create_batch.class_available === ''
+        ? 1
+        : ((create_batch.class_available === 1 || create_batch.class_available === '1' || create_batch.class_available === true || create_batch.class_available === 'true') ? 1 : 0);
+      const bTrainerAvail = create_batch.trainer_available_today === undefined || create_batch.trainer_available_today === ''
+        ? 1
+        : ((create_batch.trainer_available_today === 1 || create_batch.trainer_available_today === '1' || create_batch.trainer_available_today === true || create_batch.trainer_available_today === 'true') ? 1 : 0);
+      const bStatusNote = create_batch.trainer_status_note !== undefined ? (String(create_batch.trainer_status_note || '').trim() || null) : null;
+      const bRequirements = normalizeBatchRequirements(create_batch.requirements) || null;
+
+      const parsedMaxStudents = (create_batch.max_students !== undefined && create_batch.max_students !== '')
+        ? parseInt(create_batch.max_students, 10)
+        : 50;
+      if (!Number.isFinite(parsedMaxStudents) || parsedMaxStudents < 2) {
+        return res.status(400).json({ success: false, message: 'Max Students must be at least 2.' });
+      }
+      if (regs.length > parsedMaxStudents) {
+        return res.status(409).json({
+          success: false,
+          code: 'BATCH_CAPACITY_EXCEEDED',
+          message: `Selected ${regs.length} student(s) exceed Max Students (${parsedMaxStudents}).`
+        });
+      }
 
       const ins = db.prepare(`
         INSERT INTO batches (
-          batch_code, name, course_id, program_type, fee, duration_track_id, trainer_id, trainer_name,
+          batch_code, name, course_id, program_type, fee, duration_track_id, duration_days, trainer_id, trainer_name,
           mode, class_timing, classroom_location, schedule_days, start_date, end_date,
-          max_students, status, created_by
-        ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          max_students, status, class_available, trainer_available_today, trainer_status_note, requirements, created_by
+        ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         bCode,
         String(create_batch.name).trim(),
         courseIdForBatch,
         batchProgramType,
         bFee,
+        bDurationDays,
         tId,
         tName,
         validMode,
@@ -1492,8 +1659,12 @@ exports.assignBulkBatch = (req, res) => {
         bSchedule,
         bStart,
         bEnd,
-        parseInt(create_batch.max_students, 10) || 50,
+        parsedMaxStudents,
         bStatus,
+        bClassAvail,
+        bTrainerAvail,
+        bStatusNote,
+        bRequirements,
         req.user ? req.user.id : null
       );
       targetBatch = db.prepare('SELECT * FROM batches WHERE id = ?').get(ins.lastInsertRowid);
@@ -1526,18 +1697,28 @@ exports.assignBulkBatch = (req, res) => {
         const studentOv = (overrides && (overrides[r.id] || overrides[String(r.id)])) || {};
         const assignPayload = {
           batch_id: targetBatch ? targetBatch.id : (req.body.batch_id || r.batch_id || null),
-          course_id: targetBatch ? targetBatch.course_id : r.course_id,
-          program_type: targetBatch ? resolveBatchProgramType(targetBatch.program_type) : r.program_type,
-          sync_course: Boolean(targetBatch),
+          course_id: (targetBatch && !preserveStudentCourses) ? targetBatch.course_id : r.course_id,
+          program_type: (targetBatch && !preserveStudentCourses) ? resolveBatchProgramType(targetBatch.program_type) : r.program_type,
+          sync_course: Boolean(targetBatch && !preserveStudentCourses),
+          allow_batch_transfer: allowReassignExisting,
           trainer_id: req.body.trainer_id !== undefined ? req.body.trainer_id : (targetBatch ? targetBatch.trainer_id : undefined),
           trainer_name: req.body.trainer_name !== undefined ? req.body.trainer_name : (targetBatch ? targetBatch.trainer_name : undefined),
           class_timing: req.body.class_timing !== undefined ? req.body.class_timing : (targetBatch ? targetBatch.class_timing : undefined),
           classroom_location: req.body.classroom_location !== undefined ? req.body.classroom_location : (targetBatch ? targetBatch.classroom_location : undefined),
           schedule_days: req.body.schedule_days !== undefined ? req.body.schedule_days : (targetBatch ? targetBatch.schedule_days : undefined),
-          start_date: studentOv.start_date || r.start_date,
-          end_date: studentOv.end_date || undefined,
-          duration_days: studentOv.duration_days || r.duration_days,
+          start_date: studentOv.start_date || (targetBatch && targetBatch.start_date ? targetBatch.start_date : r.start_date),
+          end_date: studentOv.end_date || (targetBatch && targetBatch.end_date ? targetBatch.end_date : undefined),
+          duration_track_id: targetBatch && targetBatch.duration_track_id ? targetBatch.duration_track_id : undefined,
+          duration_days: studentOv.duration_days || (targetBatch && targetBatch.duration_days ? targetBatch.duration_days : r.duration_days),
           mode: studentOv.mode || (targetBatch ? targetBatch.mode : r.mode),
+          class_available: targetBatch && targetBatch.class_available !== undefined ? targetBatch.class_available : undefined,
+          requirements: studentOv.requirements !== undefined
+            ? normalizeBatchRequirements(studentOv.requirements)
+            : (req.body.requirements !== undefined
+                ? normalizeBatchRequirements(req.body.requirements)
+                : (targetBatch && targetBatch.requirements && String(targetBatch.requirements).trim()
+                    ? String(targetBatch.requirements).trim()
+                    : undefined)),
           status: targetMappedStatus,
           align_to_batch_end: Boolean(align_to_batch_end),
           skipFlush: true
@@ -1587,6 +1768,14 @@ exports.assignBulkBatch = (req, res) => {
         courseId: targetBatch.course_id,
         assignedCount: results.length
       });
+      if (targetBatch.fee !== undefined && targetBatch.fee !== null) {
+        syncService.broadcast('payment:updated', {
+          batchId: targetBatch.id,
+          courseId: targetBatch.course_id,
+          totalAmount: Number(targetBatch.fee || 0),
+          message: `Batch "${targetBatch.name}" total fee applied.`
+        });
+      }
     }
 
     logAudit(req, {
@@ -1692,7 +1881,7 @@ exports.removeStudentFromBatch = (req, res) => {
         actorName: 'Admin',
         eventType: 'batch:updated',
         title: 'Batch Assignment Removed',
-        message: `Your enrollment #${reg.registration_id} was removed from batch "${batch.name}".`,
+        message: `Your enrollment was removed from batch "${batch.name}".`,
         targetUrl: `/student/courses/${reg.id}`
       });
     } catch (_) {}
@@ -1719,6 +1908,196 @@ exports.removeStudentFromBatch = (req, res) => {
   } catch (err) {
     logger.error('removeStudentFromBatch error:', err);
     return res.status(500).json({ success: false, message: 'Failed to remove student from batch.' });
+  }
+};
+
+exports.updateBatchStudentFee = (req, res) => {
+  try {
+    const db = getDb();
+    const roleLow = String((req.user && req.user.role) || '').toLowerCase();
+    if (!['admin', 'super_admin'].includes(roleLow)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: Only admins can update student fees or payments.' });
+    }
+
+    const batchId = parseInt(req.params.batchId, 10);
+    const regId = parseInt(req.params.registrationId, 10);
+    if (!batchId || !regId) {
+      return res.status(400).json({ success: false, message: 'Invalid batch or student registration ID.' });
+    }
+
+    const batch = db.prepare('SELECT id, name, fee FROM batches WHERE id = ? AND deleted_at IS NULL').get(batchId);
+    if (!batch) {
+      return res.status(404).json({ success: false, message: 'Batch not found.' });
+    }
+
+    const reg = db.prepare(`
+      SELECT r.*, s.first_name, s.last_name, s.email, s.student_id AS stu_code, c.title AS course_title
+      FROM registrations r
+      JOIN students s ON r.student_id = s.id
+      JOIN courses c ON r.course_id = c.id
+      WHERE r.id = ? AND r.deleted_at IS NULL
+    `).get(regId);
+
+    if (!reg || Number(reg.batch_id) !== batchId) {
+      return res.status(404).json({ success: false, message: 'Student enrollment is not in this batch.' });
+    }
+
+    const oldTotal = Number(reg.total_amount || 0);
+    const oldPaid = Number(reg.paid_amount || 0);
+    const oldBalance = Number(reg.balance_amount !== undefined && reg.balance_amount !== null ? reg.balance_amount : Math.max(0, oldTotal - oldPaid));
+
+    // Lock Update Fee once the student has paid all fees
+    if (oldTotal > 0 && (oldPaid >= oldTotal || oldBalance <= 0)) {
+      return res.status(400).json({
+        success: false,
+        code: 'FEE_ALREADY_SETTLED',
+        message: 'Update Fee is not accessible because this student has already paid all fees.'
+      });
+    }
+
+    const nextTotal = (req.body.total_amount !== undefined && req.body.total_amount !== '')
+      ? Number(req.body.total_amount)
+      : oldTotal;
+    if (!Number.isFinite(nextTotal) || nextTotal < 0) {
+      return res.status(400).json({ success: false, message: 'Total fee must be a valid non-negative number.' });
+    }
+
+    const addPaymentAmt = (req.body.add_payment_amount !== undefined && req.body.add_payment_amount !== '')
+      ? Number(req.body.add_payment_amount)
+      : 0;
+    if (!Number.isFinite(addPaymentAmt) || addPaymentAmt < 0) {
+      return res.status(400).json({ success: false, message: 'Additional payment amount cannot be negative.' });
+    }
+
+    let nextPaid = oldPaid + addPaymentAmt;
+    if (req.body.paid_amount !== undefined && req.body.paid_amount !== '' && addPaymentAmt === 0) {
+      const explicitPaid = Number(req.body.paid_amount);
+      if (!Number.isFinite(explicitPaid) || explicitPaid < 0) {
+        return res.status(400).json({ success: false, message: 'Paid amount must be a valid non-negative number.' });
+      }
+      nextPaid = explicitPaid;
+    }
+
+    // Student paid amount must never exceed fixed course fee
+    if (nextPaid > nextTotal) {
+      return res.status(400).json({
+        success: false,
+        code: 'PAYMENT_EXCEEDS_FIXED_FEE',
+        message: `Paid amount (₹${nextPaid.toLocaleString('en-IN')}) cannot exceed the student's fixed course fee (₹${nextTotal.toLocaleString('en-IN')}).`
+      });
+    }
+
+    const nextBalance = Math.max(0, Number((nextTotal - nextPaid).toFixed(2)));
+    const nextPaymentStatus = nextBalance <= 0 && nextTotal > 0 ? 'paid' : (nextPaid > 0 ? 'partial' : 'pending');
+    const rawMethod = String(req.body.payment_method || 'upi').trim().toLowerCase();
+    const paymentMethod = ['cash', 'upi', 'card', 'bank_transfer', 'netbanking', 'online'].includes(rawMethod) ? rawMethod : 'upi';
+    const paymentNotes = String(req.body.payment_notes || req.body.reason || '').trim();
+    const transactionIdInput = String(req.body.transaction_id || '').trim();
+    const actorName = `${(req.user && req.user.first_name) || 'Admin'} ${(req.user && req.user.last_name) || ''}`.trim() || 'Admin';
+
+    db.prepare(`
+      UPDATE registrations
+      SET total_amount = ?,
+          paid_amount = ?,
+          balance_amount = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(nextTotal, nextPaid, nextBalance, regId);
+
+    const deltaPaid = Number((nextPaid - oldPaid).toFixed(2));
+    let ledgerPaymentId = null;
+    if (Math.abs(deltaPaid) > 0.001) {
+      const prefix = deltaPaid < 0 ? 'ADJ-' : 'PAY-';
+      const payCode = prefix + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 89);
+      const txnId = transactionIdInput || `ADM-B${batchId}-${String(reg.registration_id || reg.id).replace(/[^A-Z0-9]/gi, '').slice(-5)}-${Date.now().toString().slice(-4)}`;
+      const payType = deltaPaid < 0 ? 'refund' : (nextBalance <= 0 && nextTotal > 0 ? 'full' : (oldPaid > 0 ? 'balance' : 'advance'));
+      const entryType = deltaPaid < 0 ? 'adjustment' : 'payment';
+      const defaultReason = deltaPaid < 0
+        ? `Admin batch payment adjustment (${oldPaid} -> ${nextPaid})`
+        : `Recorded by Admin within batch "${batch.name}"`;
+      const payStmt = db.prepare(`
+        INSERT INTO payments (
+          payment_id, registration_id, student_id, amount, gst_amount, total_amount,
+          payment_method, payment_type, transaction_id, status, notes, paid_at,
+          verified_by, verified_by_name, verified_at, entry_type, reason, created_by
+        ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, 'completed', ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?)
+      `).run(
+        payCode,
+        regId,
+        reg.student_id,
+        deltaPaid,
+        deltaPaid,
+        paymentMethod,
+        payType,
+        txnId,
+        paymentNotes || defaultReason,
+        req.user ? req.user.id : null,
+        actorName,
+        entryType,
+        paymentNotes || defaultReason,
+        req.user ? req.user.id : null
+      );
+      ledgerPaymentId = payStmt.lastInsertRowid;
+    }
+
+    const updated = db.prepare(`
+      SELECT r.id, r.registration_id, r.student_id, r.course_id, r.batch_id, r.batch_name,
+             r.total_amount, r.paid_amount, r.balance_amount, r.status,
+             s.first_name, s.last_name, s.email, s.student_id AS stu_code
+      FROM registrations r
+      JOIN students s ON r.student_id = s.id
+      WHERE r.id = ?
+    `).get(regId);
+
+    const stuName = `${reg.first_name || ''} ${reg.last_name || ''}`.trim() || reg.email;
+
+    logAudit(req, {
+      action: 'BATCH_STUDENT_FEE_UPDATED',
+      module: 'courses',
+      entityType: 'registration',
+      entityId: regId,
+      oldValues: { batch_id: batchId, total_amount: oldTotal, paid_amount: oldPaid, balance_amount: oldBalance },
+      newValues: { batch_id: batchId, total_amount: nextTotal, paid_amount: nextPaid, balance_amount: nextBalance, ledger_payment_id: ledgerPaymentId, notes: paymentNotes || null }
+    });
+
+    try {
+      Notification.notifyStudentByDbId(reg.student_id, {
+        actorUserId: req.user ? req.user.id : null,
+        actorName: 'Admin',
+        eventType: 'payment:updated',
+        title: `Fee Updated — ${reg.course_title}`,
+        message: `Admin updated your ${reg.course_title} (${batch.name}) fee summary: Total ₹${nextTotal.toLocaleString('en-IN')}, Paid ₹${nextPaid.toLocaleString('en-IN')}, Balance ₹${nextBalance.toLocaleString('en-IN')}.`,
+        targetUrl: '/student/payments'
+      });
+    } catch (_) {}
+
+    syncService.broadcast('payment:updated', {
+      registrationId: regId,
+      studentId: reg.student_id,
+      batchId,
+      courseId: reg.course_id,
+      totalAmount: nextTotal,
+      paidAmount: nextPaid,
+      balanceAmount: nextBalance,
+      paymentStatus: nextPaymentStatus,
+      message: `${stuName}'s fee updated: Total ₹${nextTotal}, Paid ₹${nextPaid}, Balance ₹${nextBalance}.`
+    });
+    syncService.broadcast('batch:updated', {
+      batchId,
+      registrationId: regId,
+      studentId: reg.student_id,
+      message: `Student fee updated inside batch "${batch.name}".`
+    });
+
+    flushDbToDisk();
+    return res.json({
+      success: true,
+      message: `Fee updated for ${stuName}: Total ₹${nextTotal.toLocaleString('en-IN')}, Paid ₹${nextPaid.toLocaleString('en-IN')}, Balance ₹${nextBalance.toLocaleString('en-IN')}.`,
+      data: updated
+    });
+  } catch (err) {
+    logger.error('updateBatchStudentFee error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to update student fee.' });
   }
 };
 

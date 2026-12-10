@@ -47,6 +47,43 @@ const staticOptions = {
 };
 
 app.use('/erp-assets', express.static(path.join(__dirname, 'public'), staticOptions));
+const { verifyAndGetUser, extractContextualToken } = require('./middleware/auth');
+function requireSyllabusAuth(req, res, next) {
+  try {
+    const cookies = req.cookies || {};
+    const candidates = [
+      extractContextualToken(req),
+      cookies.student_token,
+      cookies.employee_token,
+      cookies.admin_token,
+      cookies.token,
+      cookies.arox_token
+    ].filter(Boolean);
+    for (const tok of candidates) {
+      const user = verifyAndGetUser(tok);
+      if (user) {
+        req.user = user;
+        return next();
+      }
+    }
+  } catch (e) {}
+  const accept = String(req.headers.accept || '');
+  if (req.xhr || accept.includes('application/json')) {
+    return res.status(401).json({ success: false, message: 'Please log in to download the syllabus.', loginUrl: '/login.html' });
+  }
+  const ref = req.get('Referer') || '/training.html';
+  let returnTo = '/training.html';
+  try {
+    const u = new URL(ref, 'http://localhost');
+    if (u.pathname && u.pathname.charAt(0) === '/') returnTo = u.pathname + u.search;
+  } catch (e) {
+    if (typeof ref === 'string' && ref.charAt(0) === '/') returnTo = ref;
+  }
+  return res.redirect(`/login.html?reason=syllabus&returnTo=${encodeURIComponent(returnTo)}`);
+}
+
+const rootSyllabusDir = path.join(__dirname, '..', 'public', 'syllabus');
+app.use(['/syllabus', '/public/syllabus'], requireSyllabusAuth, express.static(rootSyllabusDir, staticOptions));
 app.use('/public', express.static(path.join(__dirname, 'public'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads'), staticOptions));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), staticOptions));
@@ -185,7 +222,7 @@ app.get('/api/students', apiAuthenticate, apiRoleGuard('admin', 'super_admin'), 
       name: formatDisplayName(s.first_name, s.last_name, 'Student'),
       department: s.department || 'N/A',
       collegeName: s.collegeName || 'N/A',
-      year: s.year || 'Final Year',
+      year: s.year || 'N/A',
       internship: s.internship || 'Internship Candidate',
       trainerName: s.trainerName || 'Arox Mentor',
       status: (s.student_status || 'active').toUpperCase(),

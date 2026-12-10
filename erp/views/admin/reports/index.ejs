@@ -18,7 +18,7 @@
         <% if (employees && employees.length > 0) { %>
           <% employees.forEach(emp => { %>
             <option value="<%= emp.id %>" <%= filters.employee_id == emp.id ? 'selected' : '' %>>
-              <%= emp.first_name %> <%= emp.last_name %> (<%= emp.designation || 'Staff' %>)
+              <%= emp.first_name %> <%= emp.last_name %><%= emp.designation ? (' (' + emp.designation + ')') : '' %>
             </option>
           <% }); %>
         <% } %>

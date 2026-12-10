@@ -91,7 +91,7 @@
       <table class="erp-table" id="registrationsTable">
         <thead>
           <tr>
-            <th>Registration ID / Date</th>
+            <th>Enrolled Date</th>
             <th>Student Profile</th>
             <th>Enrolled Program</th>
             <th>Status</th>
@@ -101,10 +101,9 @@
         <tbody>
           <% if (registrations && registrations.length > 0) { %>
             <% registrations.forEach(reg => { %>
-              <tr class="reg-row" data-search="<%= (reg.registration_id + ' ' + reg.first_name + ' ' + reg.last_name + ' ' + reg.email + ' ' + reg.course_title).toLowerCase() %>" data-status="<%= (reg.status || '').toLowerCase() %>">
+              <tr class="reg-row" data-search="<%= ((reg.first_name || '') + ' ' + (reg.last_name || '') + ' ' + (reg.email || '') + ' ' + (reg.course_title || '')).toLowerCase() %>" data-status="<%= (reg.status || '').toLowerCase() %>">
                 <td>
-                  <code style="font-family: monospace; font-weight: 700; color: #0f172a; background: #f1f5f9; padding: 3px 8px; border-radius: 4px;"><%= reg.registration_id %></code>
-                  <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px;">
+                  <div style="font-size: 0.85rem; font-weight: 600; color: #0f172a;">
                     <%= reg.created_at ? new Date(reg.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A' %>
                   </div>
                 </td>

@@ -405,7 +405,9 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
       err.statusCode = 404;
       throw err;
     }
-    assertEnrollmentNotInOtherBatch(db, reg, batch.id, payload.course_id || batch.course_id || reg.course_id);
+    if (!payload.allow_batch_transfer) {
+      assertEnrollmentNotInOtherBatch(db, reg, batch.id, payload.course_id || batch.course_id || reg.course_id);
+    }
   }
 
   let track = null;
@@ -474,6 +476,18 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
   const finalProgramType = payload.program_type && ['training', 'internship'].includes(String(payload.program_type).toLowerCase())
     ? String(payload.program_type).toLowerCase()
     : (batch && payload.sync_course && batch.program_type ? String(batch.program_type).toLowerCase() : (reg.program_type || 'training'));
+  const normalizeReqVal = (raw) => {
+    if (Array.isArray(raw)) {
+      return raw.map(v => String(v || '').trim()).filter(Boolean).join(', ') || null;
+    }
+    const clean = String(raw || '').trim();
+    return clean || null;
+  };
+  const finalRequirements = payload.requirements !== undefined
+    ? normalizeReqVal(payload.requirements)
+    : (batch && batch.requirements && String(batch.requirements).trim()
+        ? String(batch.requirements).trim()
+        : (reg.requirements || null));
 
   const prevTimingToStore = (reg.class_timing && finalTiming && String(reg.class_timing).trim() !== String(finalTiming).trim())
     ? reg.class_timing
@@ -495,6 +509,7 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
         prev_class_timing = ?,
         class_timing_changed_at = ?,
         classroom_location = ?,
+        class_available = COALESCE(?, class_available),
         mode = ?,
         start_date = ?,
         end_date = ?,
@@ -503,6 +518,7 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
         duration_mode = ?,
         requested_schedule_days = COALESCE(?, requested_schedule_days),
         confirmed_schedule_days = ?,
+        requirements = ?,
         status = ?,
         completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, CURRENT_TIMESTAMP) ELSE completed_at END,
         assignment_confirmed = 1,
@@ -521,6 +537,7 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
     prevTimingToStore,
     timingChangedAt,
     finalLocation || null,
+    payload.class_available !== undefined ? ((payload.class_available === 1 || payload.class_available === '1' || payload.class_available === true) ? 1 : 0) : (batch && batch.class_available !== undefined ? batch.class_available : null),
     finalMode,
     startDate,
     finalEndDate,
@@ -529,6 +546,7 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
     parsedDur.duration_mode || durationMode,
     requestedScheduleDays,
     confirmedScheduleDays,
+    finalRequirements,
     finalStatus,
     finalStatus,
     reg.id
@@ -539,6 +557,8 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
   }
 
   const updatedReg = db.prepare('SELECT * FROM registrations WHERE id = ?').get(reg.id);
+  const targetCourseRow = finalCourseId ? db.prepare('SELECT title FROM courses WHERE id = ?').get(finalCourseId) : null;
+  const effectiveCourseTitle = (targetCourseRow && targetCourseRow.title) || reg.course_title;
   const actorName = actorUser ? formatDisplayName(actorUser.first_name, actorUser.last_name, 'Admin') : 'Admin';
   const studentDisplay = formatDisplayName(reg.first_name, reg.last_name, reg.student_code);
 
@@ -548,7 +568,7 @@ function confirmAndAssignEnrollment({ db, registrationId, payload = {}, actorUse
       actorName,
       eventType: 'batch:assigned',
       title: 'Batch & Mentor Assigned',
-      message: `Your enrollment in "${reg.course_title}" is confirmed! Batch: ${finalBatchName || 'Assigned'}, Mentor: ${trainerName || 'TBA'}, Schedule: ${startDate} to ${finalEndDate}.`,
+      message: `Your enrollment in "${effectiveCourseTitle}" is confirmed! Batch: ${finalBatchName || 'Assigned'}, Mentor: ${trainerName || 'TBA'}, Schedule: ${startDate} to ${finalEndDate}.`,
       targetUrl: `/student/courses/${reg.id}`
     });
     if (trainerId) {
@@ -607,7 +627,7 @@ function reconcileExpiredEnrollmentsAndNotifyAdmins(db = getDb()) {
 
     let notifiedCount = 0;
     for (const row of expired) {
-      const marker = `[${row.registration_id}]`;
+      const marker = `[${row.registration_id || ('REG-' + row.id)}]`;
       const existingNotif = db.prepare(`
         SELECT id FROM notifications
         WHERE recipient_role = 'admin'
@@ -626,7 +646,7 @@ function reconcileExpiredEnrollmentsAndNotifyAdmins(db = getDb()) {
           eventType: 'duration:review_due',
           title: 'Program Duration Ended — Completion Review Required',
           message: `${sName} (${row.student_code}) reached individual end date (${row.effective_end_date}) for ${progTag} "${row.course_title}" [${feeNote}] ${marker}. Review attendance, fees, and project submissions before approving completion/certificates.`,
-          targetUrl: `/admin/registrations/${row.id}`
+          targetUrl: '/admin/enrollments'
         });
         try {
           syncService.broadcast('duration:review_due', {

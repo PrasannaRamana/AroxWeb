@@ -88,7 +88,7 @@ router.get('/:id/students', (req, res) => {
  */
 router.post('/', (req, res) => {
   try {
-    const { code, referrer_name, referrer_email, discount_percent, max_uses, is_active } = req.body;
+    const { code, referrer_name, referrer_email, referrer_type, employee_id, discount_percent, max_uses, is_active } = req.body;
     if (!code || !referrer_name) {
       return res.status(400).json({ success: false, message: 'Code and Referrer Name are required.' });
     }
@@ -102,6 +102,8 @@ router.post('/', (req, res) => {
       code: cleanCode,
       referrer_name,
       referrer_email,
+      referrer_type,
+      employee_id: employee_id ? parseInt(employee_id, 10) : null,
       discount_percent: discount_percent !== undefined ? parseFloat(discount_percent) : 0,
       max_uses: max_uses !== undefined ? parseInt(max_uses, 10) : 0,
       is_active: is_active !== undefined ? (is_active ? 1 : 0) : 1

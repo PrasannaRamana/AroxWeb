@@ -34,6 +34,7 @@ const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     let folder = 'documents';
     if (file.fieldname === 'photo') folder = 'photos';
+    else if (file.fieldname === 'qr_image') folder = 'qr';
     else if (file.fieldname === 'submission') folder = 'submissions';
     else if (file.fieldname === 'certificate') folder = 'certificates';
     else if (file.fieldname === 'receipt' || file.fieldname === 'payment_proof' || file.fieldname === 'screenshot') folder = 'receipts';
@@ -72,7 +73,7 @@ const fileFilter = (req, file, cb) => {
   };
 
   const ext = path.extname(file.originalname).toLowerCase().slice(1);
-  const fieldType = file.fieldname === 'photo' ? 'photo' : 
+  const fieldType = (file.fieldname === 'photo' || file.fieldname === 'qr_image') ? 'photo' : 
                     file.fieldname === 'submission' ? 'submission' : 
                     (file.fieldname === 'receipt' || file.fieldname === 'payment_proof' || file.fieldname === 'screenshot') ? 'receipt' : 'document';
 
@@ -162,5 +163,6 @@ function uploadTaskDocOptional(req, res, next) {
 upload.uploadProof = uploadProof;
 upload.uploadTaskDoc = uploadTaskDoc;
 upload.uploadTaskDocOptional = uploadTaskDocOptional;
+upload.baseUploadDir = baseUploadDir;
 
 module.exports = upload;

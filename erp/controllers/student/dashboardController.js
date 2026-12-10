@@ -37,6 +37,7 @@ function getStudentOverviewEnrollments(db, studentId, serverToday = batchService
            r.start_date, r.end_date, r.assignment_confirmed,
            r.trainer_id as reg_trainer_id, r.trainer_name as reg_trainer_name,
            r.class_timing as reg_class_timing, r.classroom_location as reg_classroom_location,
+           r.class_available as reg_class_available, r.trainer_available_today as reg_trainer_available_today, r.trainer_status_note as reg_trainer_status_note,
            dt.label as track_label, dt.duration_days as track_duration_days,
            b.name as b_name, b.batch_code, b.trainer_id as batch_trainer_id, b.trainer_name as batch_trainer_name,
            b.class_timing as batch_class_timing, b.prev_class_timing as batch_prev_class_timing, b.class_timing_changed_at as batch_class_timing_changed_at,
@@ -118,11 +119,13 @@ function getStudentOverviewEnrollments(db, studentId, serverToday = batchService
 
     const effClassAvailRaw = c.batch_id && c.batch_class_available !== undefined && c.batch_class_available !== null
       ? c.batch_class_available
-      : c.class_available;
+      : (c.reg_class_available !== undefined && c.reg_class_available !== null ? c.reg_class_available : c.class_available);
     const effTrainerAvailRaw = c.batch_id && c.batch_trainer_available_today !== undefined && c.batch_trainer_available_today !== null
       ? c.batch_trainer_available_today
-      : c.trainer_available_today;
-    const effStatusNote = (c.batch_id && c.batch_trainer_status_note) ? c.batch_trainer_status_note : (c.trainer_status_note || '');
+      : (c.reg_trainer_available_today !== undefined && c.reg_trainer_available_today !== null ? c.reg_trainer_available_today : c.trainer_available_today);
+    const effStatusNote = (c.batch_id && c.batch_trainer_status_note)
+      ? c.batch_trainer_status_note
+      : (c.reg_trainer_status_note || c.trainer_status_note || '');
 
     const todayOverride = resolveOverrideForDate(db, {
       registrationId: c.id,

@@ -48,20 +48,16 @@ async function applyPasswordUpdate(userId, newPassword, options = {}) {
   const current = db.prepare('SELECT id, email, role_id, COALESCE(token_version, 0) as tv FROM users WHERE id = ?').get(userId);
   const nextTv = Number((current && current.tv) || 0) + 1;
 
-  if (options.clearResetToken) {
-    db.prepare(`
-      UPDATE users
-      SET password_hash = ?, password_changed = 1, token_version = ?,
-          reset_token = NULL, reset_token_expires = NULL, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).run(newHash, nextTv, userId);
-  } else {
-    db.prepare(`
-      UPDATE users
-      SET password_hash = ?, password_changed = 1, token_version = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).run(newHash, nextTv, userId);
-  }
+  db.prepare(`
+    UPDATE users
+    SET password_hash = ?,
+        password_changed = 1,
+        token_version = ?,
+        reset_token = NULL,
+        reset_token_expires = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).run(newHash, nextTv, userId);
 
   flushDbToDisk();
   return { nextTv, newHash };
@@ -162,13 +158,20 @@ const authController = {
         } catch (e) {}
       }
 
+      const requiresOnboarding = Boolean(
+        roleName === 'student' &&
+        !isUserAdmin &&
+        !isUserEmp &&
+        (!student || Number(student.profile_completed || 0) !== 1)
+      );
+
       let redirectUrl = '/student/dashboard';
       if (isUserAdmin && requestedRole !== 'employee') {
         redirectUrl = '/admin/dashboard';
       } else if (isUserEmp || (isUserAdmin && requestedRole === 'employee')) {
         redirectUrl = '/employee/dashboard';
       } else if (roleName === 'student') {
-        redirectUrl = '/student/dashboard';
+        redirectUrl = requiresOnboarding ? '/student/onboarding' : '/student/dashboard';
       }
 
       const fullName = formatDisplayName(user.first_name, user.last_name, user.email ? user.email.split('@')[0] : 'AROX User');
@@ -178,6 +181,7 @@ const authController = {
         success: true,
         message: 'Login successful!',
         redirectUrl,
+        requiresOnboarding,
         data: {
           token,
           user: {
@@ -189,6 +193,8 @@ const authController = {
             name: fullName,
             photo,
             referral_code: user.referral_code || null,
+            requiresOnboarding,
+            profile_completed: student ? Number(student.profile_completed || 0) : 1,
             student
           }
         }
@@ -318,6 +324,13 @@ const authController = {
         if (validRefRowId) {
           try { db.prepare('UPDATE referrals SET times_used = COALESCE(times_used, 0) + 1 WHERE id = ?').run(validRefRowId); } catch (e) {}
         }
+        const hasPersonalAndCollege = Boolean(
+          req.body.college && String(req.body.college).trim() &&
+          req.body.university && String(req.body.university).trim() &&
+          req.body.degree && String(req.body.degree).trim() &&
+          req.body.department && String(req.body.department).trim() &&
+          req.body.gender && String(req.body.gender).trim()
+        );
         try {
           student = Student.create({
             user_id: user.id,
@@ -327,21 +340,22 @@ const authController = {
             last_name,
             email,
             phone: phone || 'N/A',
-            gender: 'other',
+            gender: req.body.gender ? String(req.body.gender).toLowerCase() : null,
             dob: null,
             address: '',
             city: '',
             state: '',
             pincode: '',
-            college: req.body.college || 'AROX Tech Academy',
-            university: '',
-            degree: 'B.Tech / Professional',
-            department: req.body.department || 'Computer Science & Engineering',
-            year_of_study: 'Final Year',
-            graduation_year: new Date().getFullYear().toString(),
+            college: req.body.college || '',
+            university: req.body.university || '',
+            degree: req.body.degree || '',
+            department: req.body.department || '',
+            year_of_study: req.body.year_of_study || '',
+            graduation_year: req.body.graduation_year || '',
             roll_number: '',
             referred_by: referredBy,
-            referral_code: normalizedRefCode
+            referral_code: normalizedRefCode,
+            profile_completed: hasPersonalAndCollege ? 1 : 0
           });
           if (referredBy) {
             try {
@@ -413,31 +427,41 @@ const authController = {
         } catch (sSyncErr) {}
       }
 
-      const token = signUserToken(user, roleName, 0);
+      const skipAutoLogin = Boolean(req.body.skipAutoLogin || req.body.fromLoginUi || req.body.requiresLogin);
+      const token = skipAutoLogin ? null : signUserToken(user, roleName, 0);
 
-      const cookieOpts = getCookieOpts();
-      res.cookie('token', token, cookieOpts);
-      if (roleName === 'employee') {
-        res.cookie('employee_token', token, cookieOpts);
-      } else {
-        res.cookie('student_token', token, cookieOpts);
+      if (!skipAutoLogin && token) {
+        const cookieOpts = getCookieOpts();
+        res.cookie('token', token, cookieOpts);
+        if (roleName === 'employee') {
+          res.cookie('employee_token', token, cookieOpts);
+        } else {
+          res.cookie('student_token', token, cookieOpts);
+        }
       }
 
       try { require('../config/database').flushDbToDisk(); } catch (_) {}
 
-      let redirectUrl = '/student/dashboard';
-      if (roleId === 1 || roleId === 2 || ['admin', 'super_admin'].includes(roleName)) {
-        redirectUrl = '/admin/dashboard';
-      } else if (roleId === 4 || ['employee', 'trainer', 'staff'].includes(roleName)) {
-        redirectUrl = '/employee/dashboard';
+      let redirectUrl = skipAutoLogin ? '/login' : '/student/dashboard';
+      if (!skipAutoLogin) {
+        if (roleId === 1 || roleId === 2 || ['admin', 'super_admin'].includes(roleName)) {
+          redirectUrl = '/admin/dashboard';
+        } else if (roleId === 4 || ['employee', 'trainer', 'staff'].includes(roleName)) {
+          redirectUrl = '/employee/dashboard';
+        } else if (roleName === 'student' && (!student || Number(student.profile_completed || 0) !== 1)) {
+          redirectUrl = '/student/onboarding';
+        }
       }
 
       res.status(201).json({
         success: true,
-        message: 'Account created successfully!',
+        message: skipAutoLogin
+          ? 'Account created successfully! Please log in with your email and password.'
+          : 'Account created successfully!',
+        requiresLogin: skipAutoLogin,
         redirectUrl,
         data: {
-          token,
+          ...(token ? { token } : {}),
           user: {
             id: user.id,
             email: user.email,
@@ -446,6 +470,7 @@ const authController = {
             last_name,
             name: formatDisplayName(first_name, last_name, email),
             referral_code: user.referral_code || null,
+            profile_completed: student ? Number(student.profile_completed || 0) : 1,
             student
           }
         }
@@ -461,37 +486,66 @@ const authController = {
    */
   async forgotPassword(req, res) {
     try {
-      const { email } = req.body;
+      const rawEmail = String((req.body && req.body.email) || '').trim().toLowerCase();
 
-      if (!email) {
+      if (!rawEmail) {
         return res.status(400).json({
           success: false,
           message: 'Email is required.'
         });
       }
 
-      const user = User.findByEmail(email);
+      const user = User.findByEmail(rawEmail);
 
       // Always return success (don't reveal if email exists)
       if (!user) {
         return res.json({
           success: true,
-          message: 'If an account exists with that email, you will receive a password reset link.'
+          message: 'If an account exists with that email, a password reset request has been sent to Admin.'
         });
       }
 
       // Generate reset token
       const crypto = require('crypto');
       const resetToken = crypto.randomBytes(32).toString('hex');
-      const expires = new Date(Date.now() + 3600000).toISOString(); // 1 hour
+      const expires = new Date(Date.now() + 3600000).toString ? new Date(Date.now() + 3600000).toISOString() : '';
 
       User.setResetToken(user.id, resetToken, expires);
 
-      logger.info(`🔑 Password reset token for ${email}: ${resetToken}`);
+      try {
+        const { getDb } = require('../config/database');
+        const db = getDb();
+        const studentRow = db.prepare(
+          'SELECT id, student_id, first_name, last_name FROM students WHERE (user_id = ? OR LOWER(TRIM(email)) = LOWER(TRIM(?))) AND deleted_at IS NULL LIMIT 1'
+        ).get(user.id, rawEmail);
+
+        const displayName = formatDisplayName(
+          studentRow ? studentRow.first_name : user.first_name,
+          studentRow ? studentRow.last_name : user.last_name,
+          rawEmail
+        );
+        const targetUrl = studentRow ? `/admin/students/${studentRow.id}` : '/admin/employees';
+        const msgText = studentRow
+          ? `Student ${displayName} (${studentRow.student_id || rawEmail}) requested a password reset. Open profile to change password.`
+          : `User ${displayName} (${rawEmail}) requested a password reset. Open directory to update password.`;
+
+        Notification.notifyAdmins({
+          actorUserId: user.id,
+          actorName: displayName,
+          eventType: 'security:forgot_password',
+          title: 'Password Reset Request',
+          message: msgText,
+          targetUrl
+        });
+      } catch (notifErr) {
+        logger.error('Failed to notify admins of forgot-password request:', notifErr);
+      }
+
+      logger.info(`🔑 Password reset request sent to Admin for ${rawEmail}`);
 
       res.json({
         success: true,
-        message: 'If an account exists with that email, you will receive a password reset link.'
+        message: 'If an account exists with that email, a password reset request has been sent to Admin.'
       });
     } catch (error) {
       logger.error('Forgot password error:', error);
@@ -509,7 +563,7 @@ const authController = {
       if (!resetToken || !newPassword) {
         return res.status(400).json({ success: false, message: 'Reset token and new password are required.' });
       }
-      if (newPassword.length < 6) {
+      if (!String(newPassword).trim() || newPassword.length < 6) {
         return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
       }
 
@@ -552,7 +606,11 @@ const authController = {
       const studentDisplay = student ? formatDisplayName(student.first_name, student.last_name, '') : '';
       const fullName = formatDisplayName(user.first_name, user.last_name, studentDisplay || (user.email ? user.email.split('@')[0] : 'AROX User'));
       const roleLower = (user.role_name || 'student').toLowerCase();
-      let dashboardUrl = '/student/dashboard';
+      const requiresOnboarding = Boolean(
+        roleLower === 'student' &&
+        (!student || Number(student.profile_completed || 0) !== 1)
+      );
+      let dashboardUrl = requiresOnboarding ? '/student/onboarding' : '/student/dashboard';
       let displayRole = 'Student';
       if (['admin', 'super_admin'].includes(roleLower)) {
         dashboardUrl = '/admin/dashboard';
@@ -575,6 +633,8 @@ const authController = {
           referral_code: user.referral_code || null,
           displayRole,
           dashboardUrl,
+          requiresOnboarding,
+          profile_completed: student ? Number(student.profile_completed || 0) : 1,
           student
         }
       });
@@ -593,7 +653,7 @@ const authController = {
       if (!current_password || !new_password) {
         return res.status(400).json({ success: false, message: 'Current password and new password are required.' });
       }
-      if (String(new_password).length < 6) {
+      if (!String(new_password).trim() || String(new_password).length < 6) {
         return res.status(400).json({ success: false, message: 'New password must be at least 6 characters long.' });
       }
 
@@ -626,13 +686,18 @@ const authController = {
         res.cookie('student_token', refreshedToken, cookieOpts);
       }
       if (req.cookies && req.cookies.token) {
-        res.cookie('token', refreshedToken, cookieOpts);
+        try {
+          const decodedGen = jwt.verify(req.cookies.token, authConfig.secret);
+          if (decodedGen && Number(decodedGen.id) === Number(user.id)) {
+            res.cookie('token', refreshedToken, cookieOpts);
+          }
+        } catch (_) {}
       }
 
       res.json({
         success: true,
         message: 'Password changed successfully!',
-        data: { token: refreshedToken }
+        data: { token: refreshedToken, userId: user.id, role: roleName }
       });
     } catch (error) {
       logger.error('changePassword error:', error);

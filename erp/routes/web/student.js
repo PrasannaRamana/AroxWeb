@@ -15,6 +15,51 @@ const reviewsController = require('../../controllers/student/reviewsController')
 router.use(authenticate);
 router.use(roleGuard('student', 'admin', 'super_admin'));
 
+function sanitizeReturnTo(raw) {
+  const s = String(raw || '').trim();
+  if (s && s.startsWith('/') && !s.startsWith('//')) return s;
+  return '/student/dashboard';
+}
+
+// First-login Onboarding (Personal & College Information)
+router.get('/onboarding', (req, res) => {
+  const { getDb } = require('../../config/database');
+  const db = getDb();
+  const returnTo = sanitizeReturnTo(req.query.returnTo);
+  if (req.user.role !== 'student') {
+    return res.redirect(returnTo);
+  }
+  const student = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+  if (student && Number(student.profile_completed || 0) === 1) {
+    return res.redirect(returnTo);
+  }
+  return res.render('student/onboarding', {
+    layout: false,
+    title: 'Complete Your Profile | AROX Student Portal',
+    user: req.user,
+    student: student || null,
+    returnTo
+  });
+});
+
+// Enforce onboarding completion on browser navigation before entering dashboard/pages
+router.use((req, res, next) => {
+  if (req.user && req.user.role === 'student' && !req.headers.authorization) {
+    try {
+      const { getDb } = require('../../config/database');
+      const db = getDb();
+      const student = db.prepare('SELECT id, profile_completed FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+      if (student && Number(student.profile_completed || 0) !== 1) {
+        const targetBack = (req.originalUrl && req.originalUrl.startsWith('/student/') && !req.originalUrl.startsWith('/student/onboarding'))
+          ? `?returnTo=${encodeURIComponent(req.originalUrl)}`
+          : '';
+        return res.redirect(`/student/onboarding${targetBack}`);
+      }
+    } catch (_) {}
+  }
+  next();
+});
+
 // 0. Overview Dashboard
 router.get('/', (req, res) => res.redirect('/student/dashboard'));
 router.get('/dashboard', dashboardController.index);

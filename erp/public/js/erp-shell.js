@@ -161,30 +161,54 @@
       });
     })();
 
-    // ── Per-Role Isolated Logout Storage Cleanup ─────────────────────────────
+    // ── Per-Role Isolated Logout Storage Cleanup & Website Door Animation ───
+    function clearRoleLogoutStorage(form) {
+      var roleInput = form.querySelector('input[name="role"]');
+      var r = String((roleInput && roleInput.value) || '').toLowerCase().trim();
+      try {
+        if (r === 'admin' || r === 'super_admin') {
+          localStorage.removeItem('arox_token_admin');
+        } else if (['employee', 'trainer', 'staff'].indexOf(r) !== -1) {
+          localStorage.removeItem('arox_token_employee');
+        } else if (r === 'student') {
+          localStorage.removeItem('arox_token_student');
+        }
+        var genericRole = String(localStorage.getItem('arox_role') || '').toLowerCase().trim();
+        var matchesGeneric = !r
+          || (r === 'student' && genericRole === 'student')
+          || ((r === 'admin' || r === 'super_admin') && ['admin', 'super_admin'].indexOf(genericRole) !== -1)
+          || (['employee', 'trainer', 'staff'].indexOf(r) !== -1 && ['employee', 'trainer', 'staff'].indexOf(genericRole) !== -1);
+        if (matchesGeneric) {
+          localStorage.removeItem('arox_user');
+          localStorage.removeItem('arox_token');
+          localStorage.removeItem('arox_role');
+        }
+      } catch (e) {}
+    }
+
     document.querySelectorAll('form[action="/api/auth/logout"]').forEach(function (form) {
+      var animBtn = form.querySelector('.arox-logout-btn');
+      if (animBtn) {
+        animBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (animBtn.dataset.animating === '1') return;
+          animBtn.dataset.animating = '1';
+          var reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (reduced) {
+            clearRoleLogoutStorage(form);
+            HTMLFormElement.prototype.submit.call(form);
+            return;
+          }
+          animBtn.classList.add('is-animating');
+          setTimeout(function () {
+            clearRoleLogoutStorage(form);
+            HTMLFormElement.prototype.submit.call(form);
+          }, 1820);
+        });
+      }
       form.addEventListener('submit', function () {
-        var roleInput = form.querySelector('input[name="role"]');
-        var r = String((roleInput && roleInput.value) || '').toLowerCase().trim();
-        try {
-          if (r === 'admin' || r === 'super_admin') {
-            localStorage.removeItem('arox_token_admin');
-          } else if (['employee', 'trainer', 'staff'].indexOf(r) !== -1) {
-            localStorage.removeItem('arox_token_employee');
-          } else if (r === 'student') {
-            localStorage.removeItem('arox_token_student');
-          }
-          var genericRole = String(localStorage.getItem('arox_role') || '').toLowerCase().trim();
-          var matchesGeneric = !r
-            || (r === 'student' && genericRole === 'student')
-            || ((r === 'admin' || r === 'super_admin') && ['admin', 'super_admin'].indexOf(genericRole) !== -1)
-            || (['employee', 'trainer', 'staff'].indexOf(r) !== -1 && ['employee', 'trainer', 'staff'].indexOf(genericRole) !== -1);
-          if (matchesGeneric) {
-            localStorage.removeItem('arox_user');
-            localStorage.removeItem('arox_token');
-            localStorage.removeItem('arox_role');
-          }
-        } catch (e) {}
+        clearRoleLogoutStorage(form);
       });
     });
 
@@ -555,8 +579,56 @@
       var panelRole = normalizeNotifRole(wrapper.getAttribute('data-user-role') || '');
       var currentNotifications = [];
       var currentPageCounts = {};
-      var didAutoMarkCurrentPage = false;
+      var didAckCurrentPage = false;
       var openedPageBucket = canonicalNavPath(window.location.pathname);
+      var visitedStoreKey = 'arox_visited_page_notifs_' + panelRole + '_' + (panelUserId || 'u');
+
+      function loadVisitedNotifIds() {
+        try {
+          var raw = localStorage.getItem(visitedStoreKey);
+          var arr = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(arr)) return new Set(arr.map(String));
+        } catch (e) {}
+        return new Set();
+      }
+
+      function saveVisitedNotifIds(set) {
+        try {
+          var arr = Array.from(set).slice(-300);
+          localStorage.setItem(visitedStoreKey, JSON.stringify(arr));
+        } catch (e) {}
+      }
+
+      function acknowledgeVisitedPageBucket(items, bucket) {
+        if (!bucket || !Array.isArray(items) || items.length === 0) return;
+        var visitedSet = loadVisitedNotifIds();
+        var changed = false;
+        items.forEach(function (n) {
+          if (n && n.id !== undefined && canonicalNavPath(n.target_url) === bucket) {
+            var key = String(n.id);
+            if (!visitedSet.has(key)) {
+              visitedSet.add(key);
+              changed = true;
+            }
+          }
+        });
+        if (changed) saveVisitedNotifIds(visitedSet);
+      }
+
+      function computeVisiblePageCounts(items, serverPageCounts) {
+        var visitedSet = loadVisitedNotifIds();
+        if (Array.isArray(items) && items.length > 0) {
+          var counts = {};
+          items.forEach(function (n) {
+            if (!n) return;
+            if (n.id !== undefined && visitedSet.has(String(n.id))) return;
+            var key = canonicalNavPath(n.target_url);
+            if (key) counts[key] = (counts[key] || 0) + 1;
+          });
+          return counts;
+        }
+        return (serverPageCounts && typeof serverPageCounts === 'object') ? serverPageCounts : {};
+      }
 
       function updateBadge(count, pageCounts) {
         var unread = Math.max(0, Number(count) || 0);
@@ -582,23 +654,28 @@
         updateNavBadges(currentPageCounts, panelRole);
       }
 
-      function markWatchedAndNavigate(notif) {
+      async function markWatchedAndNavigate(notif) {
         currentNotifications = currentNotifications.filter(function (n) { return n.id !== notif.id; });
-        var nextCounts = computePageCounts(currentNotifications);
+        var nextCounts = computeVisiblePageCounts(currentNotifications);
         updateBadge(currentNotifications.length, nextCounts);
         renderList(currentNotifications);
-        menu.classList.remove('open');
-        trigger.setAttribute('aria-expanded', 'false');
 
         var target = (notif.target_url && typeof notif.target_url === 'string' && notif.target_url.charAt(0) === '/')
           ? notif.target_url
           : '';
-        fetch('/api/notifications/' + encodeURIComponent(notif.id) + '/read', {
-          method: 'POST',
-          keepalive: true
-        }).catch(function () {});
+        try {
+          await Promise.race([
+            fetch('/api/notifications/' + encodeURIComponent(notif.id) + '/read', {
+              method: 'POST',
+              keepalive: true
+            }).catch(function () {}),
+            new Promise(function (resolve) { setTimeout(resolve, 250); })
+          ]);
+        } catch (e) {}
 
         if (!target) return;
+        menu.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
         if (window.AroxSync && typeof window.AroxSync.close === 'function') {
           window.AroxSync.close();
         }
@@ -650,47 +727,26 @@
         });
       }
 
-      function applyNotificationPayload(data, shouldRenderList) {
+      function applyNotificationPayload(data, shouldRenderList, ackCurrentPage) {
         var items = Array.isArray(data.notifications) ? data.notifications : [];
+        if (ackCurrentPage && !didAckCurrentPage && openedPageBucket) {
+          didAckCurrentPage = true;
+          acknowledgeVisitedPageBucket(items, openedPageBucket);
+        }
         var unread = typeof data.unreadCount === 'number' ? data.unreadCount : items.length;
-        var pageCounts = (data.pageCounts && typeof data.pageCounts === 'object') ? data.pageCounts : computePageCounts(items);
+        var pageCounts = computeVisiblePageCounts(items, data.pageCounts);
         updateBadge(unread, pageCounts);
         if (shouldRenderList || menu.classList.contains('open')) {
           renderList(items);
         }
       }
 
-      function loadUnwatchedNotifications(shouldRenderList, allowAutoMarkOpenPage) {
+      function loadUnwatchedNotifications(shouldRenderList, ackCurrentPage) {
         return fetch('/api/notifications')
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.success) return;
-            var counts = (data.pageCounts && typeof data.pageCounts === 'object')
-              ? data.pageCounts
-              : computePageCounts(data.notifications || []);
-
-            if (allowAutoMarkOpenPage && !didAutoMarkCurrentPage) {
-              didAutoMarkCurrentPage = true;
-              if (openedPageBucket && Number(counts[openedPageBucket] || 0) > 0) {
-                return fetch('/api/notifications/mark-page-read', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ path: openedPageBucket })
-                })
-                  .then(function (r2) { return r2.json(); })
-                  .then(function (markedData) {
-                    if (markedData && markedData.success) {
-                      applyNotificationPayload(markedData, shouldRenderList);
-                    } else {
-                      applyNotificationPayload(data, shouldRenderList);
-                    }
-                  })
-                  .catch(function () {
-                    applyNotificationPayload(data, shouldRenderList);
-                  });
-              }
-            }
-            applyNotificationPayload(data, shouldRenderList);
+            applyNotificationPayload(data, shouldRenderList, ackCurrentPage);
           })
           .catch(function () {
             if (menu.classList.contains('open') && currentNotifications.length === 0) {
@@ -716,6 +772,7 @@
           e.stopPropagation();
           fetch('/api/notifications/read-all', { method: 'POST', keepalive: true })
             .then(function () {
+              try { localStorage.removeItem(visitedStoreKey); } catch (err) {}
               currentNotifications = [];
               updateBadge(0, {});
               renderList([]);
@@ -747,16 +804,17 @@
         if (window.AroxSync && typeof window.AroxSync.isConnected === 'function' && window.AroxSync.isConnected()) {
           return;
         }
-        loadUnwatchedNotifications(false, false);
+        loadUnwatchedNotifications(false);
       }, 15000);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden && !(window.AroxSync && typeof window.AroxSync.isConnected === 'function' && window.AroxSync.isConnected())) {
-          loadUnwatchedNotifications(false, false);
+          loadUnwatchedNotifications(false);
         }
       });
     });
 
     document.addEventListener('click', function (e) {
+      if (document.querySelector('.arox-logout-btn[data-animating="1"]')) return;
       document.querySelectorAll('.erp-profile-wrapper').forEach(function (wrapper) {
         if (!wrapper.contains(e.target)) {
           var menu = wrapper.querySelector('.erp-profile-dropdown');
@@ -1119,15 +1177,13 @@
         modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;align-items:center;justify-content:center;padding:16px;';
         modal.innerHTML =
           '<div style="background:#FFFFFF;border-radius:12px;width:100%;max-width:440px;padding:24px;box-shadow:0 20px 30px -8px rgba(15,23,42,0.25);">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
               '<h3 style="margin:0;font-size:18px;font-weight:750;color:#0F172A;">Reset Account Password</h3>' +
               '<button type="button" id="aroxResetModalCloseBtn" style="border:none;background:transparent;font-size:20px;cursor:pointer;color:#64748B;">&times;</button>' +
             '</div>' +
-            '<p id="aroxResetTargetInfo" style="font-size:12.5px;color:#475569;margin:0 0 14px 0;"></p>' +
             '<form id="aroxAdminResetPassForm">' +
               '<div style="margin-bottom:12px;">' +
-                '<label style="display:block;font-size:12px;font-weight:700;color:#0F172A;margin-bottom:5px;">New Password (leave blank to auto-generate temp password)</label>' +
-                '<input type="password" id="aroxResetNewPassInput" minlength="6" placeholder="Min. 6 characters or leave blank" class="erp-input" style="font-size:13px;width:100%;">' +
+                '<input type="password" id="aroxResetNewPassInput" minlength="6" placeholder="New Password" aria-label="New Password" class="erp-input" style="font-size:13px;width:100%;">' +
               '</div>' +
               '<div id="aroxResetResultBox" style="display:none;padding:12px;background:#EFF6FF;border:1px dashed #93C5FD;border-radius:8px;margin-bottom:12px;font-size:12.5px;color:#0F172A;"></div>' +
               '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
@@ -1167,7 +1223,6 @@
         });
       }
       modal.dataset.endpoint = endpoint || '';
-      modal.querySelector('#aroxResetTargetInfo').textContent = 'Target: ' + (targetName || 'User') + (targetEmail ? ' (' + targetEmail + ')' : '') + '. Existing passwords are never revealed; active sessions will be logged out.';
       modal.querySelector('#aroxResetNewPassInput').value = '';
       var rBoxEl = modal.querySelector('#aroxResetResultBox');
       rBoxEl.style.display = 'none';
@@ -1176,5 +1231,104 @@
       modal.style.display = 'flex';
       enhancePasswordInputs();
     };
+
+    // ── Ensure ERP tables (including task cards) support clean horizontal scrolling without floating bars ──
+    function initTableHorizontalScrollBars() {
+      var mainEl = document.querySelector('.erp-main') || document.body;
+
+      function ensureScrollHost(table) {
+        if (!table || table.closest('.certificate-sheet, .erp-doc-sheet')) return null;
+        var host = table.closest('.erp-table-container, .erp-table-responsive, .catalogue-table-wrap, .erp-table-scroll-host');
+        if (!host) {
+          var parent = table.parentElement;
+          if (!parent) return null;
+          if (parent.classList.contains('erp-card')) {
+            host = document.createElement('div');
+            host.className = 'erp-table-scroll-host';
+            parent.insertBefore(host, table);
+            host.appendChild(table);
+          } else {
+            host = parent;
+            host.classList.add('erp-table-scroll-host');
+          }
+        }
+        return host;
+      }
+
+      function scanTables() {
+        document.querySelectorAll('.erp-table-hscroll-bar').forEach(function (staleBar) {
+          staleBar.remove();
+        });
+        mainEl.querySelectorAll('table').forEach(function (tbl) {
+          ensureScrollHost(tbl);
+        });
+      }
+
+      scanTables();
+      window.refreshTableScrollBars = function () { scanTables(); };
+
+      if (typeof MutationObserver !== 'undefined') {
+        var pendingScan = false;
+        var mo = new MutationObserver(function () {
+          if (pendingScan) return;
+          pendingScan = true;
+          requestAnimationFrame(function () {
+            pendingScan = false;
+            scanTables();
+          });
+        });
+        mo.observe(mainEl, { childList: true, subtree: true });
+      }
+    }
+    initTableHorizontalScrollBars();
+
+    function initErpTenDigitPhoneInputs() {
+      var phoneSelector = [
+        'input[type="tel"]',
+        'input[name="phone"]',
+        'input[name="whatsapp"]',
+        'input[name="whatsapp_no"]',
+        'input[id*="Phone" i]',
+        'input[id*="phone" i]',
+        'input[id*="mobile" i]'
+      ].join(',');
+
+      function clampPhoneValue(el) {
+        if (!el || el.readOnly || el.disabled || el.id === 'phoneCode') return;
+        var raw = String(el.value || '');
+        var cleaned = raw.replace(/^\+?91[\s-]*/, '');
+        var digits = cleaned.replace(/\D/g, '').slice(0, 10);
+        if (raw !== digits) el.value = digits;
+      }
+
+      function bindPhoneInput(el) {
+        if (!el || el.tagName !== 'INPUT' || el.id === 'phoneCode') return;
+        el.setAttribute('maxlength', '10');
+        el.setAttribute('inputmode', 'numeric');
+        el.setAttribute('pattern', '[0-9]{10}');
+        clampPhoneValue(el);
+        if (el.dataset.aroxPhone10Bound) return;
+        el.dataset.aroxPhone10Bound = '1';
+        el.addEventListener('input', function () {
+          var raw = String(el.value || '');
+          var digits = raw.replace(/\D/g, '').slice(0, 10);
+          if (raw !== digits) el.value = digits;
+        });
+        el.addEventListener('paste', function () {
+          setTimeout(function () { clampPhoneValue(el); }, 0);
+        });
+      }
+
+      function scanPhoneInputs() {
+        document.querySelectorAll(phoneSelector).forEach(bindPhoneInput);
+      }
+
+      scanPhoneInputs();
+      if (typeof MutationObserver !== 'undefined') {
+        var phoneMo = new MutationObserver(function () { scanPhoneInputs(); });
+        phoneMo.observe(document.body, { childList: true, subtree: true });
+      }
+    }
+    initErpTenDigitPhoneInputs();
   });
 })();

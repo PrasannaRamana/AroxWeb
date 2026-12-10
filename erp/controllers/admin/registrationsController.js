@@ -13,6 +13,7 @@ exports.internshipsIndex = (req, res) => {
         s.first_name, s.last_name, s.email, s.phone, s.college, s.department, s.degree, s.year_of_study,
         c.title as course_title, c.batch_name as course_batch, c.duration as course_duration, c.price as course_price,
         c.mode as course_mode, c.category as course_category, c.schedule_days as course_schedule_days,
+        c.class_available as course_class_available, c.trainer_available_today as course_trainer_available_today, c.trainer_status_note as course_trainer_status_note,
         b.id as resolved_batch_id, b.name as assigned_batch_name, b.batch_code as assigned_batch_code,
         b.schedule_days as batch_schedule_days, b.class_timing as batch_class_timing,
         b.trainer_name as batch_trainer_name, b.mode as batch_mode, b.status as batch_status, b.fee as batch_fee,
@@ -69,7 +70,7 @@ exports.internshipsIndex = (req, res) => {
       layout: 'layouts/admin',
       title: 'Enrollments & Batches | AROX ERP',
       pageTitle: 'Enrollments',
-      currentPath: req.path === '/enrollments' ? '/admin/enrollments' : (req.path === '/registrations' ? '/admin/registrations' : '/admin/internships'),
+      currentPath: req.path === '/enrollments' ? '/admin/enrollments' : '/admin/internships',
       initialTypeFilter: String(req.query.type || req.query.program_type || 'all').toLowerCase(),
       initialTab: String(req.query.tab || '').toLowerCase() === 'batches' ? 'batches' : 'courses',
       user: req.user,
@@ -122,78 +123,6 @@ exports.index = (req, res) => {
   }
 };
 
-exports.show = (req, res) => {
-  try {
-    const { id } = req.params;
-    const db = getDb();
-    
-    const reg = db.prepare(`
-      SELECT 
-        r.*,
-        s.college AS college_name, s.degree, s.phone AS whatsapp_no,
-        s.first_name, s.last_name, s.email, s.year_of_study, s.department,
-        c.title as course_title, c.price as fee, c.duration as duration,
-        LOWER(COALESCE(NULLIF(TRIM(r.program_type), ''), CASE WHEN r.internship_id IS NOT NULL THEN 'internship' ELSE COALESCE(c.category, 'training') END)) as course_type,
-        COALESCE(NULLIF(TRIM(r.batch_name), ''), b.name, c.batch_name) as batch_name,
-        COALESCE(r.start_date, b.start_date, c.start_date) as start_date,
-        COALESCE(r.end_date, b.end_date, c.end_date) as end_date,
-        b.name as assigned_batch_name, b.schedule_days as batch_schedule_days,
-        b.class_timing as batch_class_timing, b.classroom_location as batch_location,
-        b.trainer_id as batch_trainer_id, b.trainer_name as batch_trainer_name
-      FROM registrations r
-      JOIN students s ON r.student_id = s.id
-      JOIN courses c ON r.course_id = c.id
-      LEFT JOIN batches b ON r.batch_id = b.id AND b.deleted_at IS NULL
-      WHERE r.id = ?
-    `).get(id);
-
-    if (!reg) {
-      return res.status(404).render('website/error', { 
-        layout: 'layouts/admin', 
-        code: 404, 
-        message: 'Registration not found',
-        user: req.user || { first_name: 'Admin', last_name: '', role: 'admin' }
-      });
-    }
-
-    const payments = db.prepare('SELECT * FROM payments WHERE registration_id = ? AND deleted_at IS NULL ORDER BY created_at DESC').all(id) || [];
-    const courses = db.prepare(`
-      SELECT id, title, COALESCE(category, 'training') AS category, duration
-      FROM courses
-      WHERE deleted_at IS NULL
-      ORDER BY CASE WHEN COALESCE(is_active, 1) = 1 THEN 0 ELSE 1 END ASC, title ASC
-    `).all() || [];
-    const staffUsers = db.prepare(`
-      SELECT u.id, u.first_name, u.last_name, u.email
-      FROM users u
-      LEFT JOIN roles r ON u.role_id = r.id
-      WHERE u.deleted_at IS NULL AND u.status = 'active'
-        AND (u.role_id IN (1, 2, 4) OR LOWER(COALESCE(r.name, '')) IN ('super_admin', 'admin', 'employee', 'trainer', 'staff'))
-      ORDER BY u.first_name ASC
-    `).all() || [];
-
-    res.render('admin/registrations/show', {
-      layout: 'layouts/admin',
-      title: `Registration ${reg.registration_id} | AROX ERP`,
-      pageTitle: 'Registration Details',
-      currentPath: '/admin/enrollments',
-      user: req.user,
-      reg,
-      payments,
-      courses,
-      staffUsers
-    });
-  } catch (error) {
-    logger.error('Registration Show Error:', error);
-    res.status(500).render('website/error', { 
-      layout: 'layouts/admin', 
-      code: 500, 
-      message: 'Failed to load details',
-      user: req.user || { first_name: 'Admin', last_name: '', role: 'admin' }
-    });
-  }
-};
-
 exports.updateStatus = (req, res) => {
   try {
     const { id } = req.params;
@@ -229,7 +158,7 @@ exports.updateStatus = (req, res) => {
         actorName: 'Admin',
         eventType: 'registration:updated',
         title: 'Enrollment Status Updated',
-        message: `Your enrollment #${reg.registration_id} status was updated to ${String(status).toUpperCase()}.`,
+        message: `Your enrollment status was updated to ${String(status).toUpperCase()}.`,
         targetUrl: '/student/courses'
       });
       syncService.broadcast('registration:updated', {

@@ -1,8 +1,8 @@
 /**
  * AROX ERP — Universal Filtered Details Excel Exporter (.xlsx)
- * Adds a "Download Excel" button (without checkboxes) on all details-showing
- * pages across both Admin and Employee panels. Clicking it immediately downloads
- * the currently visible/filtered records shown on the screen.
+ * Adds a "Download Excel" button on details-showing pages and toolbars across Admin and Employee panels.
+ * Exports ONLY the exact visible/filtered columns and rows in the exact current sorted/filtered order
+ * of the corresponding table or card list.
  */
 (function () {
   'use strict';
@@ -17,6 +17,80 @@
     '/employee/profile',
     '/employee/settings'
   ];
+
+  const CATALOGUE_ENTITY_NAMES = {
+    internships: 'Student_Enrollments',
+    admin_batches: 'Created_Batches',
+    admin_courses: 'Courses',
+    admin_payments: 'Payments',
+    admin_referrals: 'Referrals',
+    admin_reviews: 'Reviews',
+    admin_tasks: 'Tasks',
+    students: 'Students',
+    employees: 'Employees',
+    clients: 'Clients',
+    users: 'Users',
+    emp_students: 'Referred_Students',
+    emp_internships: 'Referred_Enrollments',
+    emp_calls: 'Call_Reports',
+    emp_clients: 'Clients',
+    emp_contacts: 'Contacts',
+    emp_reviews: 'Reviews',
+    emp_tasks: 'Tasks'
+  };
+
+  function isElementHidden(el) {
+    if (!el) return true;
+    if (el.hidden || el.style.display === 'none' || el.classList.contains('hidden') || el.classList.contains('d-none')) {
+      return true;
+    }
+    return false;
+  }
+
+  function findTableForToolbar(toolbar) {
+    if (!toolbar) return null;
+    const catId = toolbar.getAttribute('data-catalogue');
+    if (catId) {
+      const exactList = document.querySelector(`.catalogue-list-view[data-catalogue="${catId}"] table`);
+      if (exactList) return exactList;
+    }
+
+    // Look in sibling/ancestor containers before falling back globally
+    let container = toolbar.parentElement;
+    while (container && container !== document.body) {
+      const listTable = container.querySelector('.catalogue-list-view table');
+      if (listTable && !listTable.closest('[id*="Modal"], [id*="modal"]')) return listTable;
+      const anyTable = Array.from(container.querySelectorAll('table')).find(t => {
+        if (t.closest('[id*="Modal"], [id*="modal"]')) return false;
+        return t.querySelector('thead th') && t.querySelector('tbody');
+      });
+      if (anyTable) return anyTable;
+      container = container.parentElement;
+    }
+
+    return null;
+  }
+
+  function findPrimaryTable() {
+    const tables = Array.from(document.querySelectorAll('.erp-content table, main table')).filter(t => {
+      if (t.closest('[id*="Modal"], [id*="modal"]')) return false;
+      return t.querySelector('thead th') && t.querySelector('tbody');
+    });
+    if (tables.length === 0) return null;
+
+    // 1. Prefer a currently visible non-modal table
+    const visibleTable = tables.find(t => t.offsetParent !== null && window.getComputedStyle(t).display !== 'none');
+    if (visibleTable) return visibleTable;
+
+    // 2. If user is currently in Kanban mode of a visible section, match the visible toolbar's list-view table
+    const visibleToolbar = Array.from(document.querySelectorAll('.catalogue-toolbar')).find(tb => tb.offsetParent !== null);
+    if (visibleToolbar) {
+      const matched = findTableForToolbar(visibleToolbar);
+      if (matched) return matched;
+    }
+
+    return tables[0] || null;
+  }
 
   function isDetailsPage() {
     const path = (window.location.pathname || '').replace(/\/+$/, '');
@@ -40,19 +114,10 @@
     return hasToolbar || hasTable || isKanbanLeads || isFollowUps;
   }
 
-  function findPrimaryTable() {
-    const listTable = document.querySelector('.catalogue-list-view table');
-    if (listTable) return listTable;
-
-    const tables = Array.from(document.querySelectorAll('.erp-content table, main table'));
-    return tables.find(t => {
-      // Skip tables inside hidden modals
-      if (t.closest('[id*="Modal"], [id*="modal"]')) return false;
-      return t.querySelector('thead th') && t.querySelector('tbody');
-    }) || null;
-  }
-
-  function getPageEntityName() {
+  function getPageEntityName(catalogueId) {
+    if (catalogueId && CATALOGUE_ENTITY_NAMES[catalogueId]) {
+      return CATALOGUE_ENTITY_NAMES[catalogueId];
+    }
     const path = (window.location.pathname || '').replace(/\/+$/, '');
     const parts = path.split('/').filter(Boolean);
     const raw = parts[parts.length - 1] || 'Details';
@@ -92,19 +157,34 @@
   }
 
   function extractCellText(td) {
-    if (!td) return '';
+    if (!td || isElementHidden(td)) return '';
 
+    // Pure select cells export only the selected option text
     const selectEl = td.querySelector('select');
     if (selectEl && selectEl.selectedIndex >= 0) {
-      return (selectEl.options[selectEl.selectedIndex].text || '').trim();
+      const nonSelectClone = td.cloneNode(true);
+      nonSelectClone.querySelectorAll('select, svg, script, style').forEach(el => el.remove());
+      if (!nonSelectClone.textContent.trim()) {
+        return (selectEl.options[selectEl.selectedIndex].text || '').trim();
+      }
     }
 
     const clone = td.cloneNode(true);
-    clone.querySelectorAll('svg, script, style, input, .sr-only').forEach(el => el.remove());
+    clone.querySelectorAll(
+      'svg, img, script, style, input, select, .sr-only, [hidden], .hidden, .d-none, [style*="display:none"], [style*="display: none"], [aria-hidden="true"], [data-export-ignore]'
+    ).forEach(el => el.remove());
+
+    // Strip decorative circular avatar initials (e.g. "A" circle next to student name)
+    clone.querySelectorAll('div, span').forEach(el => {
+      const st = el.getAttribute('style') || '';
+      if (/border-radius\s*:\s*50%/i.test(st) && el.children.length === 0 && (el.textContent || '').trim().length <= 2) {
+        el.remove();
+      }
+    });
 
     clone.querySelectorAll('br').forEach(br => br.replaceWith(' | '));
-    clone.querySelectorAll('div, p, li').forEach(block => {
-      if (block.textContent && block.textContent.trim()) {
+    clone.querySelectorAll('div, p, li, h1, h2, h3, h4, h5, h6').forEach(block => {
+      if (!block.querySelector('div, p, li, h1, h2, h3, h4, h5, h6') && block.textContent && block.textContent.trim()) {
         block.insertAdjacentText('afterend', ' | ');
       }
     });
@@ -124,12 +204,32 @@
     return cells.length > 0;
   }
 
-  function isRowVisible(tr) {
-    return tr.style.display !== 'none' && !tr.hidden;
+  function isRowVisible(tr, table) {
+    if (isElementHidden(tr)) return false;
+    if (table && table.offsetParent !== null && window.getComputedStyle(tr).display === 'none') {
+      return false;
+    }
+    return true;
   }
 
-  function downloadAoaAsExcel(headers, rowsData) {
-    const entityName = getPageEntityName();
+  function isColumnExportable(th, table) {
+    if (!th || isElementHidden(th)) return null;
+    if (table && table.offsetParent !== null && window.getComputedStyle(th).display === 'none') {
+      return null;
+    }
+    const label = (th.innerText || th.textContent || '').replace(/\s+/g, ' ').trim();
+    const lower = label.toLowerCase();
+    if (!label || lower === 'action' || lower === 'actions' || lower.startsWith('actions') || lower === 'screenshot') {
+      return null;
+    }
+    if (th.querySelector('input[type="checkbox"]') && label.length <= 6) {
+      return null;
+    }
+    return label;
+  }
+
+  function downloadAoaAsExcel(headers, rowsData, entityOverride) {
+    const entityName = entityOverride || getPageEntityName();
     const dateStr = new Date().toISOString().slice(0, 10);
     const filename = `AROX_${entityName}_${dateStr}.xlsx`;
     const sheetName = entityName.slice(0, 31) || 'Details';
@@ -170,10 +270,12 @@
     showToast(`Downloaded ${rowsData.length} record${rowsData.length === 1 ? '' : 's'} as Excel.`);
   }
 
-  function exportTableToExcel(table) {
+  function exportTableToExcel(table, entityOverride) {
+    if (!table) return false;
     const tbody = table.querySelector('tbody');
     if (!tbody) return false;
-    const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(tr => isDataRow(tr) && isRowVisible(tr));
+
+    const visibleRows = Array.from(tbody.querySelectorAll('tr')).filter(tr => isDataRow(tr) && isRowVisible(tr, table));
     if (visibleRows.length === 0) {
       showToast('No visible records to download.', 'warn');
       return true;
@@ -184,11 +286,11 @@
     const headers = [];
 
     headerCells.forEach((th, idx) => {
-      const label = (th.innerText || th.textContent || '').replace(/\s+/g, ' ').trim();
-      const lower = label.toLowerCase();
-      if (!label || lower.includes('action') || lower === 'screenshot') return;
-      exportColIndices.push(idx);
-      headers.push(label);
+      const label = isColumnExportable(th, table);
+      if (label) {
+        exportColIndices.push(idx);
+        headers.push(label);
+      }
     });
 
     if (exportColIndices.length === 0) {
@@ -201,7 +303,7 @@
       return exportColIndices.map(colIdx => extractCellText(cells[colIdx]));
     });
 
-    downloadAoaAsExcel(headers, rowsData);
+    downloadAoaAsExcel(headers, rowsData, entityOverride);
     return true;
   }
 
@@ -210,7 +312,8 @@
     if (path !== '/admin/leads' && path !== '/employee/leads') return false;
 
     const cards = Array.from(document.querySelectorAll('.erp-content .erp-card')).filter(card => {
-      if (card.closest('form') || card.closest('.erp-grid-4')) return false;
+      if (card.closest('form') || card.closest('.erp-grid-4') || card.closest('[id*="Modal"], [id*="modal"]')) return false;
+      if (isElementHidden(card) || (card.offsetParent === null && window.getComputedStyle(card).display === 'none')) return false;
       return !!card.querySelector('h4') && !!card.querySelector('select');
     });
 
@@ -244,6 +347,7 @@
     if (path !== '/employee/follow-ups') return false;
 
     const cards = Array.from(document.querySelectorAll('.erp-content .erp-card')).filter(card => {
+      if (card.closest('[id*="Modal"], [id*="modal"]') || isElementHidden(card)) return false;
       return !!card.querySelector('h3');
     });
 
@@ -263,10 +367,13 @@
     return true;
   }
 
-  function createExportButton() {
+  function createExportButton(isPrimary) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.id = 'erp-excel-export-btn';
+    btn.className = 'erp-excel-export-btn';
+    if (isPrimary && !document.getElementById('erp-excel-export-btn')) {
+      btn.id = 'erp-excel-export-btn';
+    }
     btn.title = 'Download current filtered details as Excel (.xlsx)';
     btn.style.cssText = [
       'display:inline-flex',
@@ -300,25 +407,28 @@
     return btn;
   }
 
-  function placeExportButton(btn) {
-    // 1. Pages with .catalogue-toolbar
-    const toolbar = document.querySelector('.catalogue-toolbar');
-    if (toolbar) {
-      const viewSwitcher = toolbar.querySelector('.catalogue-view-switcher');
-      if (viewSwitcher && viewSwitcher.parentNode === toolbar) {
-        toolbar.insertBefore(btn, viewSwitcher);
-        return;
-      }
-      toolbar.appendChild(btn);
+  function placeToolbarButton(toolbar, btn) {
+    if (!toolbar) return;
+    const viewSwitcher = toolbar.querySelector('.catalogue-view-switcher');
+    if (viewSwitcher) {
+      viewSwitcher.parentNode.insertBefore(btn, viewSwitcher);
+      return;
+    }
+    toolbar.appendChild(btn);
+  }
+
+  function placeFallbackButton(btn) {
+    const customSlot = document.querySelector('[data-excel-export-slot]');
+    if (customSlot) {
+      customSlot.appendChild(btn);
       return;
     }
 
-    // 2. Pages with .erp-h1 header bar (e.g. /admin/reports, /admin/performance, /employee/leads, /employee/students)
     const header = document.querySelector('.erp-h1');
     if (header) {
       if (header.children.length >= 2) {
         const lastChild = header.lastElementChild;
-        if (lastChild && lastChild.tagName === 'DIV' && getComputedStyle(lastChild).display === 'flex') {
+        if (lastChild && lastChild.tagName === 'DIV' && window.getComputedStyle(lastChild).display === 'flex') {
           lastChild.insertBefore(btn, lastChild.firstChild);
         } else {
           const rightWrap = document.createElement('div');
@@ -333,7 +443,6 @@
       return;
     }
 
-    // 3. Pages with <h1> inside flex header (e.g. /admin/leads, /admin/follow-ups)
     const h1 = document.querySelector('.erp-content h1');
     if (h1 && h1.parentElement && h1.parentElement.parentElement) {
       const flexHeader = h1.parentElement.parentElement;
@@ -346,7 +455,6 @@
       return;
     }
 
-    // 4. Fallback right above table
     const table = findPrimaryTable();
     if (table && table.parentElement && table.parentElement.parentElement) {
       const wrap = document.createElement('div');
@@ -358,23 +466,55 @@
 
   function initExcelExport() {
     if (!isDetailsPage()) return;
-    if (document.getElementById('erp-excel-export-btn')) return;
 
-    const table = findPrimaryTable();
-    const btn = createExportButton();
-    placeExportButton(btn);
+    const toolbars = Array.from(document.querySelectorAll('.catalogue-toolbar'));
+    if (toolbars.length > 0) {
+      toolbars.forEach((toolbar, idx) => {
+        if (toolbar.querySelector('.erp-excel-export-btn')) return;
+        const catId = toolbar.getAttribute('data-catalogue') || '';
+        const btn = createExportButton(idx === 0);
+        placeToolbarButton(toolbar, btn);
+
+        btn.addEventListener('click', () => {
+          const targetTable = catId ? findTableForToolbar(toolbar) : (findTableForToolbar(toolbar) || findPrimaryTable());
+          const entityName = getPageEntityName(catId);
+          if (targetTable && exportTableToExcel(targetTable, entityName)) return;
+          if (!targetTable && catId) {
+            showToast('No visible records to download.', 'warn');
+            return;
+          }
+          if (exportKanbanLeadsFallback()) return;
+          if (exportFollowUpsCardsFallback()) return;
+          showToast('No visible details found to download.', 'warn');
+        });
+      });
+    } else if (!document.getElementById('erp-excel-export-btn')) {
+      const btn = createExportButton(true);
+      placeFallbackButton(btn);
+      btn.addEventListener('click', () => {
+        const currentTable = findPrimaryTable();
+        if (currentTable && exportTableToExcel(currentTable)) return;
+        if (exportKanbanLeadsFallback()) return;
+        if (exportFollowUpsCardsFallback()) return;
+        showToast('No visible details found to download.', 'warn');
+      });
+    }
 
     if (window.lucide) {
       try { window.lucide.createIcons(); } catch (e) {}
     }
+  }
 
-    btn.addEventListener('click', () => {
-      const currentTable = findPrimaryTable() || table;
-      if (currentTable && exportTableToExcel(currentTable)) return;
-      if (exportKanbanLeadsFallback()) return;
-      if (exportFollowUpsCardsFallback()) return;
-      showToast('No visible details found to download.', 'warn');
-    });
+  if (typeof window !== 'undefined') {
+    window.__aroxExcelExport = {
+      findTableForToolbar,
+      findPrimaryTable,
+      extractCellText,
+      isRowVisible,
+      isColumnExportable,
+      exportTableToExcel,
+      getPageEntityName
+    };
   }
 
   if (document.readyState === 'loading') {

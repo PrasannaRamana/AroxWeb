@@ -22,13 +22,16 @@ router.get('/', optionalAuth, (req, res) => {
   return pageController.login(req, res);
 });
 
-// Sample Internship Page (Direct route, sample page, and course aliases)
-router.get(['/internships', '/internships.html', '/sample-internship', '/courses', '/courses.html', '/training'], (req, res) => {
-  res.sendFile(path.join(rootDir, 'internships.html'));
+// Training & Internships Website Page (also handles legacy aliases)
+router.get(['/internships', '/internships.html'], (req, res) => {
+  res.redirect('/training.html?tab=internship');
+});
+router.get(['/sample-internship', '/courses', '/courses.html', '/training'], (req, res) => {
+  res.sendFile(path.join(rootDir, 'training.html'));
 });
 
 // Certificate Verification Tool
-router.get(['/verify-certificate', '/verify-certificate/:certId'], (req, res) => {
+router.get(['/verify-certificate', '/verify-certificate/:certId', '/verify', '/verify.html', '/certificate-verify'], (req, res) => {
   const certId = req.params.certId || req.query.id || '';
   if (!certId) {
     return res.render('website/verify-certificate', { layout: false, queryCertId: '', result: null, lookupError: null });
@@ -38,7 +41,7 @@ router.get(['/verify-certificate', '/verify-certificate/:certId'], (req, res) =>
     const certificateService = require('../../services/certificateService');
     const cert = Certificate.findByCertificateId(certId);
     if (!cert) {
-      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `No certificate found matching ID "${certId}".` });
+      return res.render('website/verify-certificate', { layout: false, queryCertId: certId, result: null, lookupError: `Invalid Certificate ID or Certificate Not Found: "${certId}".` });
     }
     return res.render('website/verify-certificate', {
       layout: false,
@@ -74,10 +77,10 @@ router.get('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-// Other legacy website routes redirect to /internships
+// Other legacy website routes redirect to /training.html
 router.get(['/about', '/about.html', '/contact', '/contact.html', '/apply', '/apply.html', 
             '/services', '/services.html', '/course/:slug'], (req, res) => {
-  res.redirect('/internships');
+  res.redirect('/training.html');
 });
 
 module.exports = router;

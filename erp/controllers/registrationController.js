@@ -134,18 +134,25 @@ const registrationController = {
         balanceAmount = totalAmount - paidAmount;
       }
 
-      // Generate IDs
+      // Generate IDs (reg-id is omitted for course enrollments)
+      const rawSubmittedPassword = String((req.body && req.body.password) || '');
+      if (!rawSubmittedPassword || rawSubmittedPassword.trim().length < 6) {
+        return res.status(400).json({
+          success: false,
+          code: 'PASSWORD_REQUIRED',
+          message: 'Please create a password (minimum 6 characters) for your new account.'
+        });
+      }
       const studentId = generateStudentId(db);
-      const registrationId = generateRegistrationId(db);
-      const emailPrefix = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
-      const rawPassword = emailPrefix; // Default password is text before '@' of email (e.g. yogeshbrf2006)
+      const registrationId = null;
+      const rawPassword = rawSubmittedPassword;
 
       // Start transaction
       const transaction = db.transaction(() => {
         // 1. Create user account
         const userResult = db.prepare(`
           INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, password_changed)
-          VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 0)
+          VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 1)
         `).run(cleanEmail, require('bcryptjs').hashSync(rawPassword, 12), cleanFirst, cleanLast, phone);
 
         const userId = userResult.lastInsertRowid;
@@ -158,8 +165,8 @@ const registrationController = {
             user_id, student_id, photo, first_name, last_name, email, phone,
             gender, dob, address, city, state, pincode,
             college, university, degree, department, year_of_study, graduation_year, roll_number,
-            referred_by, referral_code
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            referred_by, referral_code, profile_completed
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         `).run(
           userId, studentId, photoPath, cleanFirst, cleanLast, cleanEmail, phone,
           gender, dob, address, city || '', state || '', pincode || '',
@@ -271,7 +278,7 @@ const registrationController = {
       // Send welcome email (async)
       emailService.sendWelcomeEmail(
         { first_name, last_name, email, student_id: studentId },
-        { email, password: rawPassword }
+        { email }
       ).catch(err => logger.error('Welcome email failed:', err));
 
       const syncService = require('../services/syncService');
@@ -342,10 +349,9 @@ const registrationController = {
           gst: gstInfo.gstAmount,
           paymentPlan: payment_plan || 'full',
           credentials: {
-            email,
-            password: rawPassword
+            email
           },
-          offerLetterUrl: `/api/registrations/${registrationId}/offer-letter`
+          offerLetterUrl: `/api/registrations/${result.regDbId}/offer-letter`
         }
       });
     } catch (error) {
@@ -412,15 +418,27 @@ const registrationController = {
         payment_plan
       } = req.body;
 
-      // Validate required fields (last_name is optional so single-word names never duplicate)
-      const emailClean = String(email || '').trim().toLowerCase();
-      if (!first_name || !String(first_name).trim() || !emailClean || !phone) {
+      // Identify authenticated student session first so logged-in students submitting only course details resolve seamlessly
+      const isStudentSession = !!(req.user && req.user.id && String(req.user.role || '').toLowerCase() === 'student');
+      const authUserEarly = isStudentSession
+        ? db.prepare('SELECT id, email, status, first_name, last_name, phone FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id)
+        : null;
+      const authStudentEarly = isStudentSession
+        ? db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id)
+        : null;
+
+      const resolvedFirstName = String(first_name || (authStudentEarly && authStudentEarly.first_name) || (authUserEarly && authUserEarly.first_name) || '').trim();
+      const resolvedLastName = last_name !== undefined ? last_name : ((authStudentEarly && authStudentEarly.last_name) || (authUserEarly && authUserEarly.last_name) || '');
+      const emailClean = String(email || (authStudentEarly && authStudentEarly.email) || (authUserEarly && authUserEarly.email) || '').trim().toLowerCase();
+      const resolvedPhone = String(phone || (authStudentEarly && authStudentEarly.phone) || (authUserEarly && authUserEarly.phone) || '').trim();
+
+      if (!resolvedFirstName || !emailClean || !resolvedPhone || resolvedPhone === 'N/A') {
         return res.status(400).json({
           success: false,
           message: 'Missing required fields: first_name, email, and phone are required.'
         });
       }
-      const normApplyName = normalizeNamePair(first_name, last_name);
+      const normApplyName = normalizeNamePair(resolvedFirstName, resolvedLastName);
       const applyFirstName = normApplyName.first_name;
       const applyLastName = normApplyName.last_name;
       const applyDisplayName = formatDisplayName(applyFirstName, applyLastName, emailClean);
@@ -557,7 +575,6 @@ const registrationController = {
       const resolvedProgramType = explicitProgramType || (courseRecord && String(courseRecord.category || '').toLowerCase() === 'internship' ? 'internship' : 'training');
 
       // Case 1-4: Strict identity resolution without silent email account hijacking
-      const isStudentSession = !!(req.user && req.user.id && String(req.user.role || '').toLowerCase() === 'student');
       const emailUser = db.prepare('SELECT id, email, status, role_id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(emailClean);
       const emailStudent = db.prepare('SELECT * FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(emailClean);
 
@@ -566,13 +583,13 @@ const registrationController = {
 
       if (isStudentSession) {
         // Case 3: Authenticated student enrolling in additional courses keeps their account, Student ID & email
-        const authUser = db.prepare('SELECT id, email, status, first_name, last_name, phone FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id);
-        const authStudent = db.prepare('SELECT * FROM students WHERE user_id = ? AND deleted_at IS NULL').get(req.user.id);
+        const authUser = authUserEarly;
+        const authStudent = authStudentEarly;
         if (!authUser) {
           return res.status(401).json({
             success: false,
             code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
-            message: 'Your session expired. Please log in again before enrolling.'
+            message: 'Session expired. Please sign in to continue.'
           });
         }
         // Case 4 guard while logged in: never overwrite registered email or merge with another user's email
@@ -591,10 +608,19 @@ const registrationController = {
           return res.status(409).json({
             success: false,
             code: 'LOGIN_REQUIRED_EXISTING_ACCOUNT',
-            message: 'An account with this email already exists. Please log in with your Student Portal password to link this enrollment to your Student ID.',
+            message: 'Sign in with your Student Portal password to continue.',
             loginUrl: '/login?role=student'
           });
         }
+      }
+
+      const rawSubmittedPassword = String((req.body && req.body.password) || '');
+      if (!existingUser && (!rawSubmittedPassword || rawSubmittedPassword.trim().length < 6)) {
+        return res.status(400).json({
+          success: false,
+          code: 'PASSWORD_REQUIRED',
+          message: 'Please create a password (minimum 6 characters) for your new account.'
+        });
       }
 
       const alreadyRegisteredUser = !!existingUser;
@@ -660,11 +686,10 @@ const registrationController = {
       const balanceAmount = 0;
       const paymentPlan = 'full';
 
-      // Generate collision-safe IDs
+      // Generate collision-safe Student ID (reg-id is omitted for course enrollments)
       const studentId = generateStudentId(db);
-      const registrationId = generateRegistrationId(db);
-      const emailPrefix = effectiveEmail.includes('@') ? effectiveEmail.split('@')[0] : effectiveEmail;
-      const rawPassword = emailPrefix; // Initial password is text before '@' of email for new accounts
+      const registrationId = null;
+      const rawPassword = rawSubmittedPassword;
 
       // Start atomic transaction (includes concurrency/retry duplicate guard)
       const transaction = db.transaction(() => {
@@ -674,7 +699,7 @@ const registrationController = {
           const concurrentUser = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(effectiveEmail);
           const concurrentStu = db.prepare('SELECT id FROM students WHERE LOWER(TRIM(email)) = ? AND deleted_at IS NULL').get(effectiveEmail);
           if (concurrentUser || concurrentStu) {
-            const err = new Error('An account with this email already exists. Please log in with your Student Portal password to link this enrollment to your Student ID.');
+            const err = new Error('Sign in with your Student Portal password to continue.');
             err.statusCode = 409;
             err.code = 'LOGIN_REQUIRED_EXISTING_ACCOUNT';
             err.loginUrl = '/login?role=student';
@@ -682,8 +707,8 @@ const registrationController = {
           }
           const userResult = db.prepare(`
             INSERT INTO users (email, password_hash, role_id, status, first_name, last_name, phone, email_verified, password_changed)
-            VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 0)
-          `).run(effectiveEmail, require('bcryptjs').hashSync(rawPassword, 12), applyFirstName, applyLastName, phone);
+            VALUES (?, ?, 3, 'active', ?, ?, ?, 0, 1)
+          `).run(effectiveEmail, require('bcryptjs').hashSync(rawPassword, 12), applyFirstName, applyLastName, resolvedPhone);
           userId = userResult.lastInsertRowid;
         }
 
@@ -697,14 +722,27 @@ const registrationController = {
             INSERT INTO students (
               user_id, student_id, photo, first_name, last_name, email, phone,
               gender, college, university, degree, department, year_of_study, graduation_year,
-              referred_by, referral_code
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              referred_by, referral_code, profile_completed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
           `).run(
-            userId, finalStudentId, photoPath, applyFirstName, applyLastName, effectiveEmail, phone,
+            userId, finalStudentId, photoPath, applyFirstName, applyLastName, effectiveEmail, resolvedPhone,
             gender || null, college || null, university || null, degree || null, department || null, year_of_study || null, graduation_year || null,
             referredByEmployeeId, validatedReferralCode || null
           );
           studentDbId = studentResult.lastInsertRowid;
+        } else if (Number(existingStudent.profile_completed || 0) !== 1 && college && university && degree && department) {
+          db.prepare(`
+            UPDATE students
+            SET gender = COALESCE(NULLIF(TRIM(gender), ''), ?),
+                college = COALESCE(NULLIF(TRIM(college), ''), ?),
+                university = COALESCE(NULLIF(TRIM(university), ''), ?),
+                degree = COALESCE(NULLIF(TRIM(degree), ''), ?),
+                department = COALESCE(NULLIF(TRIM(department), ''), ?),
+                graduation_year = COALESCE(NULLIF(TRIM(graduation_year), ''), ?),
+                profile_completed = 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+          `).run(gender || null, college, university, degree, department, graduation_year || null, studentDbId);
         }
         // Existing student profile details are immutable during enrollment.
         // They can only be updated from the Student Portal profile panel.
@@ -859,7 +897,7 @@ const registrationController = {
       if (!alreadyRegisteredUser) {
         emailService.sendWelcomeEmail(
           { first_name: applyFirstName, last_name: applyLastName, email: effectiveEmail, student_id: result.studentId },
-          { email: effectiveEmail, password: rawPassword }
+          { email: effectiveEmail }
         ).catch(err => logger.error('Welcome email failed:', err));
       }
 
@@ -873,7 +911,7 @@ const registrationController = {
         data: {
           id: result.regDbId,
           studentId: result.studentId,
-          registrationId: result.registrationId,
+          registrationId: null,
           courseId: courseRecord.id,
           courseTitle: courseRecord.title,
           programType: resolvedProgramType,
@@ -884,11 +922,10 @@ const registrationController = {
           alreadyRegisteredUser,
           referralCode: validatedReferralCode || null,
           credentials: alreadyRegisteredUser ? null : {
-            email: effectiveEmail,
-            password: rawPassword
+            email: effectiveEmail
           },
-          offerLetterUrl: `/api/registrations/${result.registrationId}/offer-letter`,
-          applicationPdfUrl: `/api/registrations/${result.registrationId}/application-pdf`
+          offerLetterUrl: `/api/registrations/${result.regDbId}/offer-letter`,
+          applicationPdfUrl: `/api/registrations/${result.regDbId}/application-pdf`
         }
       });
     } catch (error) {
@@ -932,7 +969,6 @@ const registrationController = {
       doc.moveDown(1);
 
       const rows = [
-        ['Enrollment ID', (reg && reg.registration_id) || req.params.regId],
         ['Permanent Student ID', (student && student.student_id) || (reg && reg.student_code) || 'Pending'],
         ['Applicant Name', student ? `${student.first_name || ''} ${student.last_name || ''}`.trim() : 'Applicant'],
         ['Email', (student && student.email) || (reg && reg.student_email) || 'N/A'],
@@ -971,7 +1007,7 @@ const registrationController = {
         const path = require('path');
         const filePath = path.join(__dirname, '..', 'public', registration.offer_letter_path);
         if (require('fs').existsSync(filePath)) {
-          return res.download(filePath, `Offer-Letter-${registration.registration_id}.pdf`);
+          return res.download(filePath, `Offer-Letter-${registration.registration_id || registration.id}.pdf`);
         }
       }
 
@@ -989,7 +1025,7 @@ const registrationController = {
       db.prepare('UPDATE registrations SET offer_letter_generated = 1, offer_letter_path = ? WHERE id = ?')
         .run(pdf.relativePath, registration.id);
 
-      res.download(pdf.filePath, `Offer-Letter-${registration.registration_id}.pdf`);
+      res.download(pdf.filePath, `Offer-Letter-${registration.registration_id || registration.id}.pdf`);
     } catch (error) {
       logger.error('Offer letter error:', error);
       res.status(500).json({ success: false, message: 'Failed to generate offer letter.' });
@@ -1040,13 +1076,18 @@ const registrationController = {
    */
   async update(req, res) {
     try {
+      const roleLow = String((req.user && req.user.role) || '').toLowerCase();
+      if (!['admin', 'super_admin'].includes(roleLow)) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Only admins can edit student enrollment or fee details.' });
+      }
       const { id } = req.params;
       const {
         first_name, last_name, email, phone, college, department, degree, year_of_study,
         course_id, program_type, duration_track_id, batch_id, duration_days, batch_name, start_date, end_date, mode, status,
         confirmed_schedule_days, schedule_days,
         trainer_id, trainer_name, class_timing, classroom_location, assignment_confirmed, align_to_batch_end,
-        total_amount, paid_amount, balance_amount, payment_method, referral_code, notes
+        class_available, trainer_available_today, trainer_status_note,
+        total_amount, paid_amount, balance_amount, payment_method, referral_code, requirements, certificate_types, notes
       } = req.body;
       const batchService = require('../services/batchService');
       const db = getDb();
@@ -1116,16 +1157,39 @@ const registrationController = {
         }
       }
 
-      // Calculate new pricing
-      let newTotal = (total_amount !== undefined && total_amount !== '' && !isNaN(total_amount)) ? Math.max(0, parseFloat(total_amount)) : (Number(reg.total_amount) || 0);
-      if (newRefRecord && newRefRecord.discount_percent > 0 && total_amount === undefined) {
-        const base = Number(reg.total_amount || 0);
+      // Calculate new pricing & enforce all-paid lock + fixed fee cap
+      const oldTotal = Number(reg.total_amount || 0);
+      const oldPaid = Number(reg.paid_amount || 0);
+      const oldBalance = reg.balance_amount !== undefined && reg.balance_amount !== null
+        ? Number(reg.balance_amount)
+        : Math.max(0, oldTotal - oldPaid);
+      const isAlreadySettled = oldTotal > 0 && (oldPaid >= oldTotal || oldBalance <= 0);
+
+      let newTotal = (total_amount !== undefined && total_amount !== '' && !isNaN(total_amount)) ? Math.max(0, parseFloat(total_amount)) : oldTotal;
+      if (newRefRecord && newRefRecord.discount_percent > 0 && total_amount === undefined && !isAlreadySettled) {
+        const base = oldTotal;
         const disc = Math.round(base * (newRefRecord.discount_percent / 100));
         newTotal = Math.max(0, base - disc);
       }
-      const oldPaid = Number(reg.paid_amount || 0);
       const newPaid = (paid_amount !== undefined && paid_amount !== '' && !isNaN(paid_amount)) ? Math.max(0, parseFloat(paid_amount)) : oldPaid;
-      const newBalance = (balance_amount !== undefined && balance_amount !== '' && !isNaN(balance_amount)) ? Math.max(0, parseFloat(balance_amount)) : Math.max(0, newTotal - newPaid);
+
+      if (isAlreadySettled && (Math.abs(newTotal - oldTotal) > 0.001 || Math.abs(newPaid - oldPaid) > 0.001)) {
+        return res.status(400).json({
+          success: false,
+          code: 'FEE_ALREADY_SETTLED',
+          message: 'Update Fee is not accessible because this student has already paid all fees.'
+        });
+      }
+
+      if (newPaid > newTotal) {
+        return res.status(400).json({
+          success: false,
+          code: 'PAYMENT_EXCEEDS_FIXED_FEE',
+          message: `Paid amount (₹${newPaid.toLocaleString('en-IN')}) cannot exceed the student's fixed course fee (₹${newTotal.toLocaleString('en-IN')}).`
+        });
+      }
+
+      const newBalance = Math.max(0, Number((newTotal - newPaid).toFixed(2)));
       const rawMethod = payment_method !== undefined ? String(payment_method).trim().toLowerCase() : '';
       const validPaymentMethods = ['cash', 'upi', 'card', 'netbanking', 'cheque', 'other'];
       const chosenPaymentMethod = validPaymentMethods.includes(rawMethod) ? rawMethod : null;
@@ -1200,9 +1264,24 @@ const registrationController = {
           ? mode
           : (selectedBatch && batch_id !== undefined && selectedBatch.mode ? selectedBatch.mode : reg.mode);
 
+        const parseOptAvail = (val) => (val === undefined || val === null || val === '')
+          ? undefined
+          : ((val === 1 || val === '1' || val === true || val === 'true') ? 1 : 0);
+        const parsedClassAvail = parseOptAvail(class_available);
+        const parsedTrainerAvail = parseOptAvail(trainer_available_today);
+        const nextClassAvailable = parsedClassAvail !== undefined
+          ? parsedClassAvail
+          : (reg.class_available !== undefined ? reg.class_available : null);
+        const nextTrainerAvailable = parsedTrainerAvail !== undefined
+          ? parsedTrainerAvail
+          : (reg.trainer_available_today !== undefined ? reg.trainer_available_today : null);
+        const nextStatusNote = trainer_status_note !== undefined
+          ? (String(trainer_status_note || '').trim() || null)
+          : (reg.trainer_status_note !== undefined ? reg.trainer_status_note : null);
+
         const nextConfirmed = assignment_confirmed !== undefined
           ? (assignment_confirmed ? 1 : 0)
-          : ((selectedBatch || nextBatchName || nextTrainerId || nextTrainerName) ? 1 : (reg.assignment_confirmed || 0));
+          : ((selectedBatch || nextBatchName || nextTrainerId || nextTrainerName || nextTiming || parsedClassAvail !== undefined) ? 1 : (reg.assignment_confirmed || 0));
 
         const nextStatus = status || reg.status;
         const rawProgType = program_type !== undefined ? String(program_type).trim().toLowerCase() : '';
@@ -1211,6 +1290,31 @@ const registrationController = {
         const nextScheduleDays = rawSchedDays !== undefined
           ? (String(rawSchedDays).trim() || null)
           : (selectedBatch && batch_id !== undefined && selectedBatch.schedule_days ? selectedBatch.schedule_days : reg.confirmed_schedule_days);
+
+        const reqInput = requirements !== undefined ? requirements : certificate_types;
+        const hasRequirementsUpdate = reqInput !== undefined;
+        let nextRequirements = reg.requirements || null;
+        if (hasRequirementsUpdate) {
+          if (Array.isArray(reqInput)) {
+            nextRequirements = reqInput.map(v => String(v || '').trim()).filter(Boolean).join(', ') || null;
+          } else if (typeof reqInput === 'string') {
+            const trimmedReq = reqInput.trim();
+            if (trimmedReq.startsWith('[')) {
+              try {
+                const parsed = JSON.parse(trimmedReq);
+                if (Array.isArray(parsed)) {
+                  nextRequirements = parsed.map(v => String(v || '').trim()).filter(Boolean).join(', ') || null;
+                }
+              } catch (_) {}
+            }
+            if (!trimmedReq) nextRequirements = null;
+            else if (nextRequirements === (reg.requirements || null) || !trimmedReq.startsWith('[')) {
+              nextRequirements = trimmedReq;
+            }
+          } else {
+            nextRequirements = null;
+          }
+        }
 
         db.prepare(`
           UPDATE registrations SET
@@ -1225,6 +1329,9 @@ const registrationController = {
             confirmed_schedule_days = ?,
             class_timing = ?,
             classroom_location = ?,
+            class_available = ?,
+            trainer_available_today = ?,
+            trainer_status_note = ?,
             start_date = COALESCE(?, start_date),
             end_date = COALESCE(?, end_date),
             mode = COALESCE(?, mode),
@@ -1236,6 +1343,7 @@ const registrationController = {
             balance_amount = ?,
             referral_code = ?,
             referred_by = ?,
+            requirements = ?,
             notes = COALESCE(?, notes),
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
@@ -1251,6 +1359,9 @@ const registrationController = {
           nextScheduleDays,
           nextTiming || null,
           nextLocation || null,
+          nextClassAvailable,
+          nextTrainerAvailable,
+          nextStatusNote,
           nextStartDate || null,
           nextEndDate || null,
           nextMode || null,
@@ -1262,6 +1373,7 @@ const registrationController = {
           newBalance,
           finalReferralCode,
           finalReferredBy,
+          nextRequirements,
           notes !== undefined ? notes : null,
           reg.id
         );
@@ -1451,7 +1563,7 @@ const registrationController = {
         title: feeUpdated ? 'Fee Assigned / Updated' : 'Program Details Updated',
         message: feeUpdated
           ? `Course fee ledger updated — Total: ₹${Number(newTotal || 0).toLocaleString('en-IN')}, Balance: ₹${Number(newBalance || 0).toLocaleString('en-IN')}.`
-          : `Admin updated your registration #${reg.registration_id} details.`,
+          : `Admin updated your ${reg.course_title || 'course'} enrollment details.`,
         targetUrl: feeUpdated ? '/student/payments' : '/student/courses'
       });
 
@@ -1465,7 +1577,7 @@ const registrationController = {
           actorName: 'Admin',
           eventType: 'registration:updated',
           title: 'Referred Enrollment Updated',
-          message: `Enrollment #${reg.registration_id} for ${sRefName} was updated by Admin.`,
+          message: `Enrollment for ${sRefName} (${reg.course_title || 'Course'}) was updated by Admin.`,
           targetUrl: '/employee/internships'
         });
       }
@@ -1476,15 +1588,26 @@ const registrationController = {
         id: reg.id,
         registrationId: reg.registration_id,
         studentId: reg.student_id,
-        message: `Internship / Registration record #${reg.registration_id} updated.`
+        message: `Internship / Registration record updated.`
       });
 
       syncService.broadcast('registration:updated', {
         id: reg.id,
         registrationId: reg.registration_id,
         studentId: reg.student_id,
-        message: `Registration #${reg.registration_id} details updated.`
+        message: `Registration details updated.`
       });
+
+      if (class_available !== undefined || trainer_available_today !== undefined || trainer_status_note !== undefined) {
+        syncService.broadcast('offline_class:updated', {
+          registrationId: reg.id,
+          courseId: course_id ? parseInt(course_id, 10) : reg.course_id,
+          studentId: reg.student_id,
+          class_available: class_available !== undefined ? ((class_available === 1 || class_available === '1' || class_available === true || class_available === 'true') ? 1 : 0) : null,
+          trainer_available_today: trainer_available_today !== undefined ? ((trainer_available_today === 1 || trainer_available_today === '1' || trainer_available_today === true || trainer_available_today === 'true') ? 1 : 0) : null,
+          trainer_status_note: trainer_status_note !== undefined ? (String(trainer_status_note || '').trim() || null) : null
+        });
+      }
 
       try {
         const certificateService = require('../services/certificateService');
@@ -1501,6 +1624,102 @@ const registrationController = {
     } catch (err) {
       logger.error('Update registration error:', err);
       res.status(err.statusCode || 500).json({ success: false, ...(err.code ? { code: err.code } : {}), message: err.message || 'Failed to update record.' });
+    }
+  },
+
+  /**
+   * DELETE /api/registrations/:id (and /admin/enrollments/:id)
+   * Permanently delete a single student enrollment and sync across portals
+   */
+  async delete(req, res) {
+    try {
+      const roleLow = String((req.user && req.user.role) || '').toLowerCase();
+      if (!['admin', 'super_admin'].includes(roleLow)) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Only admins can delete student enrollments.' });
+      }
+      const { id } = req.params;
+      const db = getDb();
+      const { permanentlyDeleteRegistration } = require('../services/accountDeletionService');
+      const syncService = require('../services/syncService');
+      const { logAudit } = require('../services/auditService');
+      const Notification = require('../models/Notification');
+
+      const result = permanentlyDeleteRegistration(db, id);
+      if (!result.found) {
+        return res.status(404).json({ success: false, message: 'Enrollment record not found.' });
+      }
+      const reg = result.registration;
+      const stuName = formatDisplayName(reg.first_name, reg.last_name, 'Student');
+      const courseTitle = reg.course_title || 'Course';
+
+      logAudit(req, {
+        action: 'DELETE_ENROLLMENT',
+        module: 'internships',
+        entityType: 'registration',
+        entityId: reg.id,
+        oldValues: reg
+      });
+
+      if (reg.student_id) {
+        try {
+          Notification.notifyStudentByDbId(reg.student_id, {
+            actorUserId: req.user ? req.user.id : null,
+            actorName: 'Admin',
+            eventType: 'registration:deleted',
+            title: 'Enrollment Removed',
+            message: `Your enrollment in ${courseTitle} was removed by Admin.`,
+            targetUrl: '/student/courses'
+          });
+        } catch (_) {}
+      }
+
+      const refOwnerId = reg.referred_by || reg.student_referred_by || null;
+      if (refOwnerId) {
+        try {
+          Notification.createTargeted({
+            recipientUserId: refOwnerId,
+            recipientRole: 'employee',
+            actorUserId: req.user ? req.user.id : null,
+            actorName: 'Admin',
+            eventType: 'registration:deleted',
+            title: 'Enrollment Removed',
+            message: `Enrollment for ${stuName} (${courseTitle}) was deleted by Admin.`,
+            targetUrl: '/employee/internships'
+          });
+        } catch (_) {}
+      }
+
+      syncService.broadcast('registration:deleted', {
+        id: reg.id,
+        registrationId: reg.registration_id,
+        studentId: reg.student_id,
+        courseId: reg.course_id,
+        batchId: reg.batch_id,
+        message: `Enrollment for ${stuName} (${courseTitle}) deleted.`
+      });
+      syncService.broadcast('internship:deleted', {
+        id: reg.id,
+        registrationId: reg.registration_id,
+        studentId: reg.student_id,
+        courseId: reg.course_id,
+        message: `Enrollment deleted.`
+      });
+      if (reg.batch_id) {
+        syncService.broadcast('batch:updated', {
+          batchId: reg.batch_id,
+          courseId: reg.course_id,
+          message: `${stuName} enrollment deleted from batch.`
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `Enrollment for ${stuName} (${courseTitle}) deleted successfully.`,
+        data: { id: reg.id, student_id: reg.student_id, course_id: reg.course_id }
+      });
+    } catch (err) {
+      logger.error('Delete registration error:', err);
+      res.status(err.statusCode || 500).json({ success: false, message: err.message || 'Failed to delete enrollment.' });
     }
   }
 };

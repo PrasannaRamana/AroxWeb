@@ -1,55 +1,73 @@
 <!-- Admin Live Daily Attendance Manager (Simplified 3-Status Control Center) -->
 <div class="space-y-6">
-  <!-- Header -->
-  <div class="erp-card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
-    <div>
-      <h1 style="margin:0; font-size:20px; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:10px;">
-        <i data-lucide="calendar-check-2" style="width:22px; height:22px; color:#155EEF;"></i>
-        Daily Attendance Control Center
-      </h1>
-      <p style="margin:4px 0 0; font-size:13px; color:#64748B;">
-        Manage daily Present, Absent &amp; Holiday records, batch-level overrides, and course attendance across online, offline, and hybrid batches.
-      </p>
+  <!-- Header (Matching Enrollments Page Style) -->
+  <div class="erp-h1" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: #000000;">
+    <div>Daily Attendance Control Center</div>
+  </div>
+
+  <!-- In-Page Status Message Box (Replaces browser alerts) -->
+  <div id="attStatusBannerBox" style="display:none; padding:13px 16px; border-radius:12px; font-size:13px; font-weight:600; align-items:center; justify-content:space-between; gap:12px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <i id="attStatusBannerIcon" data-lucide="check-circle-2" style="width:18px; height:18px; flex-shrink:0;"></i>
+      <span id="attStatusBannerText"></span>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" onclick="openManageAttendanceModal('bulk', 'holiday')" class="erp-btn erp-btn-secondary" style="display:inline-flex; align-items:center; gap:7px; font-weight:700; padding:10px 14px; border-color:#93C5FD; color:#1D4ED8; background:#EFF6FF;">
-        <i data-lucide="calendar-off" style="width:15px; height:15px;"></i>
-        Mark Batch Holiday
-      </button>
-      <button type="button" onclick="openManageAttendanceModal('individual')" class="erp-btn erp-btn-primary" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:10px 18px;">
-        <i data-lucide="sliders-horizontal" style="width:16px; height:16px;"></i>
-        Manage Attendance
-      </button>
+    <button type="button" onclick="hideAttPageBanner()" style="border:none; background:transparent; font-size:18px; line-height:1; cursor:pointer; color:inherit; opacity:0.75;" aria-label="Dismiss">&times;</button>
+  </div>
+
+  <!-- Summary KPIs (Strict 3 Statuses: Present, Absent, Holiday — Matching Enrollment Page) -->
+  <div class="erp-grid-4" style="margin-bottom: 20px;">
+    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
+      <div class="erp-card-header">
+        <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+          <i data-lucide="calendar-check-2"></i>
+        </div>
+        <div class="erp-card-title" style="color: #64748B;">Total Records</div>
+      </div>
+      <div class="erp-card-value" style="color: #000000;"><%= summary.total %></div>
+      <div class="erp-p" style="margin-top: 6px; color: #64748B; font-size: 12px;">All tracked attendance logs</div>
+    </div>
+
+    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
+      <div class="erp-card-header">
+        <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+          <i data-lucide="check-circle-2"></i>
+        </div>
+        <div class="erp-card-title" style="color: #64748B;">Present</div>
+      </div>
+      <div class="erp-card-value" style="color: #16A34A;"><%= summary.present %></div>
+      <div class="erp-p" style="margin-top: 6px; color: #16A34A; font-weight: 600; font-size: 12px;">Confirmed attendance</div>
+    </div>
+
+    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
+      <div class="erp-card-header">
+        <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+          <i data-lucide="x-circle"></i>
+        </div>
+        <div class="erp-card-title" style="color: #64748B;">Absent</div>
+      </div>
+      <div class="erp-card-value" style="color: #DC2626;"><%= summary.absent %></div>
+      <div class="erp-p" style="margin-top: 6px; color: #DC2626; font-weight: 600; font-size: 12px;">Missed sessions</div>
+    </div>
+
+    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 20px;">
+      <div class="erp-card-header">
+        <div class="erp-card-icon" style="background: var(--erp-primary-light); color: var(--erp-primary);">
+          <i data-lucide="calendar-off"></i>
+        </div>
+        <div class="erp-card-title" style="color: #64748B;">Holiday (Excluded)</div>
+      </div>
+      <div class="erp-card-value" style="color: #2563EB;"><%= summary.holiday %></div>
+      <div class="erp-p" style="margin-top: 6px; color: #0284C7; font-weight: 600; font-size: 12px;">Excluded from % denominator</div>
     </div>
   </div>
 
-  <!-- Summary KPIs (Strict 3 Statuses: Present, Absent, Holiday) -->
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748B;">Total Records</div>
-      <div style="font-size:26px; font-weight:800; color:#0F172A; margin-top:4px;"><%= summary.total %></div>
-    </div>
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#15803D;">Present</div>
-      <div style="font-size:26px; font-weight:800; color:#16A34A; margin-top:4px;"><%= summary.present %></div>
-    </div>
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#B91C1C;">Absent</div>
-      <div style="font-size:26px; font-weight:800; color:#DC2626; margin-top:4px;"><%= summary.absent %></div>
-    </div>
-    <div class="erp-card" style="padding:16px;">
-      <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#1D4ED8;">Holiday (Excluded)</div>
-      <div style="font-size:26px; font-weight:800; color:#2563EB; margin-top:4px;"><%= summary.holiday %></div>
-    </div>
-  </div>
-
-  <!-- Filters -->
-  <form method="GET" action="/admin/attendance" class="erp-card" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
-    <div style="flex:1 1 160px;">
+  <!-- Filters + Inline Actions (Download Excel & Manage Attendance) -->
+  <form method="GET" action="/admin/attendance" id="attFiltersForm" class="erp-card" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom: 20px;">
+    <div style="flex:1 1 150px;">
       <label class="erp-label">Date</label>
       <input type="date" name="date" value="<%= filters.date || '' %>" class="erp-input">
     </div>
-    <div style="flex:1 1 200px;">
+    <div style="flex:1 1 180px;">
       <label class="erp-label">Course / Program</label>
       <select name="course_id" class="erp-input">
         <option value="">All Courses</option>
@@ -60,7 +78,7 @@
         <% }) %>
       </select>
     </div>
-    <div style="flex:1 1 150px;">
+    <div style="flex:1 1 140px;">
       <label class="erp-label">Status</label>
       <select name="status" class="erp-input">
         <option value="">All Statuses</option>
@@ -69,13 +87,18 @@
         <% }) %>
       </select>
     </div>
-    <div style="flex:2 1 200px;">
+    <div style="flex:1.5 1 180px;">
       <label class="erp-label">Search Student / Course</label>
       <input type="text" name="search" value="<%= filters.search || '' %>" placeholder="Name, ID, course..." class="erp-input">
     </div>
-    <div style="display:flex; gap:8px;">
+    <div id="attFilterActions" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <button type="submit" class="erp-btn erp-btn-primary">Filter</button>
       <a href="/admin/attendance?date=" class="erp-btn erp-btn-secondary">All Dates</a>
+      <span id="attExcelExportSlot" data-excel-export-slot style="display:inline-flex; align-items:center;"></span>
+      <button type="button" onclick="openManageAttendanceModal('individual')" class="erp-btn erp-btn-primary" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; height:38px; padding:0 16px;">
+        <i data-lucide="sliders-horizontal" style="width:15px; height:15px;"></i>
+        Manage Attendance
+      </button>
     </div>
   </form>
 
@@ -173,51 +196,52 @@
       <button type="button" class="att-tab-btn" data-att-tab="full100" onclick="switchManageAttendanceTab('full100')" style="flex:1; padding:8px 10px; font-size:12.5px; font-weight:700; border-radius:7px; border:none; cursor:pointer;">Full 100% Override</button>
     </div>
 
-    <!-- TAB 1: Individual Daily Mark / Edit (Cascading Course / Batch -> Student) -->
+    <!-- In-Modal Feedback Box -->
+    <div id="attModalFeedbackBox" style="display:none; margin-bottom:14px; padding:11px 14px; border-radius:10px; font-size:12.5px; font-weight:600; align-items:center; justify-content:space-between; gap:10px;">
+      <span id="attModalFeedbackText"></span>
+      <button type="button" onclick="hideAttModalFeedback()" style="border:none; background:transparent; font-size:17px; line-height:1; cursor:pointer; color:inherit; opacity:0.75;">&times;</button>
+    </div>
+
+    <!-- TAB 1: Individual Daily Mark / Edit (Select Student -> Student's Enrolled Courses) -->
     <div id="attTabPanel-individual">
       <form id="attForm" class="space-y-4">
         <input type="hidden" id="attEditId" value="">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="erp-label">1. Course / Program</label>
-            <select id="attCourseId" class="erp-input" required onchange="onIndCourseChange()">
-              <option value="">-- Select Course --</option>
-              <% courses.forEach(function(c) { %>
-                <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
+            <label class="erp-label">Student *</label>
+            <select id="attStudentId" class="erp-input" required onchange="onIndStudentChange()">
+              <option value="">-- Select Student --</option>
+              <% allStudents.forEach(function(s) { %>
+                <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
               <% }) %>
             </select>
           </div>
           <div>
-            <label class="erp-label">2. Filter by Batch (optional)</label>
-            <select id="attBatchId" class="erp-input" onchange="onIndBatchChange()">
-              <option value="">All Batches for Course</option>
+            <label class="erp-label">Course * <span id="attCourseScopeHint" style="font-weight:500; color:#64748B; font-size:11px;">(Select student first)</span></label>
+            <select id="attCourseId" class="erp-input" required>
+              <option value="">-- Select a student first --</option>
             </select>
           </div>
         </div>
-        <div>
-          <label class="erp-label">3. Student <span id="attStudentScopeHint" style="font-weight:500; color:#64748B; font-size:11px;">(Select a course above to show enrolled students)</span></label>
-          <select id="attStudentId" class="erp-input" required>
-            <option value="">-- Select Student --</option>
-            <% allStudents.forEach(function(s) { %>
-              <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
-            <% }) %>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="erp-label">Date</label>
+            <label class="erp-label">Date *</label>
             <input type="date" id="attDate" class="erp-input" value="<%= filters.date || todayDate %>" required>
           </div>
           <div>
-            <label class="erp-label">Status (Present / Absent / Holiday)</label>
+            <label class="erp-label">Status *</label>
             <select id="attStatus" class="erp-input" required>
               <option value="present">Present</option>
               <option value="absent">Absent</option>
               <option value="holiday">Holiday</option>
             </select>
           </div>
+          <div>
+            <label class="erp-label">Check-in Time (optional)</label>
+            <input type="text" id="attCheckIn" class="erp-input" placeholder="e.g. 10:05 AM">
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="erp-label">Method / Mode</label>
             <select id="attMethod" class="erp-input">
@@ -228,13 +252,9 @@
             </select>
           </div>
           <div>
-            <label class="erp-label">Check-in Time (optional)</label>
-            <input type="text" id="attCheckIn" class="erp-input" placeholder="e.g. 10:05 AM">
+            <label class="erp-label">Admin Remarks / Holiday Reason</label>
+            <input type="text" id="attRemarks" class="erp-input" placeholder="Reason or holiday notice (preserved in student calendar)">
           </div>
-        </div>
-        <div>
-          <label class="erp-label">Admin Remarks / Holiday Reason</label>
-          <input type="text" id="attRemarks" class="erp-input" placeholder="Reason or holiday notice (preserved in student calendar)">
         </div>
         <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:8px;">
           <button type="button" onclick="closeManageAttendanceModal()" class="erp-btn erp-btn-secondary">Cancel</button>
@@ -246,13 +266,28 @@
     <!-- TAB 2: Bulk Daily Batch -->
     <div id="attTabPanel-bulk" style="display:none;">
       <form id="bulkForm" class="space-y-4">
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="erp-label">Date</label>
+            <label class="erp-label">Search (Student, Course, College, etc.)</label>
+            <input type="text" id="bulkSearchFilter" class="erp-input" placeholder="Search name, ID, course, college..." oninput="filterBulkRoster()">
+          </div>
+          <div>
+            <label class="erp-label">Batch</label>
+            <select id="bulkBatchFilter" class="erp-input" onchange="filterBulkRoster()">
+              <option value="">All Batches</option>
+              <% batches.forEach(function(b) { %>
+                <option value="<%= b.id %>"><%= b.name %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="erp-label">Date *</label>
             <input type="date" id="bulkDate" class="erp-input" value="<%= filters.date || todayDate %>" required onchange="updateBulkSelectionSummary()">
           </div>
           <div>
-            <label class="erp-label">Status</label>
+            <label class="erp-label">Status *</label>
             <select id="bulkStatus" class="erp-input" required onchange="updateBulkSelectionSummary()">
               <option value="present">Present</option>
               <option value="absent">Absent</option>
@@ -260,28 +295,17 @@
             </select>
           </div>
           <div>
-            <label class="erp-label">Mode</label>
+            <label class="erp-label">Check-in Time (optional)</label>
+            <input type="text" id="bulkCheckIn" class="erp-input" placeholder="e.g. 09:30 AM">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="erp-label">Method / Mode</label>
             <select id="bulkMethod" class="erp-input">
               <option value="offline">Offline</option>
               <option value="online">Online</option>
               <option value="manual">Manual</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="erp-label">1. Course</label>
-            <select id="bulkCourseFilter" class="erp-input" onchange="onBulkCourseChange()">
-              <option value="">All Courses</option>
-              <% courses.forEach(function(c) { %>
-                <option value="<%= c.id %>"><%= c.title %></option>
-              <% }) %>
-            </select>
-          </div>
-          <div>
-            <label class="erp-label">2. Batch</label>
-            <select id="bulkBatchFilter" class="erp-input" onchange="filterBulkRoster()">
-              <option value="">All Batches</option>
             </select>
           </div>
           <div>
@@ -298,9 +322,13 @@
             <span id="bulkSelectedBadge" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:#0F172A; color:#fff;">0 selected</span>
           </div>
           <% studentEnrollments.forEach(function(item) { %>
-            <label class="bulk-roster-row" data-course="<%= item.course_id %>" data-batch-id="<%= item.batch_id || '' %>" style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
+            <label class="bulk-roster-row"
+              data-course="<%= item.course_id %>"
+              data-batch-id="<%= item.batch_id || '' %>"
+              data-search="<%= [item.first_name, item.last_name, item.student_code, item.email, item.phone, item.student_college, item.student_department, item.course_title, item.batch_name, item.course_mode].filter(Boolean).join(' ').toLowerCase() %>"
+              style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
               <input type="checkbox" class="bulk-entry-cb" data-student="<%= item.student_id %>" data-course="<%= item.course_id %>" data-course-name="<%= item.course_title %>" onchange="updateBulkSelectionSummary()">
-              <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> <span style="color:#64748B;font-size:11.5px;">(<%= item.batch_name || 'Unbatched' %> &bull; <%= item.course_mode || 'online' %>)</span></span>
+              <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> <span style="color:#64748B;font-size:11.5px;">(<%= item.batch_name || 'Unbatched' %><%= item.student_college ? (' • ' + item.student_college) : '' %> &bull; <%= item.course_mode || 'online' %>)</span></span>
             </label>
           <% }) %>
         </div>
@@ -329,35 +357,42 @@
           </label>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="erp-label">1. Course / Program</label>
-            <select id="modal100CourseId" class="erp-input" onchange="on100CourseChange()">
-              <option value="">-- Match Selected Student's Active Course(s) --</option>
-              <% courses.forEach(function(c) { %>
-                <option value="<%= c.id %>"><%= c.title %> (<%= (c.mode || 'online').toUpperCase() %>)</option>
-              <% }) %>
-            </select>
-          </div>
-          <div>
-            <label class="erp-label">2. Filter by Batch (optional)</label>
-            <select id="modal100BatchId" class="erp-input" onchange="filter100Enrollments(); update100ConfirmSummary()">
-              <option value="">All Batches</option>
-            </select>
-          </div>
-        </div>
-
         <div id="mode100SingleWrap">
-          <label class="erp-label">3. Target Student *</label>
-          <select id="modal100StudentId" class="erp-input" onchange="update100ConfirmSummary()">
-            <option value="">-- Choose Student --</option>
-            <% allStudents.forEach(function(s) { %>
-              <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
-            <% }) %>
-          </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="erp-label">Student *</label>
+              <select id="modal100StudentId" class="erp-input" onchange="on100StudentChange()">
+                <option value="">-- Choose Student --</option>
+                <% allStudents.forEach(function(s) { %>
+                  <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id || s.student_code %>)</option>
+                <% }) %>
+              </select>
+            </div>
+            <div>
+              <label class="erp-label">Enrolled Course <span id="modal100CourseHint" style="font-weight:500; color:#64748B; font-size:11px;">(Select student first)</span></label>
+              <select id="modal100CourseId" class="erp-input" onchange="update100ConfirmSummary()">
+                <option value="">-- Match Selected Student's Active Course(s) --</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div id="mode100SelectedWrap" style="display:none;">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" style="margin-bottom:10px;">
+            <div>
+              <label class="erp-label">Search (Student, Course, College, etc.)</label>
+              <input type="text" id="modal100SearchFilter" class="erp-input" placeholder="Search name, ID, course, college..." oninput="filter100Enrollments()">
+            </div>
+            <div>
+              <label class="erp-label">Batch</label>
+              <select id="modal100BatchId" class="erp-input" onchange="filter100Enrollments(); update100ConfirmSummary()">
+                <option value="">All Batches</option>
+                <% batches.forEach(function(b) { %>
+                  <option value="<%= b.id %>"><%= b.name %></option>
+                <% }) %>
+              </select>
+            </div>
+          </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <label class="erp-label" style="margin:0;">Select Enrolled Students *</label>
             <span id="modal100SelectedCount" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:#15803D; color:#fff;">0 selected</span>
@@ -367,15 +402,19 @@
               <input type="checkbox" id="modal100SelectAll" onchange="toggle100SelectAll(this)"> Select All Visible
             </label>
             <% studentEnrollments.forEach(function(item) { %>
-              <label class="modal100-row" data-course="<%= item.course_id %>" data-batch-id="<%= item.batch_id || '' %>" style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; cursor:pointer;">
+              <label class="modal100-row"
+                data-course="<%= item.course_id %>"
+                data-batch-id="<%= item.batch_id || '' %>"
+                data-search="<%= [item.first_name, item.last_name, item.student_code, item.email, item.phone, item.student_college, item.student_department, item.course_title, item.batch_name, item.course_mode].filter(Boolean).join(' ').toLowerCase() %>"
+                style="display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; cursor:pointer;">
                 <input type="checkbox" class="modal100-entry-cb" data-student="<%= item.student_id %>" data-course="<%= item.course_id %>" data-name="<%= item.first_name %> <%= item.last_name %>" data-course-title="<%= item.course_title %>" onchange="update100ConfirmSummary()">
-                <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> [<%= item.batch_name || 'Unbatched' %>] (<%= item.start_date || 'N/A' %> to <%= item.end_date || 'Today' %>)</span>
+                <span><strong><%= item.first_name %> <%= item.last_name %></strong> &mdash; <%= item.course_title %> [<%= item.batch_name || 'Unbatched' %><%= item.student_college ? (' • ' + item.student_college) : '' %>] (<%= item.start_date || 'N/A' %> to <%= item.end_date || 'Today' %>)</span>
               </label>
             <% }) %>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="erp-label">Max Session Coverage</label>
             <select id="modal100SessionCount" class="erp-input" onchange="update100ConfirmSummary()">
@@ -384,6 +423,10 @@
               <option value="120">Up to 120 Sessions (4 Months)</option>
               <option value="365">Full Enrollment Window (Up to 365)</option>
             </select>
+          </div>
+          <div>
+            <label class="erp-label">Check-in Time (optional)</label>
+            <input type="text" id="modal100CheckIn" class="erp-input" placeholder="e.g. 09:30 AM">
           </div>
           <div>
             <label class="erp-label">Audit Reason / Justification *</label>
@@ -405,84 +448,81 @@
   </div>
 </div>
 
+<!-- In-Page Confirmation Dialog Box (Replaces window.confirm / window.prompt) -->
+<div id="attConfirmDialogModal" onclick="if(event.target===this) closeAttConfirmBox()" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:2600; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
+  <div style="background:#FFFFFF; border-radius:14px; max-width:460px; width:100%; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.3);">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+      <h4 id="attConfirmTitle" style="margin:0; font-size:16px; font-weight:800; color:#0F172A;">Confirm Attendance Action</h4>
+      <button type="button" onclick="closeAttConfirmBox()" style="border:none; background:transparent; font-size:20px; line-height:1; cursor:pointer; color:#64748B;">&times;</button>
+    </div>
+    <div id="attConfirmSummaryBox" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:12px 14px; font-size:12.5px; color:#334155; line-height:1.55; margin-bottom:12px;"></div>
+    <div id="attConfirmReasonWrap" style="display:none; margin-bottom:12px;">
+      <label class="erp-label" for="attConfirmReasonInput">Audit Reason *</label>
+      <input type="text" id="attConfirmReasonInput" class="erp-input" placeholder="Enter audit reason...">
+    </div>
+    <div id="attConfirmErrorBox" style="display:none; margin-bottom:12px; padding:9px 12px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:12px; font-weight:600;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" onclick="closeAttConfirmBox()" class="erp-btn erp-btn-secondary">Cancel</button>
+      <button type="button" id="attConfirmProceedBtn" class="erp-btn erp-btn-primary" style="font-weight:700;">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const ENROLLMENTS = <%- JSON.stringify(studentEnrollments || []) %>;
   const BATCHES = <%- JSON.stringify(batches || []) %>;
   const ALL_STUDENTS = <%- JSON.stringify(allStudents || []) %>;
 
-  function populateBatchSelect(selectId, courseId, allLabel) {
+  function populateEnrolledCoursesForStudent(selectId, studentId, includeAllOption, allLabel, preserveCourseId) {
     const sel = document.getElementById(selectId);
     if (!sel) return;
-    const prev = sel.value;
-    const cid = String(courseId || '');
-    const filtered = cid ? BATCHES.filter(b => String(b.course_id) === cid) : BATCHES;
-    sel.innerHTML = '<option value="">' + (allLabel || 'All Batches') + '</option>';
-    filtered.forEach(b => {
-      const opt = document.createElement('option');
-      opt.value = b.id;
-      opt.textContent = b.name + (b.batch_code ? ' (' + b.batch_code + ')' : '');
-      sel.appendChild(opt);
-    });
-    if (prev && filtered.some(b => String(b.id) === String(prev))) sel.value = prev;
-  }
-
-  function populateCascadedStudents(selectId, courseId, batchId, preserveVal) {
-    const sel = document.getElementById(selectId);
-    if (!sel) return;
-    const cid = String(courseId || '');
-    const bid = String(batchId || '');
-    const hintEl = selectId === 'attStudentId' ? document.getElementById('attStudentScopeHint') : null;
-    let pool = [];
-    if (!cid && !bid) {
-      pool = ALL_STUDENTS.map(s => ({ student_id: s.id, first_name: s.first_name, last_name: s.last_name, student_code: s.student_code, batch_name: '' }));
-      if (hintEl) hintEl.textContent = '(All students shown; select course above to narrow)';
-    } else {
-      const seen = new Set();
-      ENROLLMENTS.forEach(e => {
-        if (cid && String(e.course_id) !== cid) return;
-        if (bid && String(e.batch_id || '') !== bid) return;
-        if (!seen.has(String(e.student_id))) {
-          seen.add(String(e.student_id));
-          pool.push(e);
-        }
-      });
-      if (hintEl) hintEl.textContent = '(' + pool.length + ' enrolled student' + (pool.length === 1 ? '' : 's') + ' matching selection)';
+    const hintEl = selectId === 'attCourseId'
+      ? document.getElementById('attCourseScopeHint')
+      : (selectId === 'modal100CourseId' ? document.getElementById('modal100CourseHint') : null);
+    const sid = String(studentId || '');
+    if (!sid) {
+      sel.innerHTML = `<option value="">${includeAllOption ? (allLabel || '-- Match Selected Student\'s Active Course(s) --') : '-- Select a student first --'}</option>`;
+      if (hintEl) hintEl.textContent = '(Select student first)';
+      return;
     }
-    sel.innerHTML = '<option value="">-- Select Student --</option>';
-    pool.forEach(s => {
+
+    const seenCourses = new Set();
+    const stuEnrollments = ENROLLMENTS.filter(e => String(e.student_id) === sid);
+    const uniqueCourses = [];
+    stuEnrollments.forEach(e => {
+      const cidStr = String(e.course_id || '');
+      if (!cidStr || seenCourses.has(cidStr)) return;
+      seenCourses.add(cidStr);
+      uniqueCourses.push(e);
+    });
+
+    sel.innerHTML = `<option value="">${includeAllOption ? (allLabel || '-- All Enrolled Courses of Student --') : '-- Select Enrolled Course --'}</option>`;
+    uniqueCourses.forEach(e => {
       const opt = document.createElement('option');
-      opt.value = s.student_id;
-      opt.textContent = (s.first_name || '') + ' ' + (s.last_name || '') + ' (' + (s.student_code || s.student_id) + ')' + (s.batch_name ? ' • ' + s.batch_name : '');
+      opt.value = e.course_id;
+      opt.textContent = `${e.course_title} (${String(e.course_mode || 'online').toUpperCase()})${e.batch_name ? (' • ' + e.batch_name) : ''}`;
       sel.appendChild(opt);
     });
-    if (preserveVal && pool.some(s => String(s.student_id) === String(preserveVal))) {
-      sel.value = String(preserveVal);
+
+    if (hintEl) {
+      hintEl.textContent = `(${uniqueCourses.length} enrolled course${uniqueCourses.length === 1 ? '' : 's'})`;
+    }
+
+    if (preserveCourseId && uniqueCourses.some(e => String(e.course_id) === String(preserveCourseId))) {
+      sel.value = String(preserveCourseId);
+    } else if (!includeAllOption && uniqueCourses.length === 1) {
+      sel.value = String(uniqueCourses[0].course_id);
     }
   }
 
-  function onIndCourseChange() {
-    const cid = document.getElementById('attCourseId').value;
-    populateBatchSelect('attBatchId', cid, 'All Batches for Course');
-    const bid = document.getElementById('attBatchId').value;
-    populateCascadedStudents('attStudentId', cid, bid, null);
+  function onIndStudentChange() {
+    const sid = (document.getElementById('attStudentId') || {}).value || '';
+    populateEnrolledCoursesForStudent('attCourseId', sid, false, null, null);
   }
 
-  function onIndBatchChange() {
-    const cid = document.getElementById('attCourseId').value;
-    const bid = document.getElementById('attBatchId').value;
-    populateCascadedStudents('attStudentId', cid, bid, null);
-  }
-
-  function onBulkCourseChange() {
-    const cid = document.getElementById('bulkCourseFilter').value;
-    populateBatchSelect('bulkBatchFilter', cid, 'All Batches');
-    filterBulkRoster();
-  }
-
-  function on100CourseChange() {
-    const cid = document.getElementById('modal100CourseId').value;
-    populateBatchSelect('modal100BatchId', cid, 'All Batches');
-    filter100Enrollments();
+  function on100StudentChange() {
+    const sid = (document.getElementById('modal100StudentId') || {}).value || '';
+    populateEnrolledCoursesForStudent('modal100CourseId', sid, true, '-- All Enrolled Courses of Student --', null);
     update100ConfirmSummary();
   }
 
@@ -497,14 +537,161 @@
       }
     });
     if (tabName === 'bulk') {
-      populateBatchSelect('bulkBatchFilter', (document.getElementById('bulkCourseFilter') || {}).value || '', 'All Batches');
+      populateBatchSelect('bulkBatchFilter', '', 'All Batches');
       filterBulkRoster();
       updateBulkSelectionSummary();
     } else if (tabName === 'full100') {
-      populateBatchSelect('modal100BatchId', (document.getElementById('modal100CourseId') || {}).value || '', 'All Batches');
+      populateBatchSelect('modal100BatchId', '', 'All Batches');
       filter100Enrollments();
       update100ConfirmSummary();
     }
+    hideAttModalFeedback();
+  }
+
+  function escAttHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showAttPageBanner(text, type = 'success') {
+    const box = document.getElementById('attStatusBannerBox');
+    const msgEl = document.getElementById('attStatusBannerText');
+    const iconEl = document.getElementById('attStatusBannerIcon');
+    if (!box || !msgEl) return;
+    const isErr = type === 'error';
+    const isWarn = type === 'warning';
+    box.style.display = 'flex';
+    box.style.background = isErr ? '#FEF2F2' : (isWarn ? '#FFFBEB' : '#ECFDF5');
+    box.style.border = `1px solid ${isErr ? '#FECACA' : (isWarn ? '#FCD34D' : '#A7F3D0')}`;
+    box.style.color = isErr ? '#B91C1C' : (isWarn ? '#92400E' : '#065F46');
+    msgEl.textContent = text;
+    if (iconEl) {
+      iconEl.setAttribute('data-lucide', isErr ? 'alert-circle' : (isWarn ? 'alert-triangle' : 'check-circle-2'));
+      if (window.lucide) window.lucide.createIcons();
+    }
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function hideAttPageBanner() {
+    const box = document.getElementById('attStatusBannerBox');
+    if (box) box.style.display = 'none';
+  }
+
+  function showAttModalFeedback(text, type = 'error') {
+    const box = document.getElementById('attModalFeedbackBox');
+    const msgEl = document.getElementById('attModalFeedbackText');
+    if (!box || !msgEl) {
+      showAttPageBanner(text, type);
+      return;
+    }
+    const isErr = type === 'error';
+    box.style.display = 'flex';
+    box.style.background = isErr ? '#FEF2F2' : '#ECFDF5';
+    box.style.border = `1px solid ${isErr ? '#FECACA' : '#A7F3D0'}`;
+    box.style.color = isErr ? '#B91C1C' : '#065F46';
+    msgEl.textContent = text;
+  }
+
+  function hideAttModalFeedback() {
+    const box = document.getElementById('attModalFeedbackBox');
+    if (box) box.style.display = 'none';
+  }
+
+  function setAttFlashAndReload(text, type = 'success') {
+    try {
+      sessionStorage.setItem('att_admin_flash', JSON.stringify({ text, type, ts: Date.now() }));
+    } catch (_) {}
+    location.reload();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      const raw = sessionStorage.getItem('att_admin_flash');
+      if (raw) {
+        sessionStorage.removeItem('att_admin_flash');
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.text && (Date.now() - (parsed.ts || 0)) < 30000) {
+          showAttPageBanner(parsed.text, parsed.type || 'success');
+        }
+      }
+    } catch (_) {}
+  });
+
+  let pendingAttConfirmAction = null;
+
+  function openAttConfirmBox({ title, html, confirmLabel = 'Confirm', confirmBg = '#0066FF', requireReason = false, defaultReason = '', onConfirm }) {
+    const modal = document.getElementById('attConfirmDialogModal');
+    const titleEl = document.getElementById('attConfirmTitle');
+    const summaryEl = document.getElementById('attConfirmSummaryBox');
+    const reasonWrap = document.getElementById('attConfirmReasonWrap');
+    const reasonInput = document.getElementById('attConfirmReasonInput');
+    const errBox = document.getElementById('attConfirmErrorBox');
+    const btn = document.getElementById('attConfirmProceedBtn');
+    if (!modal || !btn) return;
+
+    titleEl.textContent = title || 'Confirm Attendance Action';
+    summaryEl.innerHTML = html || '';
+    reasonWrap.style.display = requireReason ? 'block' : 'none';
+    reasonInput.value = defaultReason || '';
+    errBox.style.display = 'none';
+    errBox.textContent = '';
+    btn.disabled = false;
+    btn.textContent = confirmLabel;
+    btn.style.background = confirmBg;
+    btn.style.borderColor = confirmBg;
+    btn.style.color = '#FFFFFF';
+    pendingAttConfirmAction = async () => {
+      errBox.style.display = 'none';
+      let reasonVal = '';
+      if (requireReason) {
+        reasonVal = reasonInput.value.trim();
+        if (!reasonVal) {
+          errBox.textContent = 'Please enter an audit reason before confirming.';
+          errBox.style.display = 'block';
+          return;
+        }
+      }
+      btn.disabled = true;
+      const origLabel = btn.textContent;
+      btn.textContent = 'Updating...';
+      try {
+        await onConfirm(reasonVal);
+        closeAttConfirmBox();
+      } catch (err) {
+        errBox.textContent = err && err.message ? err.message : 'Action failed. Please try again.';
+        errBox.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = origLabel;
+      }
+    };
+    btn.onclick = () => pendingAttConfirmAction && pendingAttConfirmAction();
+    modal.style.display = 'flex';
+  }
+
+  function closeAttConfirmBox() {
+    const modal = document.getElementById('attConfirmDialogModal');
+    if (modal) modal.style.display = 'none';
+    pendingAttConfirmAction = null;
+  }
+
+  function populateBatchSelect(selectId, courseId, allLabel) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prev = sel.value;
+    const cid = String(courseId || '');
+    const filtered = cid ? BATCHES.filter(b => String(b.course_id) === cid) : BATCHES;
+    sel.innerHTML = '<option value="">' + (allLabel || 'All Batches') + '</option>';
+    filtered.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.name;
+      sel.appendChild(opt);
+    });
+    if (prev && filtered.some(b => String(b.id) === String(prev))) sel.value = prev;
   }
 
   function openManageAttendanceModal(tabName, presetStatus) {
@@ -512,11 +699,24 @@
     document.getElementById('manageAttHeading').textContent = 'Manage Attendance';
     document.getElementById('attStudentId').disabled = false;
     document.getElementById('attCourseId').disabled = false;
-    document.getElementById('attBatchId').disabled = false;
     document.getElementById('attForm').reset();
-    populateBatchSelect('attBatchId', '', 'All Batches for Course');
-    populateCascadedStudents('attStudentId', '', '', null);
+    populateEnrolledCoursesForStudent('attCourseId', '', false, null, null);
     document.getElementById('attDate').value = '<%= filters.date || todayDate %>';
+    const bSearch = document.getElementById('bulkSearchFilter');
+    const bBatch = document.getElementById('bulkBatchFilter');
+    const bCheckIn = document.getElementById('bulkCheckIn');
+    if (bSearch) bSearch.value = '';
+    if (bBatch) bBatch.value = '';
+    if (bCheckIn) bCheckIn.value = '';
+    const m100Student = document.getElementById('modal100StudentId');
+    const m100Search = document.getElementById('modal100SearchFilter');
+    const m100Batch = document.getElementById('modal100BatchId');
+    const m100CheckIn = document.getElementById('modal100CheckIn');
+    if (m100Student) m100Student.value = '';
+    if (m100Search) m100Search.value = '';
+    if (m100Batch) m100Batch.value = '';
+    if (m100CheckIn) m100CheckIn.value = '';
+    populateEnrolledCoursesForStudent('modal100CourseId', '', true, '-- Match Selected Student\'s Active Course(s) --', null);
     if (presetStatus && tabName === 'bulk') {
       const bs = document.getElementById('bulkStatus');
       const br = document.getElementById('bulkRemarks');
@@ -532,19 +732,26 @@
     switchManageAttendanceTab('individual');
     document.getElementById('attEditId').value = rec.id;
     document.getElementById('manageAttHeading').textContent = 'Update Attendance Record #' + rec.id;
-    document.getElementById('attCourseId').value = rec.course_id;
-    populateBatchSelect('attBatchId', rec.course_id, 'All Batches for Course');
-    populateCascadedStudents('attStudentId', rec.course_id, '', rec.student_id);
-    if (!document.getElementById('attStudentId').value) {
+    const stuSel = document.getElementById('attStudentId');
+    stuSel.value = rec.student_id;
+    if (!stuSel.value) {
       const opt = document.createElement('option');
       opt.value = rec.student_id;
       opt.textContent = (rec.student_name || 'Student') + ' (' + (rec.student_code || rec.student_id) + ')';
-      document.getElementById('attStudentId').appendChild(opt);
-      document.getElementById('attStudentId').value = rec.student_id;
+      stuSel.appendChild(opt);
+      stuSel.value = rec.student_id;
     }
-    document.getElementById('attStudentId').disabled = true;
-    document.getElementById('attCourseId').disabled = true;
-    document.getElementById('attBatchId').disabled = true;
+    populateEnrolledCoursesForStudent('attCourseId', rec.student_id, false, null, rec.course_id);
+    const crsSel = document.getElementById('attCourseId');
+    if (!crsSel.value && rec.course_id) {
+      const opt = document.createElement('option');
+      opt.value = rec.course_id;
+      opt.textContent = (rec.course_title || 'Course') + ' (' + String(rec.course_mode || 'online').toUpperCase() + ')';
+      crsSel.appendChild(opt);
+      crsSel.value = rec.course_id;
+    }
+    stuSel.disabled = true;
+    crsSel.disabled = true;
     document.getElementById('attDate').value = rec.date;
     document.getElementById('attStatus').value = (['present', 'absent', 'holiday'].includes(String(rec.status || '').toLowerCase()) ? rec.status : 'absent');
     document.getElementById('attMethod').value = rec.method || 'manual';
@@ -560,12 +767,13 @@
   }
 
   function filterBulkRoster() {
-    const cid = (document.getElementById('bulkCourseFilter') || {}).value || '';
+    const q = ((document.getElementById('bulkSearchFilter') || {}).value || '').toLowerCase().trim();
     const bid = (document.getElementById('bulkBatchFilter') || {}).value || '';
     document.querySelectorAll('.bulk-roster-row').forEach(row => {
-      const matchCourse = !cid || row.dataset.course === cid;
+      const hay = row.dataset.search || '';
+      const matchSearch = !q || hay.includes(q);
       const matchBatch = !bid || row.dataset.batchId === bid;
-      const show = matchCourse && matchBatch;
+      const show = matchSearch && matchBatch;
       row.style.display = show ? 'flex' : 'none';
       if (!show) {
         const cb = row.querySelector('.bulk-entry-cb');
@@ -604,6 +812,7 @@
 
   document.getElementById('attForm').addEventListener('submit', async function (e) {
     e.preventDefault();
+    hideAttModalFeedback();
     const editId = document.getElementById('attEditId').value;
     const payload = {
       student_id: document.getElementById('attStudentId').value,
@@ -616,70 +825,102 @@
     };
     const url = editId ? '/api/admin/attendance/' + editId : '/api/admin/attendance';
     const method = editId ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to save attendance');
-    location.reload();
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.success) {
+        showAttModalFeedback(data.message || 'Failed to save attendance.', 'error');
+        return;
+      }
+      setAttFlashAndReload(data.message || (editId ? 'Attendance record updated successfully.' : 'Attendance marked successfully.'), 'success');
+    } catch (err) {
+      showAttModalFeedback(err.message || 'Network error saving attendance.', 'error');
+    }
   });
 
   async function quickUpdateAttendance(id, status) {
-    const res = await fetch('/api/admin/attendance/' + id, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({ status })
-    });
-    const data = await res.json();
-    if (!data.success) {
-      alert(data.message || 'Update failed');
-      return;
+    try {
+      const res = await fetch('/api/admin/attendance/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        showAttPageBanner(data.message || 'Attendance status update failed.', 'error');
+        return;
+      }
+      setAttFlashAndReload(data.message || `Attendance record #${id} updated to ${String(status).toUpperCase()}.`, 'success');
+    } catch (err) {
+      showAttPageBanner(err.message || 'Network error updating attendance.', 'error');
     }
-    location.reload();
   }
 
-  async function deleteAttendance(id) {
-    if (!confirm('Remove this attendance record?')) return;
-    const res = await fetch('/api/admin/attendance/' + id, {
-      method: 'DELETE',
-      headers: { 'X-Role': 'admin' }
+  function deleteAttendance(id) {
+    openAttConfirmBox({
+      title: 'Delete Attendance Record',
+      html: `Remove attendance record <strong>#${id}</strong>? This action will delete the selected daily entry.`,
+      confirmLabel: 'Remove Record',
+      confirmBg: '#DC2626',
+      onConfirm: async () => {
+        const res = await fetch('/api/admin/attendance/' + id, {
+          method: 'DELETE',
+          headers: { 'X-Role': 'admin' }
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Delete failed');
+        setAttFlashAndReload(data.message || `Attendance record #${id} removed.`, 'success');
+      }
     });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Delete failed');
-    location.reload();
   }
 
-  document.getElementById('bulkForm').addEventListener('submit', async function (e) {
+  document.getElementById('bulkForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    hideAttModalFeedback();
     const entries = Array.from(document.querySelectorAll('.bulk-entry-cb:checked')).map(el => ({
       student_id: parseInt(el.dataset.student, 10),
       course_id: parseInt(el.dataset.course, 10)
     }));
-    if (entries.length === 0) return alert('Select at least one student.');
+    if (entries.length === 0) {
+      showAttModalFeedback('Please select at least one enrolled student for bulk attendance.', 'error');
+      return;
+    }
     const dateVal = document.getElementById('bulkDate').value;
     const statusVal = document.getElementById('bulkStatus').value;
     const remarksVal = document.getElementById('bulkRemarks').value.trim();
-    if (!remarksVal) return alert('Please provide remarks / reason.');
-    if (!confirm(`Confirm bulk attendance?\n\nStudents affected: ${entries.length}\nDate: ${dateVal}\nStatus: ${statusVal.toUpperCase()}\nReason: ${remarksVal}`)) return;
+    if (!remarksVal) {
+      showAttModalFeedback('Please provide remarks / audit reason.', 'error');
+      return;
+    }
 
-    const res = await fetch('/api/admin/attendance/bulk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({
-        date: dateVal,
-        status: statusVal,
-        method: document.getElementById('bulkMethod').value,
-        remarks: remarksVal,
-        reason: remarksVal,
-        entries
-      })
+    openAttConfirmBox({
+      title: 'Confirm Bulk Attendance Update',
+      html: `<strong>Students affected:</strong> ${entries.length}<br><strong>Date:</strong> ${escAttHtml(dateVal)}<br><strong>Status:</strong> ${escAttHtml(statusVal.toUpperCase())}<br><strong>Reason:</strong> ${escAttHtml(remarksVal)}`,
+      confirmLabel: 'Confirm & Apply',
+      confirmBg: '#0066FF',
+      onConfirm: async () => {
+        const res = await fetch('/api/admin/attendance/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+          body: JSON.stringify({
+            date: dateVal,
+            status: statusVal,
+            method: document.getElementById('bulkMethod').value,
+            check_in_time: (document.getElementById('bulkCheckIn') || {}).value ? document.getElementById('bulkCheckIn').value.trim() : undefined,
+            remarks: remarksVal,
+            reason: remarksVal,
+            entries
+          })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Bulk update failed');
+        setAttFlashAndReload(data.message || 'Bulk attendance updated successfully.', 'success');
+      }
     });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Bulk update failed');
-    alert(data.message || 'Bulk attendance updated!');
-    location.reload();
   });
 
   function switch100Mode(mode) {
@@ -694,19 +935,20 @@
   }
 
   function filter100Enrollments() {
-    const cid = (document.getElementById('modal100CourseId') || {}).value || '';
+    const q = ((document.getElementById('modal100SearchFilter') || {}).value || '').toLowerCase().trim();
     const bid = (document.getElementById('modal100BatchId') || {}).value || '';
-    populateCascadedStudents('modal100StudentId', cid, bid, (document.getElementById('modal100StudentId') || {}).value || null);
     document.querySelectorAll('.modal100-row').forEach(row => {
-      const matchCourse = !cid || row.dataset.course === cid;
+      const hay = row.dataset.search || '';
+      const matchSearch = !q || hay.includes(q);
       const matchBatch = !bid || row.dataset.batchId === bid;
-      const show = matchCourse && matchBatch;
+      const show = matchSearch && matchBatch;
       row.style.display = show ? 'flex' : 'none';
       if (!show) {
         const cb = row.querySelector('.modal100-entry-cb');
         if (cb) cb.checked = false;
       }
     });
+    update100ConfirmSummary();
   }
 
   function toggle100SelectAll(master) {
@@ -746,73 +988,88 @@
     }
   }
 
-  async function quickMarkStudent100(btn) {
+  function quickMarkStudent100(btn) {
     const studentId = parseInt(btn.dataset.student, 10);
     const courseId = parseInt(btn.dataset.course, 10);
     const name = btn.dataset.name || 'this student';
-    const reason = prompt(`Enter audit reason for granting 100% course attendance to ${name}:`, 'Admin verified full-course completion');
-    if (!reason || !reason.trim()) return;
-    if (!confirm(`Confirm 100% Full Attendance?\n\nStudent: ${name}\nDate Scope: Elapsed enrollment dates through <%= todayDate %> (Holidays preserved)\nReason: ${reason.trim()}`)) return;
-    const res = await fetch('/api/admin/attendance/full-100', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({ student_id: studentId, course_id: courseId, session_count: 365, reason: reason.trim() })
+    openAttConfirmBox({
+      title: 'Confirm 100% Full Attendance',
+      html: `<strong>Student:</strong> ${escAttHtml(name)}<br><strong>Date Scope:</strong> Elapsed enrollment dates through <strong><%= todayDate %></strong> (Holidays preserved)`,
+      requireReason: true,
+      defaultReason: 'Admin verified full-course completion',
+      confirmLabel: 'Confirm & Grant 100%',
+      confirmBg: '#16A34A',
+      onConfirm: async (reasonVal) => {
+        const res = await fetch('/api/admin/attendance/full-100', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+          body: JSON.stringify({ student_id: studentId, course_id: courseId, session_count: 365, reason: reasonVal })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Failed to grant 100% attendance');
+        setAttFlashAndReload(data.message || '100% Attendance successfully granted!', 'success');
+      }
     });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to grant 100% attendance');
-    alert(data.message || '100% Attendance successfully granted!');
-    location.reload();
   }
 
-  document.getElementById('form100').addEventListener('submit', async function (e) {
+  document.getElementById('form100').addEventListener('submit', function (e) {
     e.preventDefault();
+    hideAttModalFeedback();
     const modeEl = document.querySelector('input[name="full100Mode"]:checked');
     const mode = modeEl ? modeEl.value : 'single';
     const courseId = document.getElementById('modal100CourseId').value;
     const sessionCount = parseInt(document.getElementById('modal100SessionCount').value, 10) || 180;
     const reason = document.getElementById('modal100Reason').value.trim();
 
-    if (!reason) return alert('Please enter an audit reason / justification.');
+    if (!reason) {
+      showAttModalFeedback('Please enter an audit reason / justification.', 'error');
+      return;
+    }
 
     let payload = {
-      course_id: courseId ? parseInt(courseId, 10) : null,
+      course_id: mode === 'single' && courseId ? parseInt(courseId, 10) : null,
       session_count: sessionCount,
+      check_in_time: (document.getElementById('modal100CheckIn') || {}).value ? document.getElementById('modal100CheckIn').value.trim() : undefined,
       reason
     };
+    let confirmHtml = '';
 
     if (mode === 'selected') {
       const entries = Array.from(document.querySelectorAll('.modal100-entry-cb:checked')).map(cb => ({
         student_id: parseInt(cb.dataset.student, 10),
         course_id: parseInt(cb.dataset.course, 10)
       }));
-      if (entries.length === 0) return alert('Select at least one enrolled student.');
-      if (!confirm(`Confirm Selected Students 100% Attendance?\n\nStudents affected: ${entries.length}\nDate Scope: Elapsed enrollment dates through <%= todayDate %>\nReason: ${reason}`)) return;
+      if (entries.length === 0) {
+        showAttModalFeedback('Please select at least one enrolled student.', 'error');
+        return;
+      }
       payload.entries = entries;
+      confirmHtml = `<strong>Students affected:</strong> ${entries.length}<br><strong>Date Scope:</strong> Elapsed enrollment dates through <strong><%= todayDate %></strong> (Holidays preserved)<br><strong>Reason:</strong> ${escAttHtml(reason)}`;
     } else {
       const studentId = document.getElementById('modal100StudentId').value;
-      if (!studentId) return alert('Please select a specific target student.');
-      if (!confirm(`Confirm Individual Student 100% Attendance?\n\nStudent ID: #${studentId}\nDate Scope: Elapsed enrollment dates through <%= todayDate %>\nReason: ${reason}`)) return;
+      if (!studentId) {
+        showAttModalFeedback('Please select a specific target student.', 'error');
+        return;
+      }
       payload.student_id = parseInt(studentId, 10);
+      confirmHtml = `<strong>Target Student ID:</strong> #${escAttHtml(studentId)}<br><strong>Date Scope:</strong> Elapsed enrollment dates through <strong><%= todayDate %></strong> (Holidays preserved)<br><strong>Reason:</strong> ${escAttHtml(reason)}`;
     }
 
-    const btn = document.getElementById('btnConfirm100');
-    const orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = 'Applying 100% Attendance...';
-    try {
-      const res = await fetch('/api/admin/attendance/full-100', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message || 'Update failed');
-      alert(data.message || '100% Attendance successfully granted!');
-      location.reload();
-    } catch (err) {
-      alert(err.message);
-      btn.disabled = false;
-      btn.innerHTML = orig;
-    }
+    openAttConfirmBox({
+      title: 'Confirm 100% Attendance Override',
+      html: confirmHtml,
+      confirmLabel: 'Confirm & Apply 100%',
+      confirmBg: '#16A34A',
+      onConfirm: async () => {
+        const res = await fetch('/api/admin/attendance/full-100', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Update failed');
+        setAttFlashAndReload(data.message || '100% Attendance successfully granted!', 'success');
+      }
+    });
   });
 </script>

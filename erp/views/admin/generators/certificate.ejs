@@ -1,200 +1,74 @@
-<%- include('../../partials/generator-nav', { currentGenerator: 'certificate' }) %>
 
-<!-- Certificate Eligibility & Admin Approval Queue -->
-<div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 20px 24px; margin-bottom: 24px; box-shadow: var(--erp-shadow-subtle);">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--erp-divider);">
-    <div>
-      <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: var(--erp-text-primary); display: flex; align-items: center; gap: 8px;">
-        <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
-        Certificate Approval &amp; Issuance Queue
-      </h3>
-      <p style="margin: 2px 0 0; font-size: 12px; color: var(--erp-text-secondary);">
-        Eligible students are queued automatically without auto-issuance. Approve, Hold, or Reject credentials and download permanent PDF / PNG files.
-      </p>
-    </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #FEF3C7; color: #92400E;">
-        Pending: <%= (typeof certificateQueue !== 'undefined' && certificateQueue) ? certificateQueue.filter(c => c.approval_status === 'pending_approval').length : 0 %>
-      </span>
-      <span style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #DCFCE7; color: #166534;">
-        Approved &amp; Issued: <%= (typeof certificateQueue !== 'undefined' && certificateQueue) ? certificateQueue.filter(c => c.approval_status === 'approved' && c.status === 'issued').length : 0 %>
-      </span>
-    </div>
-  </div>
-
-  <% if (typeof eligibleCandidates !== 'undefined' && eligibleCandidates && eligibleCandidates.length > 0) { %>
-    <div style="margin-bottom: 16px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 12px 16px;">
-      <div style="font-size: 12px; font-weight: 800; color: #166534; margin-bottom: 8px;">Ready for Certificate Approval (<%= eligibleCandidates.length %> Eligible Enrollment(s))</div>
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <% eligibleCandidates.forEach(ev => { %>
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #fff; border: 1px solid #DCFCE7; border-radius: 8px; padding: 8px 12px; font-size: 12.5px;">
-            <div>
-              <strong><%= ev.registration.student_name %></strong> (<span style="font-family: monospace;"><%= ev.registration.student_code %></span>) &bull;
-              <span><%= ev.registration.course_title %></span> &bull;
-              <span style="color: #16A34A; font-weight: 700;">Attn: <%= ev.metrics.attendancePercent %>% • Fees Cleared</span>
-            </div>
-            <button type="button" onclick="approveRegistrationDirect(<%= ev.registration.id %>)" class="erp-btn erp-btn-primary" style="padding: 5px 12px; font-size: 11.5px;">
-              Approve &amp; Issue Certificate
-            </button>
-          </div>
-        <% }) %>
-      </div>
-    </div>
-  <% } %>
-
-  <div style="overflow-x: auto;">
-    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px;">
-      <thead>
-        <tr style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 11px; text-transform: uppercase; color: #64748B;">
-          <th style="padding: 10px 12px;">Certificate ID</th>
-          <th style="padding: 10px 12px;">Student</th>
-          <th style="padding: 10px 12px;">Program &amp; Batch</th>
-          <th style="padding: 10px 12px;">Approval Status</th>
-          <th style="padding: 10px 12px;">Artifacts</th>
-          <th style="padding: 10px 12px; text-align: right;">Admin Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (typeof certificateQueue !== 'undefined' && certificateQueue && certificateQueue.length > 0) { %>
-          <% certificateQueue.forEach(cq => { 
-            const appStat = cq.approval_status || 'pending_approval';
-          %>
-            <tr style="border-bottom: 1px solid #E2E8F0;">
-              <td style="padding: 10px 12px; font-family: monospace; font-weight: 700; color: #000;"><%= cq.certificate_id %></td>
-              <td style="padding: 10px 12px;">
-                <div style="font-weight: 700; color: #000;"><%= cq.student_name %></div>
-                <div style="font-size: 11px; color: #64748B;"><%= cq.student_code %></div>
-              </td>
-              <td style="padding: 10px 12px;">
-                <div style="font-weight: 600; color: #000;"><%= cq.course_title %></div>
-                <div style="font-size: 11px; color: #64748B; display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:2px;">
-                  <span><%= cq.batch_name || 'Standard' %></span>
-                  <span style="font-size:9.5px; font-weight:700; text-transform:uppercase; padding:1px 6px; border-radius:4px; background:<%= (cq.program_type || cq.course_category) === 'internship' ? '#EFF6FF' : '#F1F5F9' %>; color:<%= (cq.program_type || cq.course_category) === 'internship' ? '#1D4ED8' : '#334155' %>;">
-                    <%= (cq.program_type || cq.course_category) === 'internship' ? 'Internship' : 'Training' %>
-                  </span>
-                </div>
-                <% if (cq.reg_requirements) { %>
-                  <div style="font-size:10px; color:#475569; margin-top:2px;">Selected: <%= cq.reg_requirements %></div>
-                <% } %>
-              </td>
-              <td style="padding: 10px 12px;">
-                <% if (appStat === 'approved' && cq.status === 'issued') { %>
-                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #DCFCE7; color: #166534;">ISSUED</span>
-                <% } else if (appStat === 'on_hold') { %>
-                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #FEF3C7; color: #92400E;">ON HOLD</span>
-                  <% if (cq.hold_reason) { %><div style="font-size: 10.5px; color: #92400E; margin-top: 2px;"><%= cq.hold_reason %></div><% } %>
-                <% } else if (appStat === 'rejected') { %>
-                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #FEE2E2; color: #B91C1C;">REJECTED</span>
-                  <% if (cq.rejected_reason) { %><div style="font-size: 10.5px; color: #B91C1C; margin-top: 2px;"><%= cq.rejected_reason %></div><% } %>
-                <% } else { %>
-                  <span style="padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #DBEAFE; color: #1E40AF;">PENDING APPROVAL</span>
-                <% } %>
-              </td>
-              <td style="padding: 10px 12px;">
-                <% if (appStat === 'approved' && cq.status === 'issued') { %>
-                  <div style="display: inline-flex; gap: 6px;">
-                    <a href="/api/certificates/<%= cq.id %>/download?format=pdf" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1;">PDF</a>
-                    <a href="/api/certificates/<%= cq.id %>/download?format=png" class="erp-btn erp-btn-secondary" style="padding: 3px 8px; font-size: 11px; border: 1px solid #CBD5E1;">PNG</a>
-                    <a href="/verify-certificate?id=<%= encodeURIComponent(cq.certificate_id) %>" target="_blank" style="font-size: 11px; font-weight: 700; color: #155EEF; padding: 3px 6px;">Verify</a>
-                  </div>
-                <% } else { %>
-                  <span style="font-size: 11px; color: #94A3B8;">Locked until approved</span>
-                <% } %>
-              </td>
-              <td style="padding: 10px 12px; text-align: right; white-space: nowrap;">
-                <% if (appStat !== 'approved') { %>
-                  <button type="button" onclick="approveCertificateRow(<%= cq.id %>)" style="padding: 4px 10px; font-size: 11px; font-weight: 700; background: var(--erp-primary, #0066FF); color: #fff; border: none; border-radius: 6px; cursor: pointer;">Approve &amp; Issue</button>
-                  <button type="button" onclick="holdCertificateRow(<%= cq.id %>)" style="padding: 4px 8px; font-size: 11px; font-weight: 600; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; border-radius: 6px; cursor: pointer;">Hold</button>
-                  <button type="button" onclick="rejectCertificateRow(<%= cq.id %>)" style="padding: 4px 8px; font-size: 11px; font-weight: 600; background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA; border-radius: 6px; cursor: pointer;">Reject</button>
-                <% } else { %>
-                  <span style="font-size: 11px; color: #16A34A; font-weight: 700;">Approved by <%= cq.approved_by_name || 'Admin' %></span>
-                <% } %>
-              </td>
-            </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="6" style="padding: 20px; text-align: center; color: #64748B;">No certificate requests in queue yet.</td>
-          </tr>
-        <% } %>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div style="display: grid; grid-template-columns: 2fr 3fr; gap: 24px;">
+<div class="erp-gen-layout">
   
   <!-- Left Side: Control Panel -->
-  <div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 24px; overflow-y: auto; max-height: calc(100vh - 180px); box-shadow: var(--erp-shadow-subtle);">
+  <div class="erp-gen-panel" style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); padding: 24px; overflow-y: auto; box-shadow: var(--erp-shadow-subtle);">
     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--erp-divider);">
       <i data-lucide="award" style="width: 18px; height: 18px; color: var(--erp-primary);"></i>
       <h3 style="font-size: 16px; font-weight: 700; color: var(--erp-text-primary); margin: 0;">Student Details</h3>
     </div>
     
-    <!-- Student Selector -->
-    <div style="margin-bottom: 16px;">
-      <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Quick Fill from Student</label>
-      <select id="studentQuickFill" class="erp-input" onchange="fillFromStudent(this.value)" style="font-size: 13px;">
-        <option value="">-- Select student to auto-fill --</option>
-        <% if (typeof students !== 'undefined' && students.length > 0) { %>
-          <% students.forEach(function(s) { %>
-            <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.student_id %>)</option>
-          <% }) %>
-        <% } %>
-      </select>
-    </div>
+    <!-- Existing Student Search & Selector -->
+    <%- include('../../partials/generator-student-picker', { generatorDocType: 'completion' }) %>
 
     <div id="erpFormFields" style="display: flex; flex-direction: column; gap: 14px;">
       <div>
         <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Student Name</label>
-        <input type="text" id="inputName" class="erp-input" placeholder="e.g., John Doe" value="John Doe" style="font-size: 13px;">
+        <input type="text" id="inputName" class="erp-input" readonly placeholder="Select an existing student above" style="font-size: 13px; background: var(--erp-bg-secondary); cursor: not-allowed;">
       </div>
 
       <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Domain</label>
-        <select id="inputDomainSelect" class="erp-input" onchange="document.getElementById('inputDomain').value = this.value; updatePreview();" style="font-size: 13px;">
-          <option value="Full Stack Web Development">Full Stack Web Development</option>
-          <option value="UI & UX Design">UI & UX Design</option>
-          <option value="Data Science & AI">Data Science & AI</option>
-          <option value="Cyber Security">Cyber Security</option>
-          <option value="Digital Marketing">Digital Marketing</option>
-          <option value="Embedded Systems & IoT">Embedded Systems & IoT</option>
-          <option value="DevOps Engineering">DevOps Engineering</option>
-          <option value="Software Development">Software Development</option>
-          <option value="App Development">App Development</option>
+        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Domain (Enrolled Course Only)</label>
+        <select id="inputDomainSelect" class="erp-input" onchange="onDomainCourseChange()" style="font-size: 13px;">
+          <option value="" selected disabled>-- Select an existing student first --</option>
         </select>
-        <input type="hidden" id="inputDomain" value="Full Stack Web Development">
+        <input type="hidden" id="inputDomain" value="">
+        <input type="hidden" id="selectedRegistrationId" value="">
+        <input type="hidden" id="selectedCourseId" value="">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Start Date</label>
+          <input type="date" id="inputStartDate" class="erp-input" style="font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">End Date</label>
+          <input type="date" id="inputEndDate" class="erp-input" style="font-size: 13px;">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Duration</label>
+          <input type="text" id="inputDuration" class="erp-input" placeholder="e.g., 30 DAYS" style="font-size: 13px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Date of Issue</label>
+          <input type="date" id="inputIssueDate" class="erp-input" style="font-size: 13px;">
+        </div>
       </div>
 
       <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Date of Issue</label>
-        <input type="date" id="inputIssueDate" class="erp-input" style="font-size: 13px;">
-      </div>
-
-      <div>
-        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Certificate ID</label>
+        <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Certificate ID (Auto: Enrolling Year + Serial)</label>
         <div style="display: flex; gap: 6px; align-items: center;">
           <span style="font-weight: 600; font-size: 13px; color: var(--erp-text-primary);">AT/INT/</span>
-          <input type="text" id="inputCertYear" class="erp-input" value="2026" style="width: 70px; text-align: center; font-size: 13px;">
+          <input type="text" id="inputCertYear" class="erp-input" placeholder="Year (e.g., 2026)" style="width: 110px; text-align: center; font-size: 13px;">
           <span style="font-weight: 600; font-size: 13px; color: var(--erp-text-primary);">/</span>
-          <input type="text" id="inputCertNum" class="erp-input" value="0101" style="flex: 1; text-align: center; font-size: 13px;">
+          <input type="text" id="inputCertNum" class="erp-input" placeholder="Serial (e.g., 0001)" style="flex: 1; text-align: center; font-size: 13px;">
         </div>
-        <input type="hidden" id="inputCertId" value="AT/INT/2026/0101">
+        <input type="hidden" id="inputCertId" value="">
       </div>
 
       <div>
         <label style="display: block; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Appreciation Text</label>
-        <textarea id="inputDescription" class="erp-input" rows="3" style="font-size: 13px; resize: vertical;">During this program, he/she was found to be dedicated, enthusiastic and hardworking. We wish him/her all the best for future endeavors.</textarea>
+        <textarea id="inputDescription" class="erp-input" rows="3" placeholder="Enter appreciation statement for the candidate's internship performance..." style="font-size: 13px; resize: vertical;"></textarea>
       </div>
-      <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; cursor: pointer;">
-        <input type="checkbox" id="inputAdminOverride">
-        <span>Admin Override (bypass eligibility criteria if manually approved)</span>
-      </label>
     </div>
   </div>
 
   <!-- Right Side: Certificate Preview (60%) -->
-  <div style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); overflow: hidden; max-height: calc(100vh - 180px); position: relative; display: flex; flex-direction: column; box-shadow: var(--erp-shadow-subtle);">
+  <div class="erp-gen-panel" style="background: var(--erp-bg); border: var(--erp-border-width) solid var(--erp-border); border-radius: var(--erp-radius); overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: var(--erp-shadow-subtle);">
     
     <div style="padding: 10px 16px; background: var(--erp-bg-secondary); border-bottom: 1px solid var(--erp-divider); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
       <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--erp-text-secondary);">
@@ -208,10 +82,10 @@
     </div>
 
     <div style="padding: 10px 16px; background: var(--erp-bg); border-top: 1px solid var(--erp-divider); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; flex-shrink: 0;">
-      <button onclick="issueGeneratorCertificate()" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+      <button type="button" id="issueCredentialBtn" onclick="issueGeneratorCertificate(this)" class="erp-btn erp-btn-primary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="award" style="width: 14px; height: 14px;"></i> Issue &amp; Save to Student Portal
       </button>
-      <button onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
+      <button type="button" onclick="frame.contentWindow.postMessage({ type: 'EXPORT_PDF' }, '*');" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
         <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download PDF
       </button>
       <button onclick="openFullscreen()" class="erp-btn erp-btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 12px;">
@@ -240,107 +114,146 @@
   </div>
 </div>
 
-<div id="studentsData" style="display: none;" data-students="<%= Buffer.from(JSON.stringify(typeof students !== 'undefined' ? students : [])).toString('base64') %>"></div>
-
 <script>
   var frame = document.getElementById('certFrame');
-  var studentDb = {};
+  var helper = window.__genHelper || {};
 
-  (function() {
-    var studentsDataEl = document.getElementById('studentsData');
-    if (studentsDataEl) {
-      var raw = studentsDataEl.getAttribute('data-students') || '';
-      if (raw) {
-        try {
-          var list = JSON.parse(atob(raw));
-          list.forEach(function(s) {
-            studentDb[s.id] = {
-              name: (s.first_name + ' ' + (s.last_name || '')).trim(),
-              course: s.course_title || 'Full Stack Web Development',
-              id: s.student_id
-            };
-          });
-        } catch(e) {}
-      }
-    }
-  })();
+  function onDomainCourseChange() {
+    var sel = document.getElementById('inputDomainSelect');
+    if (!sel) return;
+    var opt = sel.options[sel.selectedIndex];
+    var courseTitle = opt ? (opt.getAttribute('data-course-title') || '') : '';
+    var regId = opt ? (opt.getAttribute('data-reg-id') || '') : '';
+    var courseId = opt ? (opt.getAttribute('data-course-id') || '') : '';
+    var startIso = opt ? (opt.getAttribute('data-start-date') || '') : '';
+    var endIso = opt ? (opt.getAttribute('data-end-date') || '') : '';
+    var durDays = opt ? (opt.getAttribute('data-duration-days') || '') : '';
+    var courseDur = opt ? (opt.getAttribute('data-course-duration') || '') : '';
+    var enrollYear = opt ? (opt.getAttribute('data-enrolling-year') || '') : '';
 
-  function fillFromStudent(id) {
-    if (!id || !studentDb[id]) return;
-    var s = studentDb[id];
-    document.getElementById('inputName').value = s.name;
-    
-    // Parse Cert ID if it has year and number
-    var certMatch = String(s.id).match(/AT\/INT\/(\d{4})\/(\d+)/i) || String(s.id).match(/(\d{4})\/(\d+)/);
-    if (certMatch) {
-      document.getElementById('inputCertYear').value = certMatch[1];
-      document.getElementById('inputCertNum').value = certMatch[2];
-    } else {
-      document.getElementById('inputCertNum').value = s.id ? s.id.replace(/[^0-9]/g, '').slice(-4) || '0100' : '0100';
-    }
+    document.getElementById('inputDomain').value = courseTitle;
+    document.getElementById('selectedRegistrationId').value = regId;
+    document.getElementById('selectedCourseId').value = courseId;
 
-    if (s.course) {
-      var sel = document.getElementById('inputDomainSelect');
-      if (sel) {
-        var found = false;
-        for (var i = 0; i < sel.options.length; i++) {
-          if (sel.options[i].value.toLowerCase() === s.course.toLowerCase()) {
-            sel.selectedIndex = i;
-            found = true;
-            break;
-          }
-        }
-        if (!found) {
-          sel.value = s.course;
-        }
-      }
-      document.getElementById('inputDomain').value = s.course;
-    }
+    var startEl = document.getElementById('inputStartDate');
+    var endEl = document.getElementById('inputEndDate');
+    var durEl = document.getElementById('inputDuration');
+    var issueEl = document.getElementById('inputIssueDate');
+    var yearEl = document.getElementById('inputCertYear');
+    var numEl = document.getElementById('inputCertNum');
+
+    if (startEl) startEl.value = startIso;
+    if (endEl) endEl.value = endIso;
+    var daysNum = helper.computeDaysCount ? helper.computeDaysCount(startIso, endIso, durDays, courseDur) : '';
+    if (durEl) durEl.value = daysNum ? (daysNum + ' DAYS') : (courseDur ? courseDur.toUpperCase() : '');
+    if (issueEl && !issueEl.value) issueEl.value = helper.todayIST || new Date().toISOString().slice(0, 10);
+    if (yearEl) yearEl.value = enrollYear || String(new Date().getFullYear());
+    if (numEl && !numEl.value) numEl.value = helper.nextSerial || '0001';
+
     updatePreview();
   }
 
-  // Set default issue date to today if empty
-  var issueDateEl = document.getElementById('inputIssueDate');
-  if (issueDateEl && !issueDateEl.value) {
-    issueDateEl.value = new Date().toISOString().slice(0, 10);
+  function fillFromStudent(id) {
+    var rec = helper.studentMap && helper.studentMap[id];
+    var nameEl = document.getElementById('inputName');
+    var domainSel = document.getElementById('inputDomainSelect');
+    if (!id || !rec) {
+      if (nameEl) nameEl.value = '';
+      if (domainSel) {
+        domainSel.innerHTML = '<option value="" selected disabled>-- Select an existing student first --</option>';
+      }
+      document.getElementById('inputDomain').value = '';
+      document.getElementById('selectedRegistrationId').value = '';
+      document.getElementById('selectedCourseId').value = '';
+      updatePreview();
+      return;
+    }
+
+    if (nameEl) nameEl.value = rec.name;
+    var issueEl = document.getElementById('inputIssueDate');
+    if (issueEl) issueEl.value = helper.todayIST || new Date().toISOString().slice(0, 10);
+    var numEl = document.getElementById('inputCertNum');
+    if (numEl) numEl.value = helper.nextSerial || '0001';
+
+    helper.populateEnrolledCourses(domainSel, rec);
+    onDomainCourseChange();
   }
 
-  // Auto-select first real student on load if available
-  window.addEventListener('DOMContentLoaded', function() {
-    var quickFill = document.getElementById('studentQuickFill');
-    if (quickFill && quickFill.options.length > 1) {
-      quickFill.selectedIndex = 1;
-      fillFromStudent(quickFill.value);
-    }
-  });
+  function syncDurationFromDates() {
+    var startEl = document.getElementById('inputStartDate');
+    var endEl = document.getElementById('inputEndDate');
+    var durEl = document.getElementById('inputDuration');
+    if (!startEl || !endEl || !durEl || !helper.computeDaysCount) return;
+    var days = helper.computeDaysCount(startEl.value, endEl.value, '', '');
+    if (days) durEl.value = days + ' DAYS';
+  }
 
   function updatePreview() {
-    var name = document.getElementById('inputName').value;
-    var domain = document.getElementById('inputDomain').value;
-    var date = document.getElementById('inputIssueDate').value;
-    var year = document.getElementById('inputCertYear').value;
-    var num = document.getElementById('inputCertNum').value;
-    var certId = 'AT/INT/' + year + '/' + num;
+    var name = (document.getElementById('inputName') || {}).value || '';
+    var domain = (document.getElementById('inputDomain') || {}).value || '';
+    var date = (document.getElementById('inputIssueDate') || {}).value || '';
+    var startDate = (document.getElementById('inputStartDate') || {}).value || '';
+    var endDate = (document.getElementById('inputEndDate') || {}).value || '';
+    var duration = (document.getElementById('inputDuration') || {}).value || '';
+    var year = ((document.getElementById('inputCertYear') || {}).value || '').trim();
+    var num = ((document.getElementById('inputCertNum') || {}).value || '').trim();
+    var certId = (year || num) ? ('AT/INT/' + year + '/' + num) : '';
     document.getElementById('inputCertId').value = certId;
-    var desc = document.getElementById('inputDescription').value;
-    var payloadCert = { type: 'UPDATE_CERT', data: { name: name, domain: domain, course: domain, date: date, issueDate: date, certId: certId, desc: desc } };
-    var payloadData = { type: 'UPDATE_DATA', data: { name: name, domain: domain, course: domain, date: date, issueDate: date, certId: certId, desc: desc } };
+    var desc = (document.getElementById('inputDescription') || {}).value || '';
+    var verifyUrl = (window.location && /^https?:/i.test(window.location.origin))
+      ? (window.location.origin + '/verify-certificate' + (certId ? ('?id=' + encodeURIComponent(certId)) : ''))
+      : '';
+    var payloadData = {
+      name: name,
+      domain: domain,
+      course: domain,
+      startDate: startDate,
+      endDate: endDate,
+      duration: duration,
+      date: date,
+      issueDate: date,
+      certId: certId,
+      verifyUrl: verifyUrl,
+      desc: desc
+    };
+    var payloadCert = { type: 'UPDATE_CERT', data: payloadData };
+    var payloadMsg = { type: 'UPDATE_DATA', data: payloadData };
 
     if (frame && frame.contentWindow) {
       frame.contentWindow.postMessage(payloadCert, '*');
-      frame.contentWindow.postMessage(payloadData, '*');
+      frame.contentWindow.postMessage(payloadMsg, '*');
     }
     var fsFrame = document.getElementById('fullscreenFrame');
     if (fsFrame && fsFrame.contentWindow) {
       fsFrame.contentWindow.postMessage(payloadCert, '*');
-      fsFrame.contentWindow.postMessage(payloadData, '*');
+      fsFrame.contentWindow.postMessage(payloadMsg, '*');
     }
   }
 
-  ['inputName', 'inputIssueDate', 'inputCertYear', 'inputCertNum', 'inputDescription'].forEach(function(id) {
+  ['inputStartDate', 'inputEndDate'].forEach(function(id) {
     var el = document.getElementById(id);
-    if (el) el.addEventListener('input', updatePreview);
+    if (el) {
+      el.addEventListener('input', function() { syncDurationFromDates(); updatePreview(); });
+      el.addEventListener('change', function() { syncDurationFromDates(); updatePreview(); });
+    }
   });
+
+  ['inputIssueDate', 'inputDuration', 'inputCertYear', 'inputCertNum', 'inputDescription'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    }
+  });
+
+  (function initDefaults() {
+    var issueEl = document.getElementById('inputIssueDate');
+    if (issueEl && !issueEl.value && helper.todayIST) issueEl.value = helper.todayIST;
+    var yearEl = document.getElementById('inputCertYear');
+    if (yearEl && !yearEl.value) yearEl.value = String(new Date().getFullYear());
+    var numEl = document.getElementById('inputCertNum');
+    if (numEl && !numEl.value && helper.nextSerial) numEl.value = helper.nextSerial;
+  })();
 
   function scaleCertPreview() {
     var wrap = document.getElementById('certPreviewWrap');
@@ -414,77 +327,26 @@
     }
   });
 
-  async function issueGeneratorCertificate() {
-    var studentId = document.getElementById('studentQuickFill').value;
-    if (!studentId) return alert('Please select a student in Quick Fill first.');
-    var certId = document.getElementById('inputCertId').value;
+  async function issueGeneratorCertificate(btn) {
     var domain = document.getElementById('inputDomain').value;
+    if (!domain) return alert('Please search and select an enrolled student course first.');
+    var regId = (document.getElementById('selectedRegistrationId') || {}).value || '';
+    var courseId = (document.getElementById('selectedCourseId') || {}).value || '';
+    var certId = document.getElementById('inputCertId').value;
     var issueDate = document.getElementById('inputIssueDate').value;
-    var overrideCb = document.getElementById('inputAdminOverride');
-    var allowOverride = Boolean(overrideCb && overrideCb.checked);
-    try {
-      var res = await fetch('/api/certificates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-        body: JSON.stringify({ student_id: parseInt(studentId, 10), certId: certId, domain: domain, issueDate: issueDate, override: allowOverride })
-      });
-      var data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to issue certificate');
-      alert('Certificate issued and stored! ID: ' + (data.certId || certId));
-      window.location.reload();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  async function approveCertificateRow(id) {
-    if (!confirm('Approve and issue official PDF + PNG certificate for this student?')) return;
-    const res = await fetch('/api/certificates/' + id + '/approve', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({})
+    var startDate = (document.getElementById('inputStartDate') || {}).value || '';
+    var endDate = (document.getElementById('inputEndDate') || {}).value || '';
+    var duration = (document.getElementById('inputDuration') || {}).value || '';
+    var desc = (document.getElementById('inputDescription') || {}).value || '';
+    await helper.sendCredentialToStudentPortal(btn, {
+      certType: 'completion',
+      registration_id: regId ? parseInt(regId, 10) : undefined,
+      course_id: courseId ? parseInt(courseId, 10) : undefined,
+      certId: certId,
+      domain: domain,
+      issueDate: issueDate,
+      metadata: { startDate: startDate, endDate: endDate, duration: duration, desc: desc }
     });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to approve certificate');
-    window.location.reload();
-  }
-
-  async function approveRegistrationDirect(regId) {
-    if (!confirm('Approve eligibility and issue official PDF + PNG certificate for this enrollment?')) return;
-    const res = await fetch('/api/certificates/approve-registration/' + regId, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({})
-    });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to approve certificate');
-    window.location.reload();
-  }
-
-  async function holdCertificateRow(id) {
-    const reason = prompt('Enter reason for putting certificate on hold:');
-    if (!reason || !reason.trim()) return;
-    const res = await fetch('/api/certificates/' + id + '/hold', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({ reason: reason.trim() })
-    });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to hold certificate');
-    window.location.reload();
-  }
-
-  async function rejectCertificateRow(id) {
-    const reason = prompt('Enter rejection reason:');
-    if (!reason || !reason.trim()) return;
-    const res = await fetch('/api/certificates/' + id + '/reject', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Role': 'admin' },
-      body: JSON.stringify({ reason: reason.trim() })
-    });
-    const data = await res.json();
-    if (!data.success) return alert(data.message || 'Failed to reject certificate');
-    window.location.reload();
   }
 
   lucide.createIcons();

@@ -4,7 +4,7 @@
     ? formatDisplayName(user && user.first_name, user && user.last_name, 'Admin')
     : ((user && user.first_name) || 'Admin');
 %>
-<section class="erp-card erp-welcome-banner" style="background: linear-gradient(135deg, #0066FF 0%, #0052CC 58%, #0095D9 100%); color: #FFFFFF; border: none; border-radius: 16px; padding: 22px 26px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+<section class="erp-card erp-welcome-banner" style="background: linear-gradient(135deg, #0066FF 0%, #0284C7 55%, #0EA5E9 100%); color: #FFFFFF; border: none; border-radius: 16px; padding: 22px 26px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
   <div style="flex: 1; min-width: 0;">
     <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #DBEAFE; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
       <i data-lucide="shield-check" style="width: 13px; height: 13px;"></i>
@@ -241,7 +241,7 @@
           <span style="color: #000000;"><%= internshipPercent %>%</span>
         </div>
         <div style="width: 100%; height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden; display: flex;">
-          <div id="internshipRatioBar" style="width: 0%; background: #000000; transition: width 0.5s ease;"></div>
+          <div id="internshipRatioBar" style="width: 0%; background: linear-gradient(90deg, #0066FF, #00D2FF); transition: width 0.5s ease;"></div>
           <div id="trainingRatioBar" style="width: 0%; background: #94A3B8; transition: width 0.5s ease;"></div>
         </div>
         <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748B; margin-top: 4px;">
@@ -258,7 +258,7 @@
             <%= (typeof analytics !== 'undefined') ? analytics.verificationRate : 100 %>% Accurate
           </div>
         </div>
-        <div style="width: 36px; height: 36px; border-radius: 50%; background: #000000; display: flex; align-items: center; justify-content: center; color: #FFFFFF;">
+        <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #0066FF 0%, #0EA5E9 100%); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 4px 12px rgba(0, 102, 255, 0.25);">
           <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
         </div>
       </div>
@@ -282,26 +282,29 @@
 <div class="erp-grid-2" style="grid-template-columns: 1fr;">
   <!-- Top Courses Breakdown -->
   <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-      <h3 class="erp-h3" style="margin: 0; color: #000000;">Top Enrolled Programs</h3>
-      <a href="/admin/enrollments" class="erp-btn erp-btn-ghost" style="font-size: 12px; color: #000000;">Manage <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></a>
+    <div class="admin-dash-card-head admin-dash-card-head--spaced">
+      <h3 class="erp-h3 admin-dash-card-title">
+        <span class="admin-title-full">Top Enrolled Programs</span>
+        <span class="admin-title-compact">Top Programs</span>
+      </h3>
+      <a href="/admin/enrollments" class="erp-btn erp-btn-ghost admin-dash-card-btn">Manage <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></a>
     </div>
 
     <% if (typeof analytics !== 'undefined' && analytics.coursesBreakdown && analytics.coursesBreakdown.length > 0) { %>
       <div style="display: flex; flex-direction: column; gap: 14px;">
         <% analytics.coursesBreakdown.forEach(course => { %>
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <div style="width: 36px; height: 36px; border-radius: 8px; background: #000000; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;">
+            <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
+              <div style="width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); color: #0066FF; border: 1px solid rgba(0, 102, 255, 0.18); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0;">
                 <%= course.category === 'internship' ? 'IN' : 'TR' %>
               </div>
-              <div>
-                <div style="font-weight: 600; font-size: 13px; color: #000000;"><%= course.title %></div>
-                <div style="font-size: 11px; color: #64748B; text-transform: capitalize;"><%= course.category %> &bull; ₹<%= Number(course.price).toLocaleString('en-IN') %></div>
+              <div style="min-width: 0;">
+                <div style="font-weight: 600; font-size: 13px; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= course.title %></div>
+                <div style="font-size: 11px; color: #64748B; text-transform: capitalize;"><%= course.category === 'internship' ? 'Internship' : 'Training' %></div>
               </div>
             </div>
-            <div style="text-align: right;">
-              <span style="display: inline-block; padding: 4px 10px; background: #000000; color: #FFFFFF; border-radius: 99px; font-size: 11px; font-weight: 600;">
+            <div style="text-align: right; flex-shrink: 0;">
+              <span style="display: inline-block; padding: 4px 10px; background: #EFF6FF; color: #0066FF; border: 1px solid #BFDBFE; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap;">
                 <%= course.enrolled %> Enrolled
               </span>
             </div>
@@ -316,12 +319,13 @@
 
 <!-- Recent Registrations Table -->
 <div class="erp-card" style="margin-top: 32px; padding: 0; background: #FFFFFF; border: 1px solid #E2E8F0;">
-  <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
-    <h3 class="erp-h3" style="margin: 0; display: flex; align-items: center; gap: 8px; color: #000000;">
-      <i data-lucide="clock" style="width: 18px; height: 18px; color: #000000;"></i>
-      Recent Registrations & Payment Proofs
+  <div class="admin-dash-card-head admin-dash-card-head--divided">
+    <h3 class="erp-h3 admin-dash-card-title">
+      <i data-lucide="clock" style="width: 18px; height: 18px; color: #0066FF; flex-shrink: 0;"></i>
+      <span class="admin-title-full">Recent Registrations &amp; Payment Proofs</span>
+      <span class="admin-title-compact">Recent Registrations</span>
     </h3>
-    <a href="/admin/registrations" class="erp-btn erp-btn-ghost" style="color: #000000;">View All <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i></a>
+    <a href="/admin/enrollments" class="erp-btn erp-btn-ghost admin-dash-card-btn">View All <i data-lucide="arrow-right" style="width: 15px; height: 15px;"></i></a>
   </div>
   
   <div class="erp-table-container" style="border: none; border-radius: 0; margin-bottom: 0;">
@@ -345,12 +349,12 @@
               </td>
               <td>
                 <div style="font-weight: 500; color: #000000;"><%= reg.course_title %></div>
-                <div class="erp-small" style="color: #64748B;"><%= reg.registration_id %></div>
+                <div class="erp-small" style="color: #64748B;"><%= reg.program_type || reg.mode || '' %></div>
               </td>
               <td style="color: #000000;"><%= new Date(reg.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %></td>
               <td>
                 <% if (reg.status === 'confirmed' || reg.status === 'active') { %>
-                  <span style="display: inline-block; padding: 4px 10px; background: #000000; color: #FFFFFF; border-radius: 99px; font-size: 11px; font-weight: 600;">Verified & Active</span>
+                  <span style="display: inline-block; padding: 4px 10px; background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; border-radius: 99px; font-size: 11px; font-weight: 600;">Verified & Active</span>
                 <% } else if (reg.status === 'pending') { %>
                   <span style="display: inline-block; padding: 4px 10px; background: #F1F5F9; color: #000000; border: 1px solid #CBD5E1; border-radius: 99px; font-size: 11px; font-weight: 600;">Pending Review</span>
                 <% } else { %>
@@ -358,8 +362,8 @@
                 <% } %>
               </td>
               <td style="text-align: right;">
-                <a href="/admin/registrations/<%= reg.id %>" class="erp-btn erp-btn-ghost" style="padding: 6px 12px; font-size: 12px; font-weight: 600; color: #000000;">
-                  Review & Verify <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
+                <a href="/admin/enrollments" class="erp-btn erp-btn-ghost" style="padding: 6px 12px; font-size: 12px; font-weight: 600; color: #000000;">
+                  Manage in Enrollments <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
                 </a>
               </td>
             </tr>

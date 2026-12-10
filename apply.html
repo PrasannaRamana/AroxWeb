@@ -1077,7 +1077,7 @@ select:-webkit-autofill {
     <div id="existingAccountBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#1e3a8a;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:10px;">
         <i data-lucide="user-check" style="width:18px;height:18px;color:#1d4ed8;flex-shrink:0;"></i>
-        <span id="existingAccountBannerText">Your existing AROX account is active — your details and referral code have been pre-filled automatically.</span>
+        <span id="existingAccountBannerText">Your existing AROX account is active — your profile details have been pre-filled automatically.</span>
       </div>
       <a href="/student/dashboard" style="font-size:12px;font-weight:600;color:#1d4ed8;text-decoration:underline;white-space:nowrap;">Back to Dashboard</a>
     </div>
@@ -1120,10 +1120,14 @@ select:-webkit-autofill {
             <label class="form-label" for="email">Email Address <span class="required">*</span></label>
             <input type="email" id="email" class="form-input" placeholder="vishnu@example.com" autocomplete="email">
             <div class="form-error" id="emailError">Please enter a valid email</div>
-            <div id="guestLoginHint" style="margin-top:6px;font-size:12px;color:var(--text-secondary);">Already have an AROX Student account? <a href="#" id="applyLoginFirstLink" style="color:#0066ff;font-weight:700;text-decoration:underline;">Log in first &rarr;</a> to link under your existing Student ID.</div>
             <div id="emailExistingHint" style="display:none;margin-top:8px;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;font-size:12px;line-height:1.5;color:#b91c1c;">
-              <strong>This email already belongs to an existing AROX Student account.</strong> Please log in to continue enrollment under your existing Student ID.
-              <a href="#" id="emailExistingLoginLink" style="display:inline-block;margin-top:6px;font-weight:700;color:#0066ff;text-decoration:underline;">Log in &amp; continue enrollment &rarr;</a>
+              <strong>Existing Student Account Detected.</strong> Sign in to continue.
+              <a href="#" id="emailExistingLoginLink" style="display:inline-block;margin-top:6px;font-weight:700;color:#0066ff;text-decoration:underline;">Log in &amp; Continue &rarr;</a>
+            </div>
+            <div id="applyPasswordGroup" style="display:none;margin-top:12px;">
+              <label class="form-label" for="applyPassword">Create Password <span class="required">*</span></label>
+              <input type="password" id="applyPassword" class="form-input" placeholder="Create a password (min 6 chars)" minlength="6" autocomplete="new-password">
+              <div class="form-error" id="applyPasswordError">Please create a password (minimum 6 characters)</div>
             </div>
           </div>
         </div>
@@ -1133,7 +1137,7 @@ select:-webkit-autofill {
             <label class="form-label">Contact Number <span class="required">*</span></label>
             <div class="phone-group">
               <input type="text" class="phone-code form-input" id="phoneCode" value="+91" readonly>
-              <input type="tel" id="phone" class="form-input phone-number" placeholder="98765 43210" autocomplete="tel">
+              <input type="tel" id="phone" class="form-input phone-number" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel">
             </div>
             <div class="form-error" id="phoneError">Enter a valid 10-digit mobile number</div>
           </div>
@@ -1208,7 +1212,7 @@ select:-webkit-autofill {
         </div>
 
         <div class="form-nav">
-          <button type="button" class="btn btn-secondary" onclick="prevStep()">
+          <button type="button" id="step2BackBtn" class="btn btn-secondary" onclick="prevStep()">
             <i data-lucide="arrow-left" style="width:16px;height:16px;"></i> Back
           </button>
           <button type="button" class="btn btn-primary" onclick="nextStep()">
@@ -1278,7 +1282,7 @@ select:-webkit-autofill {
           <div class="form-group full">
             <label class="form-label">Employee / Promo Referral Code <span style="font-weight:400;color:var(--text-secondary);">(Optional)</span></label>
             <div style="display:flex;gap:10px;">
-              <input type="text" class="form-input" id="apply-referral-code" placeholder="e.g. AROX-EMP01, TECHFEST15" style="text-transform:uppercase;letter-spacing:0.05em;font-weight:600;">
+              <input type="text" class="form-input" id="apply-referral-code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" readonly placeholder="Enter referral code (optional)" style="text-transform:uppercase;letter-spacing:0.05em;font-weight:600;">
               <button type="button" class="btn btn-secondary" id="apply-btn-validate-ref" onclick="validateApplyReferral()" style="white-space:nowrap;padding:10px 20px;">Apply Code</button>
             </div>
             <div id="apply-referral-status" style="font-size:12px;margin-top:6px;font-weight:600;display:none;"></div>
@@ -1286,7 +1290,7 @@ select:-webkit-autofill {
         </div>
 
         <div class="form-nav">
-          <button type="button" class="btn btn-secondary" onclick="prevStep()">
+          <button type="button" id="step2BackBtn" class="btn btn-secondary" onclick="prevStep()">
             <i data-lucide="arrow-left" style="width:16px;height:16px;"></i> Back
           </button>
           <button type="button" class="btn btn-primary" onclick="nextStep()">
@@ -1346,11 +1350,62 @@ select:-webkit-autofill {
         window.appliedReferralCode = null;
     window.appliedReferralDiscount = 0;
 
+    function initApplyReferralAntiAutofill(input) {
+      if (!input) return;
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('spellcheck', 'false');
+      input.setAttribute('data-lpignore', 'true');
+      input.setAttribute('data-form-type', 'other');
+      input.setAttribute('name', 'arox_ref_nofill_' + Date.now() + '_' + Math.floor(Math.random() * 10000));
+      if (input.dataset.refApplied !== '1') {
+        input.readOnly = true;
+      }
+      if (!input.dataset.refUnlockBound) {
+        input.dataset.refUnlockBound = '1';
+        const unlock = () => {
+          if (input.dataset.refApplied !== '1') {
+            input.readOnly = false;
+          }
+        };
+        input.addEventListener('pointerdown', unlock);
+        input.addEventListener('focus', unlock);
+      }
+    }
+
+    function clearApplyReferral() {
+      const input = document.getElementById('apply-referral-code');
+      const statusEl = document.getElementById('apply-referral-status');
+      const btn = document.getElementById('apply-btn-validate-ref');
+      window.appliedReferralCode = null;
+      window.appliedReferralDiscount = 0;
+      if (input) {
+        delete input.dataset.refApplied;
+        input.value = '';
+        initApplyReferralAntiAutofill(input);
+      }
+      if (statusEl) {
+        statusEl.style.display = 'none';
+        statusEl.textContent = '';
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Apply Code';
+        btn.style.borderColor = '';
+        btn.style.color = '';
+      }
+    }
+
     async function validateApplyReferral() {
       const input = document.getElementById('apply-referral-code');
       const statusEl = document.getElementById('apply-referral-status');
       const btn = document.getElementById('apply-btn-validate-ref');
-      const code = (input.value || '').trim();
+      if (window.appliedReferralCode && input && input.readOnly) {
+        clearApplyReferral();
+        return;
+      }
+      const code = (input.value || '').trim().toUpperCase();
 
       if (!code) {
         statusEl.style.display = 'block';
@@ -1372,10 +1427,13 @@ select:-webkit-autofill {
         if (data.valid) {
           window.appliedReferralCode = data.code;
           window.appliedReferralDiscount = data.discountPercent || 0;
+          input.value = data.code;
+          input.dataset.refApplied = '1';
           statusEl.style.color = 'var(--success)';
           statusEl.textContent = `✓ Referral code "${data.code}" applied! ${data.discountPercent}% discount unlocked (${data.referrerName || 'Partner'}).`;
           input.readOnly = true;
-          btn.textContent = 'Applied ✓';
+          btn.disabled = false;
+          btn.textContent = 'Remove';
           btn.style.borderColor = 'var(--success)';
           btn.style.color = 'var(--success)';
         } else {
@@ -1675,7 +1733,9 @@ select:-webkit-autofill {
     // ======= State Persistence =======
     function saveState() {
       try {
-        const save = { ...formData, currentStep, photoDataUrl };
+        const safeFormData = { ...formData };
+        delete safeFormData.password;
+        const save = { ...safeFormData, currentStep, photoDataUrl };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
       } catch(e) {}
     }
@@ -1714,6 +1774,8 @@ select:-webkit-autofill {
       if (currentStep === 0) {
         formData.fullName = document.getElementById('fullName').value.trim();
         formData.email = document.getElementById('email').value.trim();
+        const passEl = document.getElementById('applyPassword');
+        formData.password = passEl ? passEl.value : '';
         formData.phone = document.getElementById('phone').value.trim();
         const gender = document.querySelector('input[name="gender"]:checked');
         formData.gender = gender ? gender.value : '';
@@ -2037,6 +2099,12 @@ select:-webkit-autofill {
         if (!window.aroxExistingAccount && guestEmailCheck.exists && guestEmailCheck.email === String(formData.email || '').trim().toLowerCase()) {
           setExistingEmailHint(true);
           valid = false;
+        } else if (!window.aroxExistingAccount && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+          setNewAccountPasswordVisible(true);
+          if (!formData.password || formData.password.trim().length < 6) {
+            showError('applyPassword', 'applyPasswordError');
+            valid = false;
+          }
         }
         if (!formData.phone || !/^[6-9]\d{9}$/.test(formData.phone.replace(/\s/g, ''))) { showError('phone', 'phoneError'); valid = false; }
         if (!formData.gender) { document.getElementById('genderError').classList.add('visible'); valid = false; }
@@ -2097,11 +2165,25 @@ select:-webkit-autofill {
     });
 
     // ======= Existing account check =======
+    function setNewAccountPasswordVisible(show) {
+      const grp = document.getElementById('applyPasswordGroup');
+      const inp = document.getElementById('applyPassword');
+      const err = document.getElementById('applyPasswordError');
+      const shouldShow = !!show && !window.aroxExistingAccount;
+      if (grp) grp.style.display = shouldShow ? 'block' : 'none';
+      if (!shouldShow) {
+        if (inp) { inp.value = ''; inp.classList.remove('error'); }
+        if (err) err.classList.remove('visible');
+        formData.password = '';
+      }
+    }
+
     function setExistingEmailHint(show) {
       const hint = document.getElementById('emailExistingHint');
       const emailInput = document.getElementById('email');
       const emailError = document.getElementById('emailError');
       if (hint) hint.style.display = show ? 'block' : 'none';
+      if (show) setNewAccountPasswordVisible(false);
       if (emailInput) emailInput.classList.toggle('error', !!show);
       if (emailError) {
         if (show) {
@@ -2121,11 +2203,13 @@ select:-webkit-autofill {
         if (guestEmailCheck.email !== clean) {
           guestEmailCheck = { email: clean, exists: false };
           setExistingEmailHint(false);
+          setNewAccountPasswordVisible(false);
         }
         return false;
       }
       if (guestEmailCheck.email === clean) {
         setExistingEmailHint(guestEmailCheck.exists);
+        setNewAccountPasswordVisible(!guestEmailCheck.exists);
         return guestEmailCheck.exists;
       }
       try {
@@ -2138,6 +2222,7 @@ select:-webkit-autofill {
         const json = await res.json();
         guestEmailCheck = { email: clean, exists: !!(res.ok && json && json.exists) };
         setExistingEmailHint(guestEmailCheck.exists);
+        setNewAccountPasswordVisible(!guestEmailCheck.exists);
         return guestEmailCheck.exists;
       } catch (e) {
         return false;
@@ -2164,7 +2249,8 @@ select:-webkit-autofill {
     }
 
     function prevStep() {
-      if (currentStep > 0) {
+      const minStep = window.aroxStreamlinedStudentEnroll ? 2 : 0;
+      if (currentStep > minStep) {
         collectCurrentStepData();
         currentStep--;
         showStep(currentStep);
@@ -2173,7 +2259,8 @@ select:-webkit-autofill {
     }
 
     function goToStep(step) {
-      if (step < currentStep) {
+      const minStep = window.aroxStreamlinedStudentEnroll ? 2 : 0;
+      if (step >= minStep && step < currentStep) {
         collectCurrentStepData();
         currentStep = step;
         showStep(currentStep);
@@ -2192,8 +2279,15 @@ select:-webkit-autofill {
     }
 
     function updateStepper() {
+      const streamlined = !!window.aroxStreamlinedStudentEnroll;
       const steps = document.querySelectorAll('#desktopStepper .stepper-step');
       steps.forEach((stepEl, i) => {
+        if (streamlined && (i === 0 || i === 1)) {
+          stepEl.style.display = 'none';
+          return;
+        }
+        stepEl.style.display = '';
+        const displayNum = streamlined ? (i - 1) : (i + 1);
         stepEl.classList.remove('active', 'completed', 'clickable');
         const circle = stepEl.querySelector('.stepper-circle');
         if (i < currentStep) {
@@ -2202,20 +2296,33 @@ select:-webkit-autofill {
           stepEl.onclick = () => goToStep(i);
         } else if (i === currentStep) {
           stepEl.classList.add('active');
-          circle.innerHTML = `<span>${i + 1}</span>`;
+          circle.innerHTML = `<span>${displayNum}</span>`;
           stepEl.onclick = null;
         } else {
-          circle.innerHTML = `<span>${i + 1}</span>`;
+          circle.innerHTML = `<span>${displayNum}</span>`;
           stepEl.onclick = null;
         }
       });
     }
 
     function updateMobileStepper() {
-      document.getElementById('mobileStepNum').textContent = currentStep + 1;
+      const streamlined = !!window.aroxStreamlinedStudentEnroll;
+      const stepNumEl = document.getElementById('mobileStepNum');
+      if (stepNumEl) {
+        stepNumEl.textContent = streamlined ? Math.max(1, currentStep - 1) : (currentStep + 1);
+        const parentText = stepNumEl.parentElement;
+        if (parentText) {
+          parentText.innerHTML = `Step <span id="mobileStepNum">${streamlined ? Math.max(1, currentStep - 1) : (currentStep + 1)}</span> of ${streamlined ? 2 : 4}`;
+        }
+      }
       document.getElementById('mobileStepName').textContent = STEP_NAMES[currentStep] || '';
       const dots = document.querySelectorAll('#mobileStepDots .mobile-stepper-dot');
       dots.forEach((dot, i) => {
+        if (streamlined && (i === 0 || i === 1)) {
+          dot.style.display = 'none';
+          return;
+        }
+        dot.style.display = '';
         dot.classList.remove('active', 'completed');
         if (i < currentStep) dot.classList.add('completed');
         else if (i === currentStep) dot.classList.add('active');
@@ -2240,7 +2347,7 @@ select:-webkit-autofill {
         <div class="preview-section">
           <div class="preview-section-header">
             <div class="preview-section-title">Personal Information</div>
-            <button class="preview-edit-btn" onclick="goToStep(0)"><i data-lucide="pencil" style="width:12px;height:12px;"></i> Edit</button>
+            ${window.aroxStreamlinedStudentEnroll ? '' : '<button class="preview-edit-btn" onclick="goToStep(0)"><i data-lucide="pencil" style="width:12px;height:12px;"></i> Edit</button>'}
           </div>
           <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">${photoHtml}
             <div>
@@ -2258,7 +2365,7 @@ select:-webkit-autofill {
         <div class="preview-section">
           <div class="preview-section-header">
             <div class="preview-section-title">College Information</div>
-            <button class="preview-edit-btn" onclick="goToStep(1)"><i data-lucide="pencil" style="width:12px;height:12px;"></i> Edit</button>
+            ${window.aroxStreamlinedStudentEnroll ? '' : '<button class="preview-edit-btn" onclick="goToStep(1)"><i data-lucide="pencil" style="width:12px;height:12px;"></i> Edit</button>'}
           </div>
           <div class="preview-grid">
             <div class="preview-item"><div class="preview-item-label">College</div><div class="preview-item-value">${formData.collegeName}</div></div>
@@ -2282,6 +2389,11 @@ select:-webkit-autofill {
             <div class="preview-item"><div class="preview-item-label">Learning Mode</div><div class="preview-item-value">${formData.learningMode}</div></div>
             <div class="preview-item"><div class="preview-item-label">Duration</div><div class="preview-item-value">${formData.duration}</div></div>
             <div class="preview-item"><div class="preview-item-label">Class Schedule</div><div class="preview-item-value">${getApplyScheduleDays() || 'Mon-Sat'}</div></div>
+            ${(() => {
+              const typedRef = (document.getElementById('apply-referral-code')?.value || '').trim().toUpperCase();
+              const activeRef = window.appliedReferralCode || typedRef;
+              return activeRef ? `<div class="preview-item"><div class="preview-item-label">Referral Code</div><div class="preview-item-value" style="color:var(--success);font-weight:700;">${activeRef}</div></div>` : '';
+            })()}
           </div>
           <div class="preview-item" style="margin-top:8px;"><div class="preview-item-label">Requirements</div><div class="preview-requirements" style="margin-top:6px;">${reqTags}</div></div>
         </div>
@@ -2300,14 +2412,19 @@ select:-webkit-autofill {
       try {
         const payload = new FormData();
         // Append all text fields
-        if (window.appliedReferralCode) {
-          payload.append('referral_code', window.appliedReferralCode);
+        const rawTypedRef = (document.getElementById('apply-referral-code')?.value || '').trim().toUpperCase();
+        const refToSubmit = window.appliedReferralCode || rawTypedRef;
+        if (refToSubmit) {
+          payload.append('referral_code', refToSubmit);
         }
         const trimmedApplyName = String(formData.fullName || '').trim().replace(/\s+/g, ' ');
         const applyNameParts = trimmedApplyName.split(' ');
         payload.append('first_name', applyNameParts[0] || '');
         payload.append('last_name', applyNameParts.slice(1).join(' ') || '');
         payload.append('email', formData.email);
+        if (!window.aroxExistingAccount && formData.password) {
+          payload.append('password', formData.password);
+        }
         payload.append('phone', formData.phone);
         payload.append('gender', formData.gender);
         payload.append('college', formData.collegeName);
@@ -2415,34 +2532,9 @@ select:-webkit-autofill {
         <div class="success-detail-row"><span class="sd-label">Application Status</span><span class="sd-value" style="color:var(--success);">Submitted</span></div>
       `;
 
-      // Show existing-account confirmation OR newly generated credentials
+      // Remove any legacy login credentials box so the confirmation view displays only application details
       const existingCreds = document.getElementById('applySuccessCredsBox');
       if (existingCreds) existingCreds.remove();
-
-      const credsDiv = document.createElement('div');
-      credsDiv.id = 'applySuccessCredsBox';
-      credsDiv.className = 'payment-details';
-      credsDiv.style.marginTop = '24px';
-      credsDiv.style.marginBottom = '24px';
-      credsDiv.style.textAlign = 'left';
-
-      if (data.alreadyRegisteredUser || !data.credentials) {
-        credsDiv.innerHTML = `
-          <h4 style="font-size:16px; font-weight:700; margin-bottom:10px; color:#0f172a;">Linked to Your Existing Account</h4>
-          <div class="success-detail-row"><span class="sd-label">Registered Email</span><span class="sd-value">${formData.email}</span></div>
-          <div class="success-detail-row"><span class="sd-label">Student ID</span><span class="sd-value">${data.studentId}</span></div>
-          <p style="font-size:12.5px; color:var(--text-secondary); margin-top:12px;">No new credentials were created — continue using your existing AROX Student Portal login password.</p>
-        `;
-      } else {
-        credsDiv.innerHTML = `
-          <h4 style="font-size:16px; font-weight:700; margin-bottom:12px;">Your Login Credentials</h4>
-          <div class="success-detail-row"><span class="sd-label">Portal URL</span><span class="sd-value"><a href="/login" style="color:var(--text-primary);">arox.com/login</a></span></div>
-          <div class="success-detail-row"><span class="sd-label">Username</span><span class="sd-value">${data.credentials.email}</span></div>
-          <div class="success-detail-row"><span class="sd-label">Password</span><span class="sd-value">${data.credentials.password}</span></div>
-          <p style="font-size:12px; color:var(--text-secondary); margin-top:12px;">Please save these credentials to access your student dashboard and offer letter.</p>
-        `;
-      }
-      document.getElementById('successDetails').after(credsDiv);
 
       currentApplicationPdfUrl = data.applicationPdfUrl;
 
@@ -2504,18 +2596,6 @@ select:-webkit-autofill {
         resolvedRefCode = (params.get('ref') || params.get('referral') || '').trim().toUpperCase();
       } catch (e) {}
 
-      // Wire "Log in first" helper link for returning students so form draft is preserved
-      const loginFirstBtn = document.getElementById('applyLoginFirstLink');
-      if (loginFirstBtn) {
-        loginFirstBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          saveState();
-          const p = new URLSearchParams(window.location.search);
-          p.set('resumeApply', '1');
-          window.location.href = `/login?role=student&returnTo=${encodeURIComponent(window.location.pathname + '?' + p.toString())}`;
-        });
-      }
-
       const emailExistingLoginLink = document.getElementById('emailExistingLoginLink');
       if (emailExistingLoginLink) {
         emailExistingLoginLink.addEventListener('click', (e) => {
@@ -2533,8 +2613,9 @@ select:-webkit-autofill {
         applyEmailInput.addEventListener('input', () => {
           guestEmailCheck = { email: '', exists: false };
           setExistingEmailHint(false);
+          setNewAccountPasswordVisible(false);
           clearTimeout(emailCheckTimer);
-          emailCheckTimer = setTimeout(() => checkGuestEmailExists(applyEmailInput.value), 450);
+          emailCheckTimer = setTimeout(() => checkGuestEmailExists(applyEmailInput.value), 350);
         });
         applyEmailInput.addEventListener('blur', () => checkGuestEmailExists(applyEmailInput.value));
       }
@@ -2551,8 +2632,6 @@ select:-webkit-autofill {
             const u = meJson.data;
             const st = u.student || {};
             window.aroxExistingAccount = u;
-            const guestHint = document.getElementById('guestLoginHint');
-            if (guestHint) guestHint.style.display = 'none';
 
             const lockNote = 'Locked to your existing AROX Student profile — update it from Student Portal → Settings.';
             const lockField = (id, val, prop) => {
@@ -2589,7 +2668,7 @@ select:-webkit-autofill {
                 emailEl.title = 'Linked to your existing AROX account';
               }
             }
-            const cleanPhone = String(st.phone || u.phone || '').replace(/^\+91\s*/, '').trim();
+            const cleanPhone = String(st.phone || u.phone || '').replace(/^\+?91\s*/, '').replace(/\D/g, '').slice(0, 10);
             lockField('phone', cleanPhone, 'phone');
             if (st.gender) {
               const gVal = String(st.gender).toLowerCase();
@@ -2603,18 +2682,25 @@ select:-webkit-autofill {
             lockSelect('specialization', st.department);
             lockSelect('gradYear', st.graduation_year ? String(st.graduation_year) : '');
 
-            const studentRef = (st.referral_code || '').trim().toUpperCase();
-            if (!resolvedRefCode && studentRef) {
-              resolvedRefCode = studentRef;
-            }
-
             const banner = document.getElementById('existingAccountBanner');
             const bannerText = document.getElementById('existingAccountBannerText');
             if (banner) {
               banner.style.display = 'flex';
               if (bannerText) {
-                bannerText.innerHTML = `Signed in as <strong>${st.email || u.email}</strong> — no need to create new credentials.${resolvedRefCode ? ` Referral code <strong>${resolvedRefCode}</strong> is linked automatically.` : ''} Profile details are locked; update them in <a href="/student/settings" style="font-weight:700;color:#1d4ed8;text-decoration:underline;">Student Portal &rarr; Settings</a>.`;
+                bannerText.innerHTML = `Signed in as <strong>${st.email || u.email}</strong>${resolvedRefCode ? ` (Referral <strong>${resolvedRefCode}</strong> linked)` : ''}. Your personal &amp; college info is saved — just complete Course Information (and optionally enter a referral code for this course) and Preview &amp; Confirm.`;
               }
+            }
+            const isProfileComplete = Boolean(
+              Number(u.profile_completed) === 1 ||
+              Number(st.profile_completed) === 1 ||
+              (st.college && st.college !== 'AROX Tech Academy' && st.university && st.degree && st.department && st.gender)
+            );
+            if (isProfileComplete) {
+              window.aroxStreamlinedStudentEnroll = true;
+              const s2Back = document.getElementById('step2BackBtn');
+              if (s2Back) s2Back.style.display = 'none';
+              if (currentStep < 2) currentStep = 2;
+              showStep(currentStep);
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
             saveState();
@@ -2622,12 +2708,20 @@ select:-webkit-autofill {
         }
       } catch (e) {}
 
-      if (resolvedRefCode) {
-        const refInput = document.getElementById('apply-referral-code');
-        if (refInput) {
-          refInput.value = resolvedRefCode;
-          validateApplyReferral();
-        }
+      const accountRefCode = (window.aroxExistingAccount && window.aroxExistingAccount.student && window.aroxExistingAccount.student.referral_code)
+        ? String(window.aroxExistingAccount.student.referral_code).trim().toUpperCase()
+        : '';
+      const autoRefCode = resolvedRefCode || accountRefCode;
+      const refInput = document.getElementById('apply-referral-code');
+      if (refInput) {
+        initApplyReferralAntiAutofill(refInput);
+      }
+      if (autoRefCode && refInput) {
+        refInput.readOnly = false;
+        refInput.value = autoRefCode;
+        validateApplyReferral();
+      } else {
+        clearApplyReferral();
       }
 
       try {
@@ -2638,6 +2732,22 @@ select:-webkit-autofill {
         }
       } catch (e) {}
     });
+  </script>
+  <script>
+    (function () {
+      const phoneInput = document.getElementById('phone');
+      if (!phoneInput) return;
+      const clampPhone = () => {
+        const clean = String(phoneInput.value || '').replace(/\D/g, '').slice(0, 10);
+        if (phoneInput.value !== clean) phoneInput.value = clean;
+      };
+      phoneInput.setAttribute('maxlength', '10');
+      phoneInput.setAttribute('inputmode', 'numeric');
+      phoneInput.setAttribute('pattern', '[0-9]{10}');
+      phoneInput.addEventListener('input', clampPhone);
+      phoneInput.addEventListener('paste', () => setTimeout(clampPhone, 0));
+      clampPhone();
+    })();
   </script>
 
 </body>

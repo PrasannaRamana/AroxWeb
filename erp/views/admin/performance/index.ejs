@@ -37,7 +37,7 @@
             <td style="padding: 14px 16px;">
               <div style="display: flex; align-items: center; gap: 10px;">
                 <% if (index === 0) { %>
-                  <span style="font-size: 12px; font-weight: 800; width: 22px; height: 22px; border-radius: 50%; background: #000; color: #fff; display: flex; align-items: center; justify-content: center;">
+                  <span style="font-size: 12px; font-weight: 800; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #0066FF 0%, #0EA5E9 100%); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 102, 255, 0.25);">
                     <%= index + 1 %>
                   </span>
                 <% } else { %>
@@ -54,7 +54,7 @@
             <td style="padding: 14px 16px;">
               <div style="font-weight: 800; font-size: 16px; color: #000;"><%= emp.overallScore %>%</div>
               <div style="width: 80px; height: 4px; background: #E2E8F0; border-radius: 2px; overflow: hidden; margin-top: 4px;">
-                <div class="admin-score-bar" data-score="<%= emp.overallScore %>" style="width: 0%; height: 100%; background: #000;"></div>
+                <div class="admin-score-bar" data-score="<%= emp.overallScore %>" style="width: 0%; height: 100%; background: linear-gradient(90deg, #0066FF, #00D2FF);"></div>
               </div>
             </td>
             <td style="padding: 14px 16px; font-weight: 700; color: #000;">

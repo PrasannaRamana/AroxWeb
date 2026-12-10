@@ -22,7 +22,7 @@ class PDFService {
           } catch (err) {}
         }
 
-        const filename = `offer-letter-${registration.registration_id}.pdf`;
+        const filename = `offer-letter-${registration.registration_id || registration.id || Date.now()}.pdf`;
         const filePath = path.join(dir, filename);
         const doc = new PDFDocument({ size: 'A4', margin: 50 });
         const stream = fs.createWriteStream(filePath);
@@ -46,7 +46,9 @@ class PDFService {
         doc.moveDown(0.5);
         doc.fontSize(10).fillColor('#64748B').font('Helvetica')
           .text(`Date: ${formatDate(new Date(), 'long')}`, { align: 'center' });
-        doc.text(`Ref: ${registration.registration_id}`, { align: 'center' });
+        if (registration.registration_id) {
+          doc.text(`Ref: ${registration.registration_id}`, { align: 'center' });
+        }
 
         // Horizontal line
         doc.moveDown(1);

@@ -16,9 +16,14 @@
   let grandPending = 0;
   if (registrations && registrations.length > 0) {
     registrations.forEach(r => {
-      grandTotal += Number(r.total_amount || 0);
-      grandPaid += Number(r.paid_amount || 0);
-      grandPending += Number(r.balance_amount || 0);
+      const rTotal = Number(r.total_amount || 0);
+      const rPaid = Number(r.paid_amount || 0);
+      const rBal = (r.balance_amount !== undefined && r.balance_amount !== null)
+        ? Number(r.balance_amount || 0)
+        : Math.max(0, rTotal - rPaid);
+      grandTotal += rTotal;
+      grandPaid += rPaid;
+      grandPending += rBal;
     });
   }
 %>
@@ -80,27 +85,27 @@
 </div>
 
 <!-- Step 1: Side-by-Side QR Pay & Payment Proof Submission -->
-<div class="payments-action-grid" style="display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: start; margin-bottom: 28px;">
-  <!-- Left Column: Scan & Pay via UPI -->
-  <div style="display: flex; flex-direction: column; gap: 18px;">
-    <% if (grandTotal <= 0) { %>
-      <div class="erp-card" style="background: #FFFBEB; border: 1px solid #FCD34D; padding: 18px 20px; border-radius: 14px;">
-        <div style="display: flex; align-items: flex-start; gap: 12px;">
-          <div style="width: 36px; height: 36px; border-radius: 50%; background: #FEF3C7; color: #D97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-            <i data-lucide="help-circle" style="width: 19px; height: 19px;"></i>
-          </div>
-          <div>
-            <h3 style="margin: 0 0 4px 0; font-size: 14.5px; font-weight: 700; color: #92400E;">Fee Structure Under Assignment</h3>
-            <p style="margin: 0; font-size: 12.5px; color: #B45309; line-height: 1.5;">
-              Once your exact fee is assigned by Admin, your balance updates automatically. You can still pay via the official UPI QR anytime.
-            </p>
-          </div>
-        </div>
+<% if (grandTotal <= 0) { %>
+  <div class="erp-card" style="background: #FFFBEB; border: 1px solid #FCD34D; padding: 16px 20px; border-radius: 14px; margin-bottom: 18px;">
+    <div style="display: flex; align-items: flex-start; gap: 12px;">
+      <div style="width: 36px; height: 36px; border-radius: 50%; background: #FEF3C7; color: #D97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <i data-lucide="help-circle" style="width: 19px; height: 19px;"></i>
       </div>
-    <% } %>
+      <div>
+        <h3 style="margin: 0 0 4px 0; font-size: 14.5px; font-weight: 700; color: #92400E;">Fee Structure Under Assignment</h3>
+        <p style="margin: 0; font-size: 12.5px; color: #B45309; line-height: 1.5;">
+          Once your exact fee is assigned by Admin, your balance updates automatically. You can still pay via the official UPI QR anytime.
+        </p>
+      </div>
+    </div>
+  </div>
+<% } %>
 
-    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 14px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+<div class="payments-action-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; margin-bottom: 28px;">
+  <!-- Left Column: Scan & Pay via UPI -->
+  <div style="display: flex; flex-direction: column; height: 100%;">
+    <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 14px; flex: 1; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
         <div>
           <h3 class="erp-h3" style="margin: 0; color: #000000; font-size: 16px;">Scan &amp; Pay via UPI</h3>
           <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Instant fee transfer to AROX Tech official account</div>
@@ -109,27 +114,15 @@
       </div>
 
       <% const stuPayUpi = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_id) ? String(paymentConfig.upi_id).trim() : ''; %>
-      <% if (stuPayUpi) { %>
-        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 16px;">
-          <img src="/api/payments/qr?note=<%= encodeURIComponent('AROX Tech Fee Payment') %>" alt="AROX UPI QR Code" style="width: 168px; height: 168px; margin: 0 auto; display: block; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 6px;">
-          <div style="font-weight: 750; font-size: 14px; color: #000000; margin-top: 12px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
-          <div style="font-size: 11.5px; color: #64748B; margin-top: 3px;">Scan with GPay, PhonePe, Paytm, or BHIM</div>
-          <a href="upi://pay?pa=<%= encodeURIComponent(stuPayUpi) %>&pn=<%= encodeURIComponent('AROX Tech') %>&cu=INR" class="erp-btn erp-btn-sm erp-btn-primary" style="margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; background: #155EEF; color: #FFFFFF;">
-            <i data-lucide="smartphone" style="width: 13px; height: 13px;"></i> Pay via UPI App
-          </a>
-        </div>
-
-        <div style="padding: 12px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-          <div>
-            <div style="font-size: 10.5px; text-transform: uppercase; font-weight: 700; color: #64748B;">Official UPI ID</div>
-            <div style="font-family: monospace; font-weight: 700; font-size: 13.5px; color: #000000;"><%= stuPayUpi %></div>
-          </div>
-          <button type="button" onclick="copyUpiText('<%= stuPayUpi %>', this)" class="erp-btn erp-btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight: 600; color: #000000; border: 1px solid #CBD5E1; cursor: pointer;">
-            <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
-          </button>
+      <% const stuPayQrImg = (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.qr_image_url) ? String(paymentConfig.qr_image_url).trim() : ''; %>
+      <% if (stuPayQrImg || stuPayUpi) { %>
+        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 32px 24px; text-align: center; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+          <img id="stuPaymentQrImg" src="/api/payments/qr?note=<%= encodeURIComponent('AROX Tech Fee Payment') %>&t=<%= Date.now() %>" alt="AROX UPI QR Code" style="width: 240px; height: 240px; max-width: 100%; object-fit: contain; margin: 0 auto; display: block; border-radius: 12px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 8px;">
+          <div style="font-weight: 750; font-size: 15px; color: #000000; margin-top: 16px;"><%= (typeof paymentConfig !== 'undefined' && paymentConfig && paymentConfig.upi_name) ? paymentConfig.upi_name : 'AROX Tech Pvt. Ltd.' %></div>
+          <div style="font-size: 12.5px; color: #64748B; margin-top: 4px;">Scan with GPay, PhonePe, Paytm, or BHIM</div>
         </div>
       <% } else { %>
-        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 28px 18px; text-align: center; color: #64748B; font-size: 13px;">
+        <div style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 36px 24px; text-align: center; color: #64748B; font-size: 13px; flex: 1; display: flex; align-items: center; justify-content: center;">
           Official UPI payment details are not configured yet. Please contact the administration office.
         </div>
       <% } %>
@@ -137,7 +130,7 @@
   </div>
 
   <!-- Right Column: Submit Payment Proof & Verification -->
-  <div>
+  <div style="display: flex; flex-direction: column; height: 100%;">
     <% if (registrations && registrations.length > 0) { %>
       <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; padding: 24px; border-radius: 14px;">
         <h3 class="erp-h3" style="margin: 0 0 4px 0; color: #000000; display: flex; align-items: center; gap: 8px; font-size: 16px;">
@@ -157,8 +150,12 @@
           <div id="stuSingleCourseWrap">
             <label style="display: block; font-size: 12px; font-weight: 600; color: #000000; margin-bottom: 4px;">Select Program *</label>
             <select name="registration_id" id="stuSingleRegSelect" required class="erp-input" style="font-size: 13px; width: 100%; height: 38px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 0 10px; background: #fff;">
-              <% registrations.forEach(reg => { %>
-                <option value="<%= reg.id %>"><%= reg.course_title %> (Due: ₹<%= reg.balance_amount %>)</option>
+              <% registrations.forEach(reg => {
+                const rTot = Number(reg.total_amount || 0);
+                const rBal = Number(reg.balance_amount || 0);
+                const rSettled = rTot > 0 && rBal <= 0;
+              %>
+                <option value="<%= reg.id %>" data-total="<%= rTot %>" data-balance="<%= rBal %>" <%= rSettled ? 'disabled' : '' %>><%= reg.course_title %> (<%= rSettled ? 'Paid in Full — Locked' : ('Due: ₹' + rBal) %>)</option>
               <% }); %>
             </select>
           </div>
@@ -166,13 +163,17 @@
           <% if (registrations.length > 1) { %>
             <div id="stuSplitCoursesWrap" style="display:none;border:1px solid #CBD5E1;border-radius:8px;padding:10px;background:#F8FAFC;">
               <div style="font-size:11.5px;font-weight:700;color:#0F172A;margin-bottom:6px;">Allocate Amount Per Course (₹)</div>
-              <% registrations.forEach(reg => { %>
+              <% registrations.forEach(reg => {
+                const rTot = Number(reg.total_amount || 0);
+                const rBal = Number(reg.balance_amount || 0);
+                const rSettled = rTot > 0 && rBal <= 0;
+              %>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #E2E8F0;">
                   <div style="font-size:12px;">
                     <strong><%= reg.course_title %></strong>
-                    <div style="font-size:11px;color:#64748B;">Due: ₹<%= reg.balance_amount %></div>
+                    <div style="font-size:11px;color:#64748B;"><%= rSettled ? 'Paid in Full (Locked)' : ('Due: ₹' + rBal) %></div>
                   </div>
-                  <input type="number" min="0" step="0.01" class="erp-input stu-split-amt" data-reg="<%= reg.id %>" placeholder="₹ 0" oninput="syncStudentSplitTotal()" style="width:105px;height:32px;font-size:12.5px;">
+                  <input type="number" min="0" <%= rTot > 0 ? `max="${Math.max(0, rBal)}"` : '' %> step="0.01" <%= rSettled ? 'disabled' : '' %> class="erp-input stu-split-amt" data-reg="<%= reg.id %>" placeholder="<%= rSettled ? 'Settled' : '₹ 0' %>" oninput="syncStudentSplitTotal()" style="width:105px;height:32px;font-size:12.5px;">
                 </div>
               <% }); %>
             </div>
@@ -330,9 +331,6 @@
                 </td>
                 <td style="padding: 12px 16px;">
                   <div style="font-weight: 600; font-size: 13px; color: #000000;"><%= payment.course_title %></div>
-                  <% if (payment.reg_display_id) { %>
-                    <div style="font-size: 11px; color: #64748B;"><%= payment.reg_display_id %></div>
-                  <% } %>
                 </td>
                 <td style="padding: 12px 16px;">
                   <span style="text-transform: uppercase; font-size: 11px; font-weight: 600; background: #F1F5F9; color: #000000; padding: 2px 7px; border-radius: 4px; border: 1px solid #E2E8F0;">
@@ -417,7 +415,7 @@
               </div>
               <div class="kanban-card-title"><%= payment.course_title %></div>
               <div class="kanban-card-subtitle" style="font-family: monospace;">
-                <%= payment.transaction_id || payment.payment_id || '—' %><%= payment.reg_display_id ? (' • ' + payment.reg_display_id) : '' %>
+                <%= payment.transaction_id || payment.payment_id || '—' %>
               </div>
             </div>
             <% if (normStatus === 'verified') { %>
@@ -629,4 +627,18 @@
       btn.innerHTML = origText;
     }
   }
+
+  (function attachPaymentsLiveSync() {
+    let reloadTimer = null;
+    const scheduleRefresh = () => {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => { window.location.reload(); }, 650);
+    };
+    document.addEventListener('erp:sync', (ev) => {
+      const evtName = ev && ev.detail && ev.detail.type;
+      if (['payment:updated', 'payment:verified', 'payment:created', 'payment:qr_updated', 'fee:assigned', 'batch:created', 'batch:updated', 'registration:updated'].includes(evtName)) {
+        scheduleRefresh();
+      }
+    });
+  })();
 </script>

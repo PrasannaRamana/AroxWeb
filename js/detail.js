@@ -321,10 +321,40 @@
             const rawSlug = (course.slug || course.id || '').toLowerCase();
             const urlCourseParam = (new URLSearchParams(window.location.search).get('course') || '').toLowerCase();
             const pdfSlug = SYLLABUS_PDF_SLUGS[rawSlug] || SYLLABUS_PDF_SLUGS[urlCourseParam] || rawSlug;
-            const pdfHref = `public/syllabus/${pdfSlug}.pdf`;
+            const pdfHref = `/syllabus/${pdfSlug}.pdf`;
             downloadBtn.href = pdfHref;
             downloadBtn.setAttribute('download', `${pdfSlug}.pdf`);
             downloadBtn.setAttribute('title', `Download ${course.title} Syllabus PDF`);
+            if (!downloadBtn.dataset.authBound) {
+                downloadBtn.dataset.authBound = '1';
+                downloadBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof window.aroxHandleSyllabusDownload === 'function') {
+                        window.aroxHandleSyllabusDownload(downloadBtn.getAttribute('href'), downloadBtn.getAttribute('download') || `${pdfSlug}.pdf`);
+                    } else {
+                        fetch('/api/auth/me', { credentials: 'include' })
+                            .then((r) => (r.ok ? r.json() : null))
+                            .then((d) => {
+                                if (d && d.success && d.data) {
+                                    const a = document.createElement('a');
+                                    a.href = pdfHref;
+                                    a.download = `${pdfSlug}.pdf`;
+                                    document.body.appendChild(a);
+                                    a.click();
+                                    a.remove();
+                                } else {
+                                    const ret = encodeURIComponent(window.location.pathname + window.location.search);
+                                    window.location.href = `/login.html?reason=syllabus&returnTo=${ret}`;
+                                }
+                            })
+                            .catch(() => {
+                                const ret = encodeURIComponent(window.location.pathname + window.location.search);
+                                window.location.href = `/login.html?reason=syllabus&returnTo=${ret}`;
+                            });
+                    }
+                });
+            }
         }
 
         const ctaApplyLink = document.getElementById('cta-apply-link');
@@ -744,6 +774,7 @@
         let currentStepNum = 1;
         let validatedReferralCode = null;
         let validatedDiscount = 0;
+        let isStreamlinedStudent = false;
 
         if (window.AroxEnrollForm) {
             window.AroxEnrollForm.initAcademicCascadingSelects();
@@ -787,6 +818,7 @@
                     const circle = document.getElementById(`mstep-circle-${i}`);
                     const lbl = document.getElementById(`mstep-lbl-${i}`);
                     const line = document.getElementById(`mstep-line-${i}`);
+                    const displayNum = (circle && circle.dataset.displayNum) ? circle.dataset.displayNum : `${i}`;
 
                     if (i < stepNum) {
                         if (circle) { circle.style.background = '#16a34a'; circle.style.borderColor = '#16a34a'; circle.style.color = '#fff'; circle.textContent = '✓'; }
@@ -794,12 +826,12 @@
                         if (line) { line.style.width = '100%'; }
                     } else if (i === stepNum) {
                         if (node) node.classList.add('active');
-                        if (circle) { circle.style.background = '#0066ff'; circle.style.borderColor = '#0066ff'; circle.style.color = '#fff'; circle.textContent = `${i}`; }
+                        if (circle) { circle.style.background = '#0066ff'; circle.style.borderColor = '#0066ff'; circle.style.color = '#fff'; circle.textContent = displayNum; }
                         if (lbl) { lbl.style.color = 'var(--primary)'; }
                         if (line) { line.style.width = '0%'; }
                     } else {
                         if (node) node.classList.remove('active');
-                        if (circle) { circle.style.background = ''; circle.style.borderColor = ''; circle.style.color = ''; circle.textContent = `${i}`; }
+                        if (circle) { circle.style.background = ''; circle.style.borderColor = ''; circle.style.color = ''; circle.textContent = displayNum; }
                         if (lbl) { lbl.style.color = ''; }
                         if (line) { line.style.width = '0%'; }
                     }
@@ -972,7 +1004,11 @@
 
             if (window.AroxEnrollForm) {
                 window.AroxEnrollForm.resetEnrollmentModalForm();
+                if (typeof window.AroxEnrollForm.configureModalStepperForSession === 'function') {
+                    window.AroxEnrollForm.configureModalStepperForSession(false, null);
+                }
             }
+            isStreamlinedStudent = false;
             if (selectedCourseInput) {
                 selectedCourseInput.value = course.title || 'Selected Program';
             }
@@ -994,10 +1030,32 @@
             if (window.AroxEnrollForm) {
                 const draft = window.AroxEnrollForm.consumePendingEnrollment();
                 if (draft) window.AroxEnrollForm.applyDraftToModalForm(draft);
-                window.AroxEnrollForm.prefillModalStudentSession({ courseSlug: course.slug || course.id || '' });
+                window.AroxEnrollForm.prefillModalStudentSession({ courseSlug: course.slug || course.id || '' }).then((sessionUser) => {
+                    const refInp = document.getElementById('form-referral-code');
+                    const refBtn = document.getElementById('btn-validate-referral');
+                    const acctRef = (sessionUser && (sessionUser._accountReferralCode || (sessionUser.student && sessionUser.student.referral_code)))
+                        ? String(sessionUser._accountReferralCode || sessionUser.student.referral_code).trim().toUpperCase()
+                        : '';
+                    if (acctRef && refInp && refBtn && !validatedReferralCode) {
+                        refInp.readOnly = false;
+                        refInp.value = acctRef;
+                        refBtn.click();
+                    } else if (refInp && window.AroxEnrollForm && typeof window.AroxEnrollForm.initReferralAntiAutofill === 'function') {
+                        window.AroxEnrollForm.initReferralAntiAutofill(refInp);
+                    }
+                    if (sessionUser && sessionUser._isProfileComplete) {
+                        isStreamlinedStudent = true;
+                        if (typeof window.AroxEnrollForm.configureModalStepperForSession === 'function') {
+                            window.AroxEnrollForm.configureModalStepperForSession(true, sessionUser);
+                        }
+                        setStep(3);
+                        const startInput = document.getElementById('form-start-date');
+                        if (startInput) setTimeout(() => startInput.focus(), 60);
+                    }
+                });
             }
             const firstInput = document.getElementById('form-name');
-            if (firstInput) setTimeout(() => firstInput.focus(), 80);
+            if (firstInput && !isStreamlinedStudent) setTimeout(() => firstInput.focus(), 80);
         }
 
         function closeModal() {
@@ -1041,32 +1099,59 @@
         const btnNextStep2 = document.getElementById('form-btn-next-step2');
         const step1Email = document.getElementById('form-email');
         const step1Error = document.getElementById('error-step1');
+        const toggleModalPassGroup = (show) => {
+            const grp = document.getElementById('modal-password-group');
+            const inp = document.getElementById('form-password');
+            const shouldShow = !!show && !(step1Email && step1Email.readOnly);
+            if (grp) grp.style.display = shouldShow ? 'block' : 'none';
+            if (!shouldShow && inp) inp.value = '';
+        };
 
         const checkGuestEmail = async () => {
-            if (!step1Email || step1Email.readOnly || step1Email.disabled) return false;
+            if (!step1Email || step1Email.readOnly || step1Email.disabled) {
+                toggleModalPassGroup(false);
+                return false;
+            }
             const value = step1Email.value.trim();
-            if (!value || !step1Email.checkValidity() || !window.AroxEnrollForm || typeof window.AroxEnrollForm.checkExistingStudentEmail !== 'function') return false;
+            if (!value || !step1Email.checkValidity() || !window.AroxEnrollForm || typeof window.AroxEnrollForm.checkExistingStudentEmail !== 'function') {
+                toggleModalPassGroup(false);
+                return false;
+            }
             if (step1Email.dataset.aroxCheckedEmail === value.toLowerCase()) {
-                return step1Email.dataset.aroxEmailExists === '1';
+                const exists = step1Email.dataset.aroxEmailExists === '1';
+                toggleModalPassGroup(!exists);
+                return exists;
             }
             const result = await window.AroxEnrollForm.checkExistingStudentEmail(value);
             step1Email.dataset.aroxCheckedEmail = value.toLowerCase();
             step1Email.dataset.aroxEmailExists = result && result.exists ? '1' : '0';
             if (result && result.exists) {
+                toggleModalPassGroup(false);
                 window.AroxEnrollForm.savePendingEnrollment({ courseSlug: course.slug || course.id || '' });
                 if (step1Error) step1Error.innerHTML = window.AroxEnrollForm.renderExistingEmailLoginHtml();
                 return true;
             }
             if (step1Error && step1Error.querySelector('a')) step1Error.innerHTML = '';
+            toggleModalPassGroup(true);
             return false;
         };
 
         if (step1Email) {
+            let detEmailTimer = null;
             step1Email.addEventListener('blur', checkGuestEmail);
+            step1Email.addEventListener('input', () => {
+                delete step1Email.dataset.aroxCheckedEmail;
+                delete step1Email.dataset.aroxEmailExists;
+                toggleModalPassGroup(false);
+                if (step1Error && step1Error.querySelector('a')) step1Error.innerHTML = '';
+                clearTimeout(detEmailTimer);
+                detEmailTimer = setTimeout(checkGuestEmail, 350);
+            });
             step1Email.addEventListener('change', () => {
                 delete step1Email.dataset.aroxCheckedEmail;
                 delete step1Email.dataset.aroxEmailExists;
                 if (step1Error && step1Error.querySelector('a')) step1Error.innerHTML = '';
+                checkGuestEmail();
             });
         }
 
@@ -1076,14 +1161,23 @@
                 const email = document.getElementById('form-email');
                 const phone = document.getElementById('form-phone');
                 const gender = document.getElementById('form-gender');
+                const passEl = document.getElementById('form-password');
                 const err = document.getElementById('error-step1');
 
                 if (!name || !name.value.trim()) { if (err) err.textContent = 'Please enter your full name.'; if (name) name.focus(); return; }
                 if (!email || !email.value.trim() || !email.checkValidity()) { if (err) err.textContent = 'Please enter a valid email address.'; if (email) email.focus(); return; }
+                if (await checkGuestEmail()) return;
+                if (email && !email.readOnly) {
+                    toggleModalPassGroup(true);
+                    const pw = passEl ? passEl.value : '';
+                    if (!pw || pw.trim().length < 6) {
+                        if (err) err.textContent = 'Please create a password (minimum 6 characters) for your new account.';
+                        if (passEl) passEl.focus();
+                        return;
+                    }
+                }
                 if (!phone || !phone.value.trim() || phone.value.trim().length < 10) { if (err) err.textContent = 'Please enter a valid 10-digit mobile number.'; if (phone) phone.focus(); return; }
                 if (!gender || !gender.value) { if (err) err.textContent = 'Please select your gender.'; if (gender) gender.focus(); return; }
-
-                if (await checkGuestEmail()) return;
 
                 if (err) err.textContent = '';
                 setStep(2);
@@ -1122,9 +1216,12 @@
             });
         }
 
-        // Step 3 Back -> Step 2
+        // Step 3 Back -> Step 2 (or close modal if streamlined logged-in student)
         const btnBackStep2 = document.getElementById('form-btn-back-step2');
-        if (btnBackStep2) btnBackStep2.addEventListener('click', () => setStep(2));
+        if (btnBackStep2) btnBackStep2.addEventListener('click', () => {
+            if (isStreamlinedStudent) closeModal();
+            else setStep(2);
+        });
 
         // Step 3 -> Step 4
         const btnNextStep4 = document.getElementById('form-btn-next-step4');
@@ -1154,6 +1251,25 @@
             btnValidateRef.addEventListener('click', async () => {
                 const input = document.getElementById('form-referral-code');
                 const statusMsg = document.getElementById('referral-status-msg');
+                if (validatedReferralCode && input && input.dataset.refApplied === '1') {
+                    validatedReferralCode = null;
+                    validatedDiscount = 0;
+                    delete input.dataset.refApplied;
+                    input.value = '';
+                    if (window.AroxEnrollForm && typeof window.AroxEnrollForm.initReferralAntiAutofill === 'function') {
+                        window.AroxEnrollForm.initReferralAntiAutofill(input);
+                    } else {
+                        input.readOnly = false;
+                    }
+                    if (statusMsg) {
+                        statusMsg.style.display = 'none';
+                        statusMsg.textContent = '';
+                    }
+                    btnValidateRef.disabled = false;
+                    btnValidateRef.textContent = 'Apply';
+                    btnValidateRef.style.background = '';
+                    return;
+                }
                 const code = (input ? input.value : '').trim();
                 if (!code) {
                     if (statusMsg) {
@@ -1177,13 +1293,18 @@
                     if (data.valid) {
                         validatedReferralCode = data.code;
                         validatedDiscount = data.discountPercent || 0;
+                        if (input) {
+                            input.value = data.code;
+                            input.dataset.refApplied = '1';
+                            input.readOnly = true;
+                        }
                         if (statusMsg) {
                             statusMsg.style.color = '#16a34a';
                             statusMsg.textContent = `✓ Referral code "${data.code}" applied! ${data.discountPercent}% discount unlocked (${data.referrerName || 'Partner'}).`;
                         }
-                        if (input) input.readOnly = true;
-                        btnValidateRef.textContent = 'Applied ✓';
-                        btnValidateRef.style.background = '#16a34a';
+                        btnValidateRef.disabled = false;
+                        btnValidateRef.textContent = 'Remove';
+                        btnValidateRef.style.background = '#ef4444';
                     } else {
                         validatedReferralCode = null;
                         validatedDiscount = 0;
@@ -1193,6 +1314,7 @@
                         }
                         btnValidateRef.disabled = false;
                         btnValidateRef.textContent = 'Apply';
+                        btnValidateRef.style.background = '';
                     }
                 } catch (err) {
                     if (statusMsg) statusMsg.style.display = 'block';
@@ -1204,6 +1326,7 @@
                     }
                     btnValidateRef.disabled = false;
                     btnValidateRef.textContent = 'Apply';
+                    btnValidateRef.style.background = '';
                 }
             });
         }
@@ -1242,6 +1365,10 @@
                 payload.append('first_name', first);
                 payload.append('last_name', last);
                 payload.append('email', document.getElementById('form-email')?.value.trim() || '');
+                const modalPassInput = document.getElementById('form-password');
+                if (modalPassInput && !(document.getElementById('form-email')?.readOnly) && modalPassInput.value) {
+                    payload.append('password', modalPassInput.value);
+                }
                 payload.append('phone', document.getElementById('form-phone')?.value.trim() || '');
                 payload.append('gender', document.getElementById('form-gender')?.value || '');
                 payload.append('college', document.getElementById('form-college')?.value.trim() || '');
@@ -1286,17 +1413,12 @@
                                 apiData
                             });
                         } else {
-                            const prefix = emailVal.includes('@') ? emailVal.split('@')[0] : emailVal;
                             summaryBox.innerHTML = `
                                 <div><strong>Name:</strong> ${fullName}</div>
                                 <div><strong>Email:</strong> ${emailVal}</div>
                                 <div><strong>Program:</strong> ${course.title} (${learningModeVal}, ${durationVal})</div>
                                 ${validatedReferralCode ? `<div><strong>Referral:</strong> <span style="color:#16a34a;font-weight:700;">${validatedReferralCode} (${validatedDiscount}% Off)</span></div>` : ''}
                                 <div><strong>Status:</strong> Registration Received ✓</div>
-                                <div style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(0,102,255,0.08);border:1px solid rgba(0,102,255,0.2);font-size:0.8rem;line-height:1.5;">
-                                    <strong>Student Portal Login:</strong><br>
-                                    Default Password (if new account): <code>${prefix}</code> (content before <code>@</code> of your email)
-                                </div>
                             `;
                         }
                     }

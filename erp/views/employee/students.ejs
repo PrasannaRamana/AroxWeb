@@ -270,8 +270,7 @@
                   <div>
                     <div style="font-weight: 700; color: #0F172A; font-size: 13px;">${escHtml(p.course_title)}</div>
                     <div style="font-size: 11.5px; color: #64748B; margin-top: 3px;">
-                      <span style="font-family: monospace; font-weight: 700;">${escHtml(p.registration_id)}</span>
-                      &bull; ${escHtml(p.batch_name || 'Default Batch')}
+                      ${escHtml(p.batch_name || 'Default Batch')}
                       &bull; ${escHtml(String(p.mode || 'online').toUpperCase())}
                       &bull; Enrolled: ${escHtml(pDate)}
                     </div>

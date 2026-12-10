@@ -190,6 +190,22 @@ function runTriangularSyncMigrations(db) {
   // Student -> Referring Employee attribution columns
   addColumnIfNotExists('students', 'referred_by INTEGER', 'referred_by');
   addColumnIfNotExists('students', 'referral_code TEXT', 'referral_code');
+  try {
+    const stuColsBefore = db.prepare('PRAGMA table_info(students)').all();
+    const hadProfileCompleted = stuColsBefore.some(col => col.name === 'profile_completed');
+    addColumnIfNotExists('students', 'profile_completed INTEGER DEFAULT 0', 'profile_completed');
+    if (!hadProfileCompleted) {
+      db.exec(`
+        UPDATE students
+        SET profile_completed = 1
+        WHERE deleted_at IS NULL
+          AND (
+            (TRIM(COALESCE(college, '')) != '' AND TRIM(COALESCE(college, '')) != 'AROX Tech Academy' AND TRIM(COALESCE(degree, '')) != '' AND TRIM(COALESCE(department, '')) != '')
+            OR EXISTS (SELECT 1 FROM registrations r WHERE r.student_id = students.id AND r.deleted_at IS NULL)
+          );
+      `);
+    }
+  } catch (e) {}
 
   // Link referral codes directly to employee users & support referrer_type
   addColumnIfNotExists('referrals', 'employee_id INTEGER', 'employee_id');
@@ -535,6 +551,10 @@ function runTriangularSyncMigrations(db) {
   addColumnIfNotExists('registrations', 'trainer_name TEXT', 'trainer_name');
   addColumnIfNotExists('registrations', 'class_timing TEXT', 'class_timing');
   addColumnIfNotExists('registrations', 'classroom_location TEXT', 'classroom_location');
+  addColumnIfNotExists('registrations', 'class_available INTEGER DEFAULT NULL', 'class_available');
+  addColumnIfNotExists('registrations', 'trainer_available_today INTEGER DEFAULT NULL', 'trainer_available_today');
+  addColumnIfNotExists('registrations', 'trainer_status_note TEXT DEFAULT NULL', 'trainer_status_note');
+  addColumnIfNotExists('batches', 'duration_days INTEGER DEFAULT NULL', 'duration_days');
 
   // Centralized Batch Hierarchy tables + Module Progress + Attendance Audit Log
   try {
@@ -558,7 +578,7 @@ function runTriangularSyncMigrations(db) {
 
       CREATE TABLE IF NOT EXISTS batches (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        batch_code TEXT NOT NULL UNIQUE,
+        batch_code TEXT UNIQUE,
         name TEXT NOT NULL,
         course_id INTEGER NOT NULL,
         duration_track_id INTEGER,
@@ -649,6 +669,7 @@ function runTriangularSyncMigrations(db) {
   addColumnIfNotExists('batches', 'class_timing_changed_at DATETIME', 'class_timing_changed_at');
   addColumnIfNotExists('batches', "program_type TEXT DEFAULT 'training'", 'program_type');
   addColumnIfNotExists('batches', 'fee REAL DEFAULT 0', 'fee');
+  addColumnIfNotExists('batches', 'requirements TEXT', 'requirements');
   try {
     db.exec(`
       UPDATE batches
@@ -836,7 +857,7 @@ function runTriangularSyncMigrations(db) {
       let batch = db.prepare('SELECT * FROM batches WHERE course_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) AND deleted_at IS NULL LIMIT 1').get(lr.course_id, targetBatchName);
       if (!batch) {
         const track = db.prepare('SELECT id, duration_days FROM duration_tracks WHERE course_id = ? ORDER BY sort_order ASC LIMIT 1').get(lr.course_id);
-        const bCode = `BCH-${lr.course_id}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+        const bCode = null;
         const bRes = db.prepare(`
           INSERT INTO batches (batch_code, name, course_id, duration_track_id, trainer_id, trainer_name, mode, class_timing, classroom_location, schedule_days, start_date, end_date, status)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Mon-Sat', ?, ?, 'active')
@@ -879,6 +900,89 @@ function runTriangularSyncMigrations(db) {
     }
   } catch (e) {
     logger.warn('Website catalog / track / batch backfill notice:', e.message);
+  }
+
+  // Allow NULL registration_id and batch_code (do not force generated enrollment/batch codes)
+  try {
+    const regInfo = db.prepare('PRAGMA table_info(registrations)').all();
+    const regIdCol = regInfo.find(c => c.name === 'registration_id');
+    if (regIdCol && Number(regIdCol.notnull) === 1) {
+      const regSqlRow = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='registrations'").get();
+      const idxRows = db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='registrations' AND sql IS NOT NULL").all();
+      if (regSqlRow && regSqlRow.sql) {
+        const newTableSql = regSqlRow.sql
+          .replace(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?registrations["`]?/i, 'CREATE TABLE registrations_v2')
+          .replace(/registration_id\s+TEXT\s+NOT\s+NULL(?:\s+UNIQUE)?/i, 'registration_id TEXT UNIQUE');
+        const colNames = regInfo.map(c => `"${c.name}"`).join(', ');
+        db.exec('PRAGMA foreign_keys = OFF;');
+        db.exec(newTableSql);
+        db.exec(`INSERT INTO registrations_v2 (${colNames}) SELECT ${colNames} FROM registrations;`);
+        db.exec('DROP TABLE registrations;');
+        db.exec('ALTER TABLE registrations_v2 RENAME TO registrations;');
+        for (const ir of idxRows) db.exec(ir.sql);
+        db.exec('PRAGMA foreign_keys = ON;');
+        logger.info('Upgraded registrations table to allow nullable registration_id');
+      }
+    }
+  } catch (e) {
+    try { db.exec('PRAGMA foreign_keys = ON;'); } catch (_) {}
+    logger.warn('Could not relax NOT NULL on registrations.registration_id:', e.message);
+  }
+
+  try {
+    const batchInfo = db.prepare('PRAGMA table_info(batches)').all();
+    const batchCodeCol = batchInfo.find(c => c.name === 'batch_code');
+    if (batchCodeCol && Number(batchCodeCol.notnull) === 1) {
+      const batchSqlRow = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='batches'").get();
+      const idxRows = db.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='batches' AND sql IS NOT NULL").all();
+      if (batchSqlRow && batchSqlRow.sql) {
+        const newBatchSql = batchSqlRow.sql
+          .replace(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?batches["`]?/i, 'CREATE TABLE batches_v2')
+          .replace(/batch_code\s+TEXT\s+NOT\s+NULL(?:\s+UNIQUE)?/i, 'batch_code TEXT UNIQUE');
+        const colNames = batchInfo.map(c => `"${c.name}"`).join(', ');
+        db.exec('PRAGMA foreign_keys = OFF;');
+        db.exec(newBatchSql);
+        db.exec(`INSERT INTO batches_v2 (${colNames}) SELECT ${colNames} FROM batches;`);
+        db.exec('DROP TABLE batches;');
+        db.exec('ALTER TABLE batches_v2 RENAME TO batches;');
+        for (const ir of idxRows) db.exec(ir.sql);
+        db.exec('PRAGMA foreign_keys = ON;');
+        logger.info('Upgraded batches table to allow nullable batch_code');
+      }
+    }
+  } catch (e) {
+    try { db.exec('PRAGMA foreign_keys = ON;'); } catch (_) {}
+    logger.warn('Could not relax NOT NULL on batches.batch_code:', e.message);
+  }
+
+  // Ensure every enrolled registration has explicit start_date and end_date persisted
+  try {
+    const batchService = require('../services/batchService');
+    const missingDateRegs = db.prepare(`
+      SELECT r.*, c.duration as course_duration, c.start_date as course_start_date,
+             b.start_date as batch_start_date, b.end_date as batch_end_date, b.schedule_days as batch_schedule_days,
+             dt.label as track_label, dt.duration_days as track_duration_days
+      FROM registrations r
+      LEFT JOIN courses c ON r.course_id = c.id
+      LEFT JOIN batches b ON r.batch_id = b.id
+      LEFT JOIN duration_tracks dt ON r.duration_track_id = dt.id
+      WHERE r.deleted_at IS NULL
+        AND (r.start_date IS NULL OR TRIM(r.start_date) = '' OR r.end_date IS NULL OR TRIM(r.end_date) = '')
+    `).all();
+    const updDatesStmt = db.prepare(`
+      UPDATE registrations
+      SET start_date = COALESCE(NULLIF(TRIM(start_date), ''), ?),
+          end_date = COALESCE(NULLIF(TRIM(end_date), ''), ?)
+      WHERE id = ?
+    `);
+    for (const mr of missingDateRegs) {
+      const tl = batchService.computeEnrollmentTimeline(mr);
+      if (tl.startDate && tl.endDate) {
+        updDatesStmt.run(tl.startDate, tl.endDate, mr.id);
+      }
+    }
+  } catch (e) {
+    logger.warn('Enrollment start/end date backfill notice:', e.message);
   }
 
   try {
@@ -964,8 +1068,8 @@ function ensureSingleDemoAccount(db, emailKey) {
           const stuRes = db.prepare(`
             INSERT INTO students (
               user_id, student_id, first_name, last_name, email, phone, gender,
-              college, university, degree, department, year_of_study, graduation_year, status, deleted_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'male', 'Anna University', 'Anna University', 'B.Tech', 'Computer Science', '3rd Year', '2026', 'active', NULL)
+              college, university, degree, department, year_of_study, graduation_year, profile_completed, status, deleted_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'male', 'Anna University', 'Anna University', 'B.Tech', 'Computer Science', '3rd Year', '2026', 1, 'active', NULL)
           `).run(newUserId, studentCode, cfg.firstName, cfg.lastName, cfg.email, cfg.phone);
 
           const stuDbId = stuRes.lastInsertRowid;
@@ -974,7 +1078,7 @@ function ensureSingleDemoAccount(db, emailKey) {
             const todayIst = new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
             const endIst = new Date(Date.now() + (330 * 60000) + (56 * 86400000)).toISOString().split('T')[0];
             const fee = Number(firstCourse.discounted_price || firstCourse.price || 6999);
-            const regCode = 'AROX-REG-' + String(Math.floor(100000 + Math.random() * 899999));
+            const regCode = null;
             db.prepare(`
               INSERT OR IGNORE INTO registrations (
                 registration_id, student_id, course_id, mode, batch_name,

@@ -321,9 +321,17 @@ function evaluateAndRequestApproval(registrationId, actorUserId = null) {
 }
 
 function resolveCertificateCopy(certRow, docType) {
-  const kind = String(docType || '').trim().toLowerCase();
+  const kind = String(docType || (certRow && certRow.type) || '').trim().toLowerCase();
   const effectiveProgType = String(certRow.program_type || certRow.course_category || 'training').trim().toLowerCase();
   const isInternCat = effectiveProgType === 'internship';
+  if (kind === 'offer_letter' || kind === 'offerletter') {
+    return {
+      heading: 'INTERNSHIP OFFER LETTER',
+      subtitle: 'OFFICIAL ONBOARDING & ENROLLMENT OFFER',
+      actionLine: 'Is pleased to confirm official onboarding and role offer for the program in',
+      pngActionLine: 'OFFICIAL INTERNSHIP OFFER FOR'
+    };
+  }
   if (kind === 'attendance') {
     return {
       heading: 'ATTENDANCE CERTIFICATE',
@@ -555,7 +563,8 @@ function generateCertificatePngBuffer(certRow, docType = null) {
 /**
  * Generate and store persistent PDF + PNG artifact files for an issued certificate.
  */
-async function ensureCertificateArtifacts(certRow, { forceRegenerate = false } = {}) {
+async function ensureCertificateArtifacts(certRow, { forceRegenerate = false, docType = null } = {}) {
+  const effectiveDocType = docType || (certRow && certRow.type && certRow.type !== 'completion' ? certRow.type : null);
   const safeBase = String(certRow.certificate_id || `cert_${certRow.id}`).replace(/[^a-zA-Z0-9_-]+/g, '_');
   const pdfFileName = `${safeBase}.pdf`;
   const pngFileName = `${safeBase}.png`;
@@ -566,13 +575,13 @@ async function ensureCertificateArtifacts(certRow, { forceRegenerate = false } =
 
   const resolvedPdfExisting = resolveUploadedFilePath('certificates', pdfFileName);
   if (forceRegenerate || !fs.existsSync(resolvedPdfExisting)) {
-    const pdfBuf = await generateCertificatePdfBuffer(certRow);
+    const pdfBuf = await generateCertificatePdfBuffer(certRow, effectiveDocType);
     fs.writeFileSync(pdfDiskPath, pdfBuf);
   }
 
   const resolvedPngExisting = resolveUploadedFilePath('certificates', pngFileName);
   if (forceRegenerate || !fs.existsSync(resolvedPngExisting)) {
-    const pngBuf = generateCertificatePngBuffer(certRow);
+    const pngBuf = generateCertificatePngBuffer(certRow, effectiveDocType);
     fs.writeFileSync(pngDiskPath, pngBuf);
   }
 
@@ -584,7 +593,7 @@ async function ensureCertificateArtifacts(certRow, { forceRegenerate = false } =
   };
 }
 
-async function approveCertificate(certId, adminUser, req, { allowOverride = false, reissue = false, issueDate = null, customCertCode = null, originUrl = null } = {}) {
+async function approveCertificate(certId, adminUser, req, { allowOverride = false, reissue = false, issueDate = null, customCertCode = null, metadata = null, originUrl = null } = {}) {
   const existing = Certificate.findById(certId);
   if (!existing) {
     return { ok: false, status: 404, message: 'Certificate record not found.' };
@@ -634,7 +643,12 @@ async function approveCertificate(certId, adminUser, req, { allowOverride = fals
     verificationUrl: verifyUrl,
     qrCode: qrDataUrl,
     issueDate: resolvedIssueDate,
-    metadata: { approvedByName: adminUser ? `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() : 'Admin', approvedAt: new Date().toISOString() }
+    metadata: {
+      ...(existing && existing.metadata ? (() => { try { return JSON.parse(existing.metadata); } catch (_) { return {}; } })() : {}),
+      ...(metadata && typeof metadata === 'object' ? metadata : {}),
+      approvedByName: adminUser ? `${adminUser.first_name || ''} ${adminUser.last_name || ''}`.trim() : 'Admin',
+      approvedAt: new Date().toISOString()
+    }
   });
 
   if (req) {
@@ -696,6 +710,336 @@ async function approveRegistrationDirect(registrationId, adminUser, req, opts = 
   }
 
   return approveCertificate(cert.id, adminUser, req, opts);
+}
+
+/**
+ * Validate whether an enrollment has the requested credential listed under its
+ * database Requirements Needed AND has completed full course fee payment.
+ */
+function parseNormalizedRequirements(rawReqs) {
+  if (!rawReqs) return [];
+  let items = [];
+  if (Array.isArray(rawReqs)) {
+    items = rawReqs;
+  } else {
+    const str = String(rawReqs).trim();
+    if (!str) return [];
+    if (str.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) items = parsed;
+      } catch (_) {}
+    }
+    if (!items.length) items = str.split(/[\n,;]+/);
+  }
+  return items.map(x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean);
+}
+
+function validateCredentialIssuanceEligibility(registrationId, certType = 'completion') {
+  const db = getDb();
+  const regId = parseInt(registrationId, 10);
+  if (!regId) {
+    return { ok: false, status: 400, code: 'REGISTRATION_REQUIRED', message: 'Active course enrollment is required before issuing a credential.' };
+  }
+
+  const reg = db.prepare(`
+    SELECT r.*,
+           TRIM(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student_name,
+           s.student_id AS student_code,
+           c.title AS course_title,
+           COALESCE(NULLIF(LOWER(TRIM(r.program_type)), ''), c.category, 'training') AS program_type
+    FROM registrations r
+    JOIN students s ON r.student_id = s.id
+    JOIN courses c ON r.course_id = c.id
+    WHERE r.id = ? AND r.deleted_at IS NULL AND s.deleted_at IS NULL
+  `).get(regId);
+
+  if (!reg) {
+    return { ok: false, status: 404, code: 'REGISTRATION_NOT_FOUND', message: 'Enrollment record not found.' };
+  }
+
+  const rawType = String(certType || 'completion').trim().toLowerCase();
+  const normalizedType = ['project', 'attendance'].includes(rawType)
+    ? rawType
+    : (['offer_letter', 'offerletter', 'offer'].includes(rawType) ? 'offer_letter' : 'completion');
+
+  if (normalizedType === 'offer_letter') {
+    return {
+      ok: true,
+      unrestricted: true,
+      requirementIncluded: true,
+      paymentCleared: true,
+      registration: reg,
+      normalizedType,
+      docLabel: 'Offer Letter'
+    };
+  }
+
+  const stuName = reg.student_name || 'this student';
+  const courseTitle = reg.course_title || 'selected course';
+  const isInternProg = String(reg.program_type || '').toLowerCase() === 'internship';
+  const docLabelMap = {
+    completion: isInternProg ? 'Certificate of Internship' : 'Course Completion Certificate',
+    project: 'Project Completion Certificate',
+    offer_letter: 'Offer Letter',
+    attendance: 'Attendance Certificate'
+  };
+  const docLabel = docLabelMap[normalizedType] || 'Certificate';
+
+  const reqTokens = parseNormalizedRequirements(reg.requirements);
+  const matchRules = {
+    completion: ['course certificate', 'completion', 'completion certificate', 'internship certificate', 'internship report', 'internship_report', 'training certificate', 'internship', 'training'],
+    project: ['project certificate', 'project', 'project completion certificate'],
+    offer_letter: ['offer letter', 'offer_letter', 'offerletter', 'offer'],
+    attendance: ['attendance', 'attendance certificate', 'attendance sheet']
+  };
+  const accepted = matchRules[normalizedType] || matchRules.completion;
+  const requirementIncluded = reqTokens.some(tok => accepted.includes(tok));
+
+  const totalAmount = Number(reg.total_amount || 0);
+  const rawPaid = Number(reg.paid_amount || 0);
+  const verifiedPayRow = db.prepare(`
+    SELECT COALESCE(SUM(total_amount), 0) AS verified_paid
+    FROM payments
+    WHERE registration_id = ? AND status IN ('completed', 'verified') AND deleted_at IS NULL
+  `).get(reg.id);
+  const verifiedPaid = verifiedPayRow ? Number(verifiedPayRow.verified_paid || 0) : 0;
+  const effectivePaid = Math.max(rawPaid, verifiedPaid);
+  const balanceAmount = Math.max(0, Number(reg.balance_amount !== undefined && reg.balance_amount !== null ? reg.balance_amount : (totalAmount - effectivePaid)));
+  const paymentCleared = totalAmount > 0 && balanceAmount <= 0 && effectivePaid >= totalAmount;
+
+  if (!requirementIncluded) {
+    const missingPayMsg = totalAmount <= 0
+      ? `Pending payment & not in required certificates: "${docLabel}" is not listed in requirements and course fee is pending.`
+      : `Pending payment & not in required certificates: "${docLabel}" is not listed in requirements and ₹${balanceAmount.toLocaleString('en-IN')} fee is still due.`;
+    return {
+      ok: false,
+      status: 400,
+      code: 'REQUIREMENT_NOT_MENTIONED',
+      requirementIncluded: false,
+      paymentCleared,
+      totalAmount,
+      paidAmount: effectivePaid,
+      balanceAmount,
+      message: paymentCleared
+        ? `Document not mentioned in student requirements: "${docLabel}" is not listed for "${courseTitle}". Add it to course requirements before issuing.`
+        : missingPayMsg
+    };
+  }
+
+  if (totalAmount <= 0) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'PAYMENT_NOT_SET',
+      requirementIncluded: true,
+      paymentCleared: false,
+      totalAmount: 0,
+      paidAmount: effectivePaid,
+      balanceAmount: 0,
+      message: `Pending course fee: Fee for "${courseTitle}" is not configured or paid yet.`
+    };
+  }
+
+  if (!paymentCleared) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'PAYMENT_NOT_FULLY_PAID',
+      requirementIncluded: true,
+      paymentCleared: false,
+      totalAmount,
+      paidAmount: effectivePaid,
+      balanceAmount,
+      message: `Course fee not fully paid: ${stuName} has ₹${balanceAmount.toLocaleString('en-IN')} due for "${courseTitle}" (Paid ₹${effectivePaid.toLocaleString('en-IN')} / ₹${totalAmount.toLocaleString('en-IN')}).`
+    };
+  }
+
+  return {
+    ok: true,
+    requirementIncluded: true,
+    paymentCleared: true,
+    totalAmount,
+    paidAmount: effectivePaid,
+    balanceAmount: 0,
+    registration: reg,
+    normalizedType,
+    docLabel
+  };
+}
+
+/**
+ * Issue and send any credential type (completion, project, offer_letter, attendance)
+ * directly from Admin Credentials pages to the Student Portal Course Details page.
+ */
+async function issueCredentialFromGenerator({
+  studentId,
+  registrationId = null,
+  courseId = null,
+  certType = 'completion',
+  certCode = null,
+  title = null,
+  issueDate = null,
+  metadata = {},
+  adminUser = null,
+  req = null,
+  originUrl = null
+}) {
+  const db = getDb();
+  const rawType = String(certType || 'completion').trim().toLowerCase();
+  const normalizedType = ['project', 'attendance'].includes(rawType)
+    ? rawType
+    : (['offer_letter', 'offerletter', 'offer'].includes(rawType) ? 'offer_letter' : 'completion');
+
+  let regRow = null;
+  if (registrationId) {
+    regRow = db.prepare(`
+      SELECT r.id, r.student_id, r.course_id, c.title AS course_title, COALESCE(NULLIF(LOWER(TRIM(r.program_type)), ''), c.category, 'training') AS program_type
+      FROM registrations r
+      JOIN courses c ON r.course_id = c.id
+      WHERE r.id = ? AND r.deleted_at IS NULL
+    `).get(parseInt(registrationId, 10));
+  }
+  if (!regRow && studentId && courseId) {
+    regRow = db.prepare(`
+      SELECT r.id, r.student_id, r.course_id, c.title AS course_title, COALESCE(NULLIF(LOWER(TRIM(r.program_type)), ''), c.category, 'training') AS program_type
+      FROM registrations r
+      JOIN courses c ON r.course_id = c.id
+      WHERE r.student_id = ? AND r.course_id = ? AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled'
+      ORDER BY r.id DESC LIMIT 1
+    `).get(studentId, courseId);
+  }
+  if (!regRow && studentId && !courseId) {
+    regRow = db.prepare(`
+      SELECT r.id, r.student_id, r.course_id, c.title AS course_title, COALESCE(NULLIF(LOWER(TRIM(r.program_type)), ''), c.category, 'training') AS program_type
+      FROM registrations r
+      JOIN courses c ON r.course_id = c.id
+      WHERE r.student_id = ? AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled'
+      ORDER BY r.id DESC LIMIT 1
+    `).get(studentId);
+  }
+
+  const resolvedStudentId = regRow ? regRow.student_id : parseInt(studentId, 10);
+  const resolvedCourseId = regRow ? regRow.course_id : parseInt(courseId, 10);
+  const resolvedRegId = regRow ? regRow.id : null;
+  if (!resolvedStudentId || !resolvedCourseId || !resolvedRegId) {
+    return { ok: false, status: 400, message: 'Existing student and enrolled course are required.' };
+  }
+
+  const gate = validateCredentialIssuanceEligibility(resolvedRegId, normalizedType);
+  if (!gate.ok) {
+    return { ok: false, status: gate.status || 400, code: gate.code, message: gate.message };
+  }
+
+  const resolvedIssueDate = (issueDate && String(issueDate).trim()) ? String(issueDate).trim().slice(0, 10) : getTodayIST();
+  const isInternProg = regRow && String(regRow.program_type || '').toLowerCase() === 'internship';
+  const typeLabelMap = {
+    project: 'Project Completion Certificate',
+    offer_letter: 'Offer Letter',
+    attendance: 'Attendance Certificate',
+    completion: isInternProg ? 'Certificate of Internship' : 'Course Completion Certificate'
+  };
+  const resolvedTitle = (title && String(title).trim()) || `${(regRow && regRow.course_title) || 'Program'} - ${typeLabelMap[normalizedType]}`;
+
+  let existing = resolvedRegId ? Certificate.findByRegistrationAndType(resolvedRegId, normalizedType) : null;
+  if (!existing) {
+    existing = db.prepare(`
+      SELECT * FROM certificates
+      WHERE student_id = ? AND course_id = ? AND COALESCE(type, 'completion') = ?
+      ORDER BY id DESC LIMIT 1
+    `).get(resolvedStudentId, resolvedCourseId, normalizedType);
+  }
+
+  let finalCode = (certCode && String(certCode).trim()) || (existing && existing.certificate_id) || generateCertificateId(db);
+  // Prevent unique collision against a different certificate row
+  const collision = db.prepare('SELECT id FROM certificates WHERE UPPER(TRIM(certificate_id)) = UPPER(TRIM(?))').get(finalCode);
+  if (collision && (!existing || collision.id !== existing.id)) {
+    finalCode = generateCertificateId(db);
+  }
+
+  const verifyUrl = buildVerifyUrl(finalCode, originUrl);
+  const qrDataUrl = await QRCode.toDataURL(verifyUrl).catch(() => verifyUrl);
+  const mergedMetadata = {
+    ...(existing && existing.metadata ? (() => { try { return JSON.parse(existing.metadata); } catch (_) { return {}; } })() : {}),
+    ...(metadata && typeof metadata === 'object' ? metadata : {}),
+    certType: normalizedType,
+    issuedFromGenerator: true,
+    updatedAt: new Date().toISOString()
+  };
+
+  let certRow = existing ? Certificate.findById(existing.id) : null;
+  if (!certRow) {
+    certRow = Certificate.createDirectIssued({
+      certificateId: finalCode,
+      studentId: resolvedStudentId,
+      courseId: resolvedCourseId,
+      registrationId: resolvedRegId,
+      type: normalizedType,
+      title: resolvedTitle,
+      issueDate: resolvedIssueDate,
+      verificationUrl: verifyUrl,
+      qrCode: qrDataUrl,
+      approvedBy: adminUser ? adminUser.id : null,
+      metadata: mergedMetadata
+    });
+  } else {
+    db.prepare('UPDATE certificates SET title = ?, registration_id = COALESCE(registration_id, ?) WHERE id = ?')
+      .run(resolvedTitle, resolvedRegId, certRow.id);
+    certRow = Certificate.findById(certRow.id);
+  }
+
+  const draftForRender = {
+    ...certRow,
+    type: normalizedType,
+    certificate_id: finalCode,
+    verification_url: verifyUrl,
+    issue_date: resolvedIssueDate
+  };
+  const artifacts = await ensureCertificateArtifacts(draftForRender, { forceRegenerate: true, docType: normalizedType });
+
+  const updated = Certificate.approveAndIssue(certRow.id, {
+    certificateId: finalCode,
+    approvedBy: adminUser ? adminUser.id : null,
+    pdfPath: artifacts.pdfUrl,
+    pngPath: artifacts.pngUrl,
+    verificationUrl: verifyUrl,
+    qrCode: qrDataUrl,
+    issueDate: resolvedIssueDate,
+    metadata: mergedMetadata
+  });
+
+  if (req) {
+    logAudit(req, {
+      action: 'ISSUE_CREDENTIAL_GENERATOR',
+      module: 'certificates',
+      entityType: 'certificate',
+      entityId: updated.id,
+      newValues: { certificate_id: updated.certificate_id, type: normalizedType, student_id: resolvedStudentId, registration_id: resolvedRegId }
+    });
+  }
+
+  Notification.notifyStudentByDbId(updated.student_id, {
+    actorUserId: adminUser ? adminUser.id : null,
+    actorName: 'Admin',
+    eventType: 'certificate:issued',
+    title: `${typeLabelMap[normalizedType]} Issued`,
+    message: `Your ${typeLabelMap[normalizedType]} (${updated.certificate_id}) for "${updated.course_title}" has been sent to your course dashboard.`,
+    targetUrl: `/student/courses/${updated.registration_id || ''}`
+  });
+
+  syncService.broadcast('certificate:issued', {
+    id: updated.id,
+    certificateId: updated.certificate_id,
+    certType: normalizedType,
+    studentId: updated.student_id,
+    registrationId: updated.registration_id,
+    courseId: updated.course_id,
+    pdfPath: artifacts.pdfUrl,
+    pngPath: artifacts.pngUrl,
+    message: `${typeLabelMap[normalizedType]} (${updated.certificate_id}) sent to ${updated.student_name}.`
+  });
+
+  return { ok: true, certificate: updated, artifacts };
 }
 
 function holdCertificate(certId, reason, adminUser, req) {
@@ -773,19 +1117,42 @@ function rejectCertificate(certId, reason, adminUser, req) {
 function buildVerificationPublicPayload(certRow) {
   if (!certRow) return null;
   const isValid = certRow.status === 'issued' && certRow.approval_status === 'approved';
+  let publicMeta = {};
+  if (isValid && certRow.metadata) {
+    try {
+      const parsed = typeof certRow.metadata === 'string' ? JSON.parse(certRow.metadata) : certRow.metadata;
+      if (parsed && typeof parsed === 'object') {
+        const allowKeys = ['projectTitle', 'startDate', 'endDate', 'duration', 'desc', 'roleTitle', 'location', 'stipendAmount', 'signatoryName', 'month', 'days', 'trainer', 'fill100', 'certType'];
+        allowKeys.forEach(k => {
+          if (parsed[k] !== undefined && parsed[k] !== null) publicMeta[k] = parsed[k];
+        });
+      }
+    } catch (_) {}
+  }
+  const certType = String(certRow.type || publicMeta.certType || 'completion').trim().toLowerCase();
   return {
     valid: isValid,
     certificate_id: certRow.certificate_id,
+    type: certType,
+    title: certRow.title || certRow.course_title,
     student_name: certRow.student_name,
     student_id: certRow.student_code,
+    student_college: isValid ? (certRow.student_college || '') : undefined,
+    student_department: isValid ? (certRow.student_department || '') : undefined,
+    year_of_study: isValid ? (certRow.year_of_study || '') : undefined,
     course_title: certRow.course_title,
     program_type: certRow.program_type || certRow.course_category || 'training',
     category: certRow.course_category,
     batch_name: certRow.batch_name,
+    trainer_name: isValid ? (certRow.trainer_name || '') : undefined,
     duration: certRow.course_duration,
+    duration_days: isValid ? (certRow.duration_days || '') : undefined,
+    start_date: isValid ? (certRow.start_date || '') : undefined,
+    end_date: isValid ? (certRow.end_date || '') : undefined,
     issue_date: certRow.issue_date,
     status: certRow.status,
     approval_status: certRow.approval_status,
+    metadata: isValid ? publicMeta : undefined,
     verification_url: certRow.verification_url || buildVerifyUrl(certRow.certificate_id)
   };
 }
@@ -793,8 +1160,10 @@ function buildVerificationPublicPayload(certRow) {
 module.exports = {
   evaluateRegistrationEligibility,
   evaluateAndRequestApproval,
+  validateCredentialIssuanceEligibility,
   approveCertificate,
   approveRegistrationDirect,
+  issueCredentialFromGenerator,
   holdCertificate,
   rejectCertificate,
   ensureCertificateArtifacts,

@@ -123,7 +123,17 @@ class User {
 
   static updatePassword(id, passwordHash) {
     const db = getDb();
-    db.prepare('UPDATE users SET password_hash = ?, password_changed = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(passwordHash, id);
+    db.prepare(`
+      UPDATE users
+      SET password_hash = ?,
+          password_changed = 1,
+          token_version = COALESCE(token_version, 0) + 1,
+          reset_token = NULL,
+          reset_token_expires = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(passwordHash, id);
+    try { require('../config/database').flushDbToDisk(); } catch (_) {}
   }
 
   static setResetToken(id, token, expires) {

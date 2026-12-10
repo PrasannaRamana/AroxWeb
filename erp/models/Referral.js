@@ -46,8 +46,8 @@ class Referral {
       SELECT 
         r.id as registration_id,
         r.registration_id as reg_display_id,
-        COALESCE(r.created_at, s.created_at) as registered_at,
-        COALESCE(r.status, 'account_only') as reg_status,
+        r.created_at as registered_at,
+        COALESCE(r.status, 'pending') as reg_status,
         s.student_id,
         s.first_name,
         s.last_name,
@@ -55,26 +55,50 @@ class Referral {
         s.phone,
         s.college,
         s.department,
-        COALESCE(c.title, 'Account Registered (Not Enrolled Yet)') as course_title,
+        COALESCE(c.title, 'Course Enrollment') as course_title,
         COALESCE(c.price, 0) as price,
         COALESCE(r.total_amount, 0) as total_amount,
         COALESCE(r.paid_amount, 0) as paid_amount,
         COALESCE(r.balance_amount, 0) as balance_amount
-      FROM students s
-      LEFT JOIN registrations r ON r.id = (
-        SELECT r2.id FROM registrations r2
-        WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND r2.status != 'cancelled'
-        ORDER BY r2.created_at DESC, r2.id DESC
-        LIMIT 1
-      )
+      FROM registrations r
+      JOIN students s ON r.student_id = s.id
       LEFT JOIN courses c ON r.course_id = c.id
-      WHERE s.deleted_at IS NULL AND (
-         LOWER(COALESCE(r.referral_code, '')) = LOWER(?)
-         OR LOWER(COALESCE(s.referral_code, '')) = LOWER(?)
-         ${employeeId ? 'OR s.referred_by = ?' : ''}
+      WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND COALESCE(LOWER(r.status), '') != 'cancelled' AND (
+        LOWER(TRIM(COALESCE(r.referral_code, ''))) = LOWER(?)
+        ${employeeId ? 'OR r.referred_by = ?' : ''}
       )
-      ORDER BY COALESCE(r.created_at, s.created_at) DESC
-    `).all(...(employeeId ? [codeStr, codeStr, employeeId] : [codeStr, codeStr]));
+      UNION ALL
+      SELECT 
+        NULL as registration_id,
+        NULL as reg_display_id,
+        s.created_at as registered_at,
+        'account_only' as reg_status,
+        s.student_id,
+        s.first_name,
+        s.last_name,
+        s.email,
+        s.phone,
+        s.college,
+        s.department,
+        'Account Registered (Not Enrolled Yet)' as course_title,
+        0 as price,
+        0 as total_amount,
+        0 as paid_amount,
+        0 as balance_amount
+      FROM students s
+      WHERE s.deleted_at IS NULL AND (
+        LOWER(TRIM(COALESCE(s.referral_code, ''))) = LOWER(?)
+        ${employeeId ? 'OR s.referred_by = ?' : ''}
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM registrations r2
+        WHERE r2.student_id = s.id AND r2.deleted_at IS NULL AND COALESCE(LOWER(r2.status), '') != 'cancelled' AND (
+          LOWER(TRIM(COALESCE(r2.referral_code, ''))) = LOWER(?)
+          ${employeeId ? 'OR r2.referred_by = ?' : ''}
+        )
+      )
+      ORDER BY registered_at DESC
+    `).all(...(employeeId ? [codeStr, employeeId, codeStr, employeeId, codeStr, employeeId] : [codeStr, codeStr, codeStr]));
   }
 
   static create(data) {

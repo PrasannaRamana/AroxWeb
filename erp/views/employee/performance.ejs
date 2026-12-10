@@ -4,7 +4,7 @@
     <div style="font-size: 13px; color: #64748B; font-weight: 500; margin-top: 4px;">Monthly target tracking, conversion analytics, and executive scorecard</div>
   </div>
   <div style="display: flex; align-items: center; gap: 10px;">
-    <span style="font-size: 12px; font-weight: 600; padding: 6px 12px; background: #000; color: #fff; border-radius: 6px;">
+    <span style="font-size: 12px; font-weight: 600; padding: 6px 12px; background: linear-gradient(135deg, #0066FF 0%, #0EA5E9 100%); color: #fff; border-radius: 99px; box-shadow: 0 4px 12px rgba(0, 102, 255, 0.22);">
       ★ <%= metrics.rating %>/5.0 Top Performer
     </span>
   </div>
@@ -13,21 +13,21 @@
 <!-- Scorecard Grid -->
 <div class="erp-grid-4 emp-kpi-grid" style="margin-bottom: 28px;">
   <!-- Overall Score -->
-  <div class="erp-card" style="background: #000; color: #fff; border-radius: 12px; padding: 22px;">
-    <div style="font-size: 11px; font-weight: 600; color: #94A3B8; text-transform: uppercase;">Overall Target Score</div>
+  <div class="erp-card" style="background: linear-gradient(135deg, #0066FF 0%, #0284C7 55%, #0EA5E9 100%); color: #fff; border: 1px solid rgba(0, 102, 255, 0.25); border-radius: 12px; padding: 22px; box-shadow: 0 12px 28px -6px rgba(0, 102, 255, 0.3);">
+    <div style="font-size: 11px; font-weight: 600; color: #E0F2FE; text-transform: uppercase;">Overall Target Score</div>
     <div style="font-size: 32px; font-weight: 800; color: #fff; margin: 4px 0;"><%= metrics.overallScore %>%</div>
-    <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; margin-top: 8px;">
+    <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.25); border-radius: 3px; overflow: hidden; margin-top: 8px;">
       <div class="perf-progress-bar" data-width="<%= metrics.overallScore %>" style="width: 0%; height: 100%; background: #fff;"></div>
     </div>
-    <div style="font-size: 11px; color: #94A3B8; margin-top: 6px;">Weighted composite index</div>
+    <div style="font-size: 11px; color: #EFF6FF; margin-top: 6px;">Weighted composite index</div>
   </div>
 
   <!-- Revenue Target -->
   <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px;">
     <div style="font-size: 11px; font-weight: 600; color: #64748B; text-transform: uppercase;">Closed Revenue</div>
-    <div style="font-size: 24px; font-weight: 750; color: #000; margin: 4px 0;">₹<%= metrics.actualRevenue.toLocaleString('en-IN') %></div>
+    <div style="font-size: 24px; font-weight: 750; color: #0F172A; margin: 4px 0;">₹<%= metrics.actualRevenue.toLocaleString('en-IN') %></div>
     <div style="width: 100%; height: 6px; background: #F1F5F9; border-radius: 3px; overflow: hidden; margin-top: 8px;">
-      <div class="perf-progress-bar" data-width="<%= metrics.revenuePercent %>" style="width: 0%; height: 100%; background: #000;"></div>
+      <div class="perf-progress-bar" data-width="<%= metrics.revenuePercent %>" style="width: 0%; height: 100%; background: linear-gradient(90deg, #0066FF, #00D2FF);"></div>
     </div>
     <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
       Target: ₹<%= Number(metrics.target.revenue_target).toLocaleString('en-IN') %> (<%= metrics.revenuePercent %>%)
@@ -37,21 +37,21 @@
   <!-- Deals Won -->
   <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px;">
     <div style="font-size: 11px; font-weight: 600; color: #64748B; text-transform: uppercase;">Deals Converted</div>
-    <div style="font-size: 24px; font-weight: 750; color: #000; margin: 4px 0;"><%= metrics.leadsWon %> Deals</div>
+    <div style="font-size: 24px; font-weight: 750; color: #0F172A; margin: 4px 0;"><%= metrics.leadsWon %> Deals</div>
     <div style="width: 100%; height: 6px; background: #F1F5F9; border-radius: 3px; overflow: hidden; margin-top: 8px;">
-      <div class="perf-progress-bar" data-width="<%= metrics.leadsPercent %>" style="width: 0%; height: 100%; background: #000;"></div>
+      <div class="perf-progress-bar" data-width="<%= metrics.leadsPercent %>" style="width: 0%; height: 100%; background: linear-gradient(90deg, #0066FF, #00D2FF);"></div>
     </div>
     <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
-      Conversion Rate: <span style="font-weight: 700; color: #000;"><%= metrics.conversionRate %>%</span>
+      Conversion Rate: <span style="font-weight: 700; color: #0066FF;"><%= metrics.conversionRate %>%</span>
     </div>
   </div>
 
   <!-- Follow-ups Done -->
   <div class="erp-card" style="background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px;">
     <div style="font-size: 11px; font-weight: 600; color: #64748B; text-transform: uppercase;">Client Touches & Calls</div>
-    <div style="font-size: 24px; font-weight: 750; color: #000; margin: 4px 0;"><%= metrics.followupsCompleted %> Logged</div>
+    <div style="font-size: 24px; font-weight: 750; color: #0F172A; margin: 4px 0;"><%= metrics.followupsCompleted %> Logged</div>
     <div style="width: 100%; height: 6px; background: #F1F5F9; border-radius: 3px; overflow: hidden; margin-top: 8px;">
-      <div class="perf-progress-bar" data-width="<%= metrics.followupsPercent %>" style="width: 0%; height: 100%; background: #000;"></div>
+      <div class="perf-progress-bar" data-width="<%= metrics.followupsPercent %>" style="width: 0%; height: 100%; background: linear-gradient(90deg, #0066FF, #00D2FF);"></div>
     </div>
     <div style="font-size: 11px; color: #64748B; margin-top: 6px;">
       Target: <%= metrics.target.followups_target %> (<%= metrics.followupsPercent %>%)

@@ -31,33 +31,34 @@ class Student {
       last_name: data.last_name || '',
       email: String(data.email || '').trim().toLowerCase(),
       phone: data.phone || 'N/A',
-      gender: data.gender || 'other',
+      gender: data.gender || null,
       dob: data.dob || null,
       address: data.address || '',
       city: data.city || '',
       state: data.state || '',
       pincode: data.pincode || '',
-      college: data.college || null,
+      college: data.college !== undefined ? data.college : null,
       university: data.university || '',
-      degree: data.degree || null,
-      department: data.department || null,
+      degree: data.degree !== undefined ? data.degree : null,
+      department: data.department !== undefined ? data.department : null,
       year_of_study: data.year_of_study || '',
       graduation_year: data.graduation_year || '',
       roll_number: data.roll_number || '',
       referred_by: data.referred_by || null,
-      referral_code: data.referral_code ? String(data.referral_code).trim().toUpperCase() : null
+      referral_code: data.referral_code ? String(data.referral_code).trim().toUpperCase() : null,
+      profile_completed: data.profile_completed !== undefined ? Number(data.profile_completed) : 1
     };
     const result = db.prepare(`
       INSERT INTO students (
         user_id, student_id, photo, first_name, last_name, email, phone,
         gender, dob, address, city, state, pincode,
         college, university, degree, department, year_of_study, graduation_year, roll_number,
-        referred_by, referral_code, status
+        referred_by, referral_code, profile_completed, status
       ) VALUES (
         @user_id, @student_id, @photo, @first_name, @last_name, @email, @phone,
         @gender, @dob, @address, @city, @state, @pincode,
         @college, @university, @degree, @department, @year_of_study, @graduation_year, @roll_number,
-        @referred_by, @referral_code, 'active'
+        @referred_by, @referral_code, @profile_completed, 'active'
       )
     `).run(payload);
 

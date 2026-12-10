@@ -46,7 +46,8 @@ const DEFAULT_SETTINGS = {
     bank_name: '',
     account_number: '',
     ifsc_code: '',
-    qr_note: 'Pay via any UPI app'
+    qr_note: 'Pay via any UPI app',
+    qr_image_url: ''
   }
 };
 
@@ -70,7 +71,7 @@ function ensureTable(db) {
 }
 
 const STRING_ONLY_SETTING_KEYS = new Set([
-  'upi_id', 'upi_name', 'bank_name', 'account_number', 'ifsc_code', 'qr_note',
+  'upi_id', 'upi_name', 'bank_name', 'account_number', 'ifsc_code', 'qr_note', 'qr_image_url',
   'phone', 'gstin', 'email', 'website', 'address', 'name', 'tagline',
   'support_hours', 'currency_symbol', 'default_pipeline_stage', 'notify_sales_email',
   'signatory_name', 'signatory_title', 'issuer_city', 'default_internship_duration'

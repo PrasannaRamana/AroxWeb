@@ -26,7 +26,7 @@
 
   <!-- SEO -->
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#155EEF">
+  <meta name="theme-color" content="#0066FF">
 
   <!-- Google Fonts: Montserrat (unified brand font) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +41,7 @@
         extend: {
           fontFamily: { sans: ['Montserrat', 'sans-serif'] },
           colors: {
-            primary: { DEFAULT: '#155EEF', light: '#3B82F6', dark: '#0F4EBB' },
+            primary: { DEFAULT: '#0066FF', light: '#00D2FF', dark: '#0052CC' },
           }
         }
       }
@@ -101,7 +101,7 @@
       ]
     }
   </script>
-  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=6.2">
+  <link rel="stylesheet" href="/erp-assets/css/erp-theme.css?v=7.4">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/erp-assets/favicon.svg">
@@ -113,7 +113,7 @@
 <body class="erp-body">
 
   <!-- Skip to content (accessibility) -->
-  <a href="#student-main-content" style="position:absolute;top:-100%;left:16px;z-index:99999;padding:12px 24px;background:#000;color:#fff;font-weight:600;font-size:14px;border-radius:0 0 8px 8px;text-decoration:none;transition:top 0.2s ease;" onfocus="this.style.top='0'" onblur="this.style.top='-100%'">
+  <a href="#student-main-content" style="position:absolute;top:-100%;left:16px;z-index:99999;padding:12px 24px;background:#0066FF;color:#fff;font-weight:600;font-size:14px;border-radius:0 0 8px 8px;text-decoration:none;transition:top 0.2s ease;" onfocus="this.style.top='0'" onblur="this.style.top='-100%'">
     Skip to main content
   </a>
 
@@ -136,7 +136,7 @@
       <div class="erp-sidebar-header">
         <% const icon = typeof erpIcon === 'function' ? erpIcon : ((n) => `<i data-lucide="${n}"></i>`); %>
         <div class="sidebar-logo-container">
-          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0 auto;">
+          <img src="/erp-assets/assets/logo/logo-dark.png" alt="AROX Logo" class="sidebar-logo-large" style="height: auto; max-height: 36px; width: auto; max-width: 140px; object-fit: contain; display: block; margin: 0;">
         </div>
         <button id="sidebar-toggle-btn" class="sidebar-toggle-btn" title="Pin Sidebar Open">
           <%- icon('sidebar-layers') %>
@@ -171,13 +171,7 @@
       </nav>
 
       <div class="erp-sidebar-footer">
-        <form action="/api/auth/logout" method="POST" id="logoutForm">
-          <input type="hidden" name="role" value="student">
-          <button type="submit" class="erp-nav-item" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left; color: #DC2626; margin-bottom: 0;" title="Logout">
-            <%- icon('log-out') %>
-            <span>Logout</span>
-          </button>
-        </form>
+        <%- include('../partials/animated-logout-btn', { logoutRole: 'student', logoutPlacement: 'sidebar' }) %>
       </div>
     </aside>
 
@@ -250,17 +244,7 @@
                 <%- icon('user-circle') %>
                 <span>My Profile</span>
               </a>
-              <a href="/student/settings#security" class="erp-profile-dropdown-item">
-                <%- icon('lock') %>
-                <span>Account Security</span>
-              </a>
-              <form action="/api/auth/logout" method="POST" class="erp-dropdown-mobile-only" style="margin-top: 4px;">
-                <input type="hidden" name="role" value="student">
-                <button type="submit" class="erp-profile-dropdown-item danger">
-                  <%- icon('log-out') %>
-                  <span>Logout</span>
-                </button>
-              </form>
+              <%- include('../partials/animated-logout-btn', { logoutRole: 'student' }) %>
             </div>
           </div>
         </div>
@@ -279,7 +263,7 @@
         </a>
         <a href="/student/courses" class="erp-bottom-nav-item <%= activePath.startsWith('/student/courses') ? 'active' : '' %>">
           <div class="nav-pill-box"><%- icon('book-open') %></div>
-          <span>Course</span>
+          <span>Courses</span>
         </a>
         <a href="/student/payments" class="erp-bottom-nav-item <%= activePath.startsWith('/student/payments') ? 'active' : '' %>">
           <div class="nav-pill-box"><%- icon('wallet') %></div>
@@ -297,12 +281,12 @@
     </main>
   </div>
 
-  <script src="/erp-assets/js/erp-shell.js?v=7"></script>
+  <script src="/erp-assets/js/erp-shell.js?v=11"></script>
 
   <!-- Triangular Sync Client -->
   <script src="/erp-assets/js/sync-client.js?v=4"></script>
   <!-- Catalogue Filters & View Switcher -->
-  <script src="/erp-assets/js/catalogue-controller.js?v=3"></script>
+  <script src="/erp-assets/js/catalogue-controller.js?v=4"></script>
 
   <%- script %>
 </body>

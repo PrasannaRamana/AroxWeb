@@ -241,6 +241,7 @@ async function runAcceptanceTests() {
         first_name: 'Priya',
         last_name: 'Sundaram',
         email: `priya.${Date.now()}@example.com`,
+        password: 'PriyaPass@123',
         phone: '9840112233',
         college: 'PSG Tech',
         department: 'ECE',
