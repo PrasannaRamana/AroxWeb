@@ -1,4 +1,4 @@
-# AROX Tech — Website & Integrated ERP Platform
+# AroxWeb - Website & Integrated ERP Platform
 
 Unified **Node.js + Express + EJS + SQLite (`sql.js`)** platform serving the AROX Tech marketing website alongside the **Admin**, **Employee**, and **Student** ERP portals, REST APIs, real-time triangular synchronization, and credential/document generators.
 
