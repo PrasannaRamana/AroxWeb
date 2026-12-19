@@ -331,7 +331,9 @@
     document.getElementById('leadModalTitle').textContent = 'Add New Deal';
     document.getElementById('leadFormId').value = '';
     document.getElementById('leadForm').reset();
-    document.getElementById('leadModal').style.display = 'flex';
+    const modal = document.getElementById('leadModal');
+    modal.style.display = 'flex';
+    modal.classList.add('open');
   }
 
   function openEditLeadById(id) {
@@ -352,11 +354,15 @@
       document.getElementById('leadAssignedTo').value = lead.assigned_to;
     }
     document.getElementById('leadNotes').value = lead.notes || '';
-    document.getElementById('leadModal').style.display = 'flex';
+    const modal = document.getElementById('leadModal');
+    modal.style.display = 'flex';
+    modal.classList.add('open');
   }
 
   function closeLeadModal() {
-    document.getElementById('leadModal').style.display = 'none';
+    const modal = document.getElementById('leadModal');
+    modal.classList.remove('open');
+    modal.style.display = 'none';
   }
 
   async function handleLeadSubmit(e) {

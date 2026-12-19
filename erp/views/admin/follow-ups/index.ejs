@@ -295,22 +295,30 @@
     tmrw.setHours(10, 0, 0, 0);
     const localIso = new Date(tmrw.getTime() - tmrw.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     document.getElementById('fuScheduledAt').value = localIso;
-    document.getElementById('scheduleFollowUpModal').style.display = 'flex';
+    const modal = document.getElementById('scheduleFollowUpModal');
+    modal.style.display = 'flex';
+    modal.classList.add('open');
   }
 
   function closeScheduleFollowUpModal() {
-    document.getElementById('scheduleFollowUpModal').style.display = 'none';
+    const modal = document.getElementById('scheduleFollowUpModal');
+    modal.classList.remove('open');
+    modal.style.display = 'none';
   }
 
   function openCompleteModal(id, title) {
     document.getElementById('completeFuId').value = id;
     document.getElementById('completeFuTitleDisplay').textContent = 'Follow-up: ' + title;
     document.getElementById('completeNotes').value = '';
-    document.getElementById('completeFollowUpModal').style.display = 'flex';
+    const modal = document.getElementById('completeFollowUpModal');
+    modal.style.display = 'flex';
+    modal.classList.add('open');
   }
 
   function closeCompleteModal() {
-    document.getElementById('completeFollowUpModal').style.display = 'none';
+    const modal = document.getElementById('completeFollowUpModal');
+    modal.classList.remove('open');
+    modal.style.display = 'none';
   }
 
   async function handleScheduleFollowUpSubmit(e) {

@@ -67,7 +67,7 @@
 
 <!-- Tabs Bar -->
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;">
-  <div style="display: inline-flex; background: #F1F5F9; padding: 4px; border-radius: 10px; border: 1px solid #E2E8F0;">
+  <div style="display: inline-flex; flex-wrap: wrap; max-width: 100%; background: #F1F5F9; padding: 4px; border-radius: 10px; border: 1px solid #E2E8F0; gap: 2px;">
     <a href="/employee/follow-ups?tab=today" class="emp-tab-link <%= activeTab === 'today' ? 'active' : '' %>">
       Today (<%= stats.today %>)
     </a>
@@ -91,7 +91,7 @@
   <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 32px;">
     <% followUps.forEach(f => { %>
       <div class="erp-card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
-        <div style="display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 280px;">
+        <div style="display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: min(100%, 240px);">
           <!-- Icon -->
           <div style="width: 44px; height: 44px; border-radius: 10px; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             <% if (f.type === 'phone_call') { %>

@@ -1856,7 +1856,8 @@ async function runSuite() {
     assert.strictEqual(shellJsV11Res.status, 200, 'erp-shell.js?v=11 should be served');
     assert(!shellJsV11Res.text.includes('attachScrollBar') && shellJsV11Res.text.includes('ensureScrollHost'), 'erp-shell.js removes floating hscroll bar while keeping horizontal scroll hosts on tables');
     assert(!shellJsV11Res.text.includes('/api/notifications/mark-page-read') && shellJsV11Res.text.includes('acknowledgeVisitedPageBucket') && shellJsV11Res.text.includes('computeVisiblePageCounts'), 'Notifications clear from list only on click/mark-all while page badges clear on click, mark-all, or page visit');
-    assert(shellJsV11Res.text.includes('initErpTenDigitPhoneInputs'), 'erp-shell.js enforces 10-digit numeric phone inputs across all ERP panels');
+    assert(shellJsV11Res.text.includes('initErpTenDigitPhoneInputs') && shellJsV11Res.text.includes('isTabletSidebarMode'), 'erp-shell.js enforces 10-digit numeric phone inputs and toggle-only sidebar expansion in tablet view');
+    assert(themeCssRes.text.includes('min-width: 769px) and (max-width: 1024px') && themeCssRes.text.includes('.erp-sidebar:hover:not(.sidebar-pinned)'), 'erp-theme.css prevents tablet hover/click expansion so only .sidebar-toggle-btn toggles sidebar');
 
     const catCtrlV4Res = await request(server, { path: '/erp-assets/js/catalogue-controller.js?v=4' });
     assert.strictEqual(catCtrlV4Res.status, 200, 'catalogue-controller.js?v=4 should be served');

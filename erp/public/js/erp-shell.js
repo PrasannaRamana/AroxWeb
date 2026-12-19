@@ -233,9 +233,21 @@
 
     var layout = document.querySelector('.erp-layout');
     var sidebar = document.querySelector('.erp-sidebar');
-    var toggleBtn = document.getElementById('sidebar-toggle-btn') || document.getElementById('employee-sidebar-toggle-btn');
+    var toggleBtn = document.getElementById('sidebar-toggle-btn') || document.getElementById('employee-sidebar-toggle-btn') || document.querySelector('.sidebar-toggle-btn');
     var overlay = document.querySelector('.erp-sidebar-overlay');
     var pinKey = 'arox-sidebar-pinned';
+
+    function isTabletSidebarMode() {
+      var w = window.innerWidth;
+      if (w <= 768) return false;
+      if (w <= 1024) return true;
+      if (typeof window.matchMedia === 'function') {
+        if (window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches) {
+          return true;
+        }
+      }
+      return false;
+    }
 
     function syncPinState(pinned) {
       if (!sidebar) return;
@@ -244,8 +256,8 @@
         sidebar.classList.remove('collapsed', 'force-collapse');
         if (layout) layout.classList.add('sidebar-pinned');
       } else {
-        sidebar.classList.remove('sidebar-pinned', 'collapsed');
-        if (layout) layout.classList.remove('sidebar-pinned');
+        sidebar.classList.remove('sidebar-pinned', 'collapsed', 'hover-open');
+        if (layout) layout.classList.remove('sidebar-pinned', 'sidebar-hover-open');
       }
 
       if (toggleBtn) {
@@ -270,8 +282,9 @@
         }
       });
 
-      // Desktop hover-to-open, hover-off-to-close (only when not pinned and not just-unpinned)
+      // Desktop hover-to-open, hover-off-to-close (disabled in tablet view so only sidebar-toggle-btn expands/shrinks)
       sidebar.addEventListener('mouseenter', function () {
+        if (isTabletSidebarMode()) return;
         if (window.innerWidth > 768 && !sidebar.classList.contains('sidebar-pinned') && !sidebar.classList.contains('force-collapse')) {
           sidebar.classList.add('hover-open');
           if (layout) layout.classList.add('sidebar-hover-open');
@@ -283,6 +296,17 @@
         sidebar.classList.remove('force-collapse');
         if (layout) layout.classList.remove('sidebar-hover-open');
       });
+
+      // Ensure clicking inside erp-sidebar-nav on tablet never triggers hover expansion
+      var sidebarNavEl = sidebar.querySelector('.erp-sidebar-nav');
+      if (sidebarNavEl) {
+        sidebarNavEl.addEventListener('click', function () {
+          if (isTabletSidebarMode() && !sidebar.classList.contains('sidebar-pinned')) {
+            sidebar.classList.remove('hover-open');
+            if (layout) layout.classList.remove('sidebar-hover-open');
+          }
+        });
+      }
     }
 
     function openMobileSidebar() {

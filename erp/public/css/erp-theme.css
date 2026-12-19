@@ -327,7 +327,7 @@ body.erp-modal-open .erp-layout {
   padding: 0 40px;
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: 10020;
 }
 
 .erp-breadcrumb {
@@ -512,6 +512,14 @@ body.erp-modal-open .erp-layout {
   .erp-gen-panel {
     height: auto;
     max-height: none !important;
+  }
+  .erp-gen-panel #certPreviewWrap {
+    min-height: 440px;
+  }
+}
+@media (max-width: 640px) {
+  .erp-gen-panel #certPreviewWrap {
+    min-height: 360px;
   }
 }
 
@@ -1394,9 +1402,8 @@ button:hover svg.lucide-arrow-right path:last-child,
     display: inline-flex !important;
   }
 
-  /* Hide user name and role text on mobile */
+  /* Hide user name and role text on mobile while keeping avatar visible */
   .erp-profile-info,
-  .erp-profile > div:first-child,
   .erp-profile .hidden.sm\:flex {
     display: none !important;
   }
@@ -1663,7 +1670,12 @@ button:hover svg.lucide-arrow-right path:last-child,
     transform: translateY(100%);
     transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .modal-overlay.open .modal, .erp-modal-overlay.open .erp-modal {
+  .modal-overlay.open .modal,
+  .modal-overlay.show .modal,
+  .modal-overlay[style*="flex"] .modal,
+  .erp-modal-overlay.open .erp-modal,
+  .erp-modal-overlay.show .erp-modal,
+  .erp-modal-overlay[style*="flex"] .erp-modal {
     transform: translateY(0);
   }
   .modal-lg {
@@ -1879,6 +1891,7 @@ button:hover svg.lucide-arrow-right path:last-child,
     text-align: center;
     line-height: 1.2;
     max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .erp-bottom-nav-more-grid .erp-bottom-nav-item {
@@ -2760,11 +2773,17 @@ button:hover svg.lucide-arrow-right path:last-child,
     box-sizing: border-box !important;
   }
 
+  .catalogue-toolbar > div:last-child {
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
   .catalogue-search-wrap {
     width: auto !important;
     max-width: none !important;
-    min-width: 68px !important;
-    flex: 1 1 80px !important;
+    min-width: 56px !important;
+    flex: 1 1 56px !important;
     order: 0 !important;
     margin: 0 !important;
     box-sizing: border-box !important;
@@ -3006,12 +3025,35 @@ button:hover svg.lucide-arrow-right path:last-child,
   .erp-excel-export-btn span {
     display: none !important;
   }
-  #toolbarCreateBatchCoursesBtn span,
-  .catalogue-toolbar > button.erp-btn span {
+  #toolbarCreateBatchCoursesBtn,
+  .catalogue-create-batch-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+    flex-shrink: 0 !important;
+  }
+  #toolbarCreateBatchCoursesBtn:has(svg) span,
+  #toolbarCreateBatchCoursesBtn:has(i) span,
+  .catalogue-create-batch-btn:has(svg) span,
+  .catalogue-create-batch-btn:has(i) span,
+  .catalogue-toolbar > button.erp-btn:has(svg) span,
+  .catalogue-toolbar > button.erp-btn:has(i) span {
     display: none !important;
   }
   .catalogue-more-btn > span:not(.catalogue-more-badge) {
     display: none !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .erp-bottom-nav-more-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px 4px !important;
+  }
+  .erp-mobile-logo-link img {
+    max-width: 78px;
+    height: 24px;
   }
 }
 
@@ -3039,8 +3081,10 @@ button:hover svg.lucide-arrow-right path:last-child,
 }
 
 @media (max-width: 900px) {
-  .grid-2, .grid-3, .grid-4 {
-    grid-template-columns: 1fr;
+  .grid-2, .grid-3, .grid-4,
+  .reports-charts-wrapper,
+  .payments-grid-wrapper {
+    grid-template-columns: 1fr !important;
   }
 }
 
@@ -3466,6 +3510,7 @@ button:hover svg.lucide-arrow-right path:last-child,
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1;
 }
 
 .erp-mobile-logo-link {
@@ -3496,7 +3541,8 @@ button:hover svg.lucide-arrow-right path:last-child,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 165px;
+  min-width: 0;
+  flex: 1;
 }
 
 .erp-profile-wrapper {
@@ -3821,6 +3867,14 @@ button:hover svg.lucide-arrow-right path:last-child,
 }
 
 @media (max-width: 768px) {
+  .erp-toast,
+  #erp-excel-toast-container,
+  #erp-sync-toast-container {
+    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    max-width: none !important;
+  }
   .erp-notif-dropdown {
     position: fixed;
     top: 62px;
@@ -4063,5 +4117,95 @@ textarea:focus::-webkit-input-placeholder {
   .erp-sidebar:not(.sidebar-pinned):not(.hover-open):not(:hover) .erp-sidebar-footer .arox-door-label,
   .erp-sidebar.force-collapse:not(.sidebar-pinned) .erp-sidebar-footer .arox-door-label {
     display: none !important;
+  }
+}
+
+/* Tablet View: Disable hover/tap expansion on nav items; expand or shrink ONLY via .sidebar-toggle-btn */
+@media (min-width: 769px) and (max-width: 1024px),
+       (min-width: 769px) and (hover: none),
+       (min-width: 769px) and (pointer: coarse) {
+  .erp-sidebar:not(.sidebar-pinned),
+  .erp-sidebar:hover:not(.sidebar-pinned),
+  .erp-sidebar.hover-open:not(.sidebar-pinned),
+  .erp-sidebar:focus-within:not(.sidebar-pinned) {
+    width: 74px !important;
+    box-shadow: none !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .sidebar-logo-container,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .sidebar-logo-container,
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-nav-section,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-nav-section,
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-nav-item span:not(.erp-nav-badge),
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-nav-item span:not(.erp-nav-badge),
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-section-badge,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-section-badge,
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-footer .arox-door-label,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-footer .arox-door-label {
+    display: none !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-header,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-header {
+    padding: 0 12px !important;
+    justify-content: center !important;
+    gap: 8px !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-nav,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-nav {
+    padding: 16px 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-nav-item,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-nav-item {
+    position: relative !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    margin: 2px auto !important;
+    border-radius: 12px !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-nav-item .erp-nav-badge,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-nav-item .erp-nav-badge {
+    position: absolute !important;
+    top: 3px !important;
+    right: 3px !important;
+    margin-left: 0 !important;
+    min-width: 15px !important;
+    height: 15px !important;
+    padding: 0 3.5px !important;
+    font-size: 9px !important;
+    line-height: 1 !important;
+    border: 1.5px solid #FFFFFF !important;
+    z-index: 2 !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-footer,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-footer {
+    padding: 10px 8px 12px !important;
+  }
+
+  .erp-sidebar:hover:not(.sidebar-pinned) .erp-sidebar-footer .arox-door-btn,
+  .erp-sidebar.hover-open:not(.sidebar-pinned) .erp-sidebar-footer .arox-door-btn {
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+
+  .erp-layout:not(.sidebar-pinned) .erp-main,
+  .erp-layout:not(.sidebar-pinned).sidebar-hover-open .erp-main,
+  .erp-layout:not(.sidebar-pinned):has(.erp-sidebar:hover:not(.force-collapse)) .erp-main {
+    margin-left: 74px !important;
+    width: calc(100% - 74px) !important;
   }
 }
